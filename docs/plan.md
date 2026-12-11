@@ -114,7 +114,7 @@ Writes come only from CI, with a separate token in each GitHub environment, and 
 
 The public bucket is served on a custom domain through Cloudflare's CDN, because clients, tooling, and people download `genesis.ssz` from it. The private buckets see about 33 small reads per second at 1,000 nodes, plus one burst of bundle downloads at launch. The state bucket is new and separate from `merge-testnets`, which every old devnet repo shares.
 
-R2 won because it charges nothing for egress, which matters when 1,000 nodes download bundles and anyone can download genesis, and because the team already runs DNS on Cloudflare. DigitalOcean Spaces would also work: since January 2025 it has per-bucket Read and Read/Write/Delete keys, which Terraform creates with `digitalocean_spaces_key`, up to 200 keys per account by default. Hetzner Object Storage was rejected, because its keys read and write every bucket in their project, and restricting them takes bucket policies or one project per network. An admin creates the three buckets and their tokens once, by hand, and OpenTofu creates neither.
+R2 won because it charges nothing for egress, which matters when 1,000 nodes download bundles and anyone can download genesis, and because the team already runs DNS on Cloudflare. DigitalOcean Spaces would also work: since January 2025 it has per-bucket Read and Read/Write/Delete keys, which Terraform creates with `digitalocean_spaces_key`, up to 200 keys per account by default. Hetzner Object Storage was rejected, because its keys read and write every bucket in their project, and restricting them takes bucket policies or one project per network. The three buckets and their tokens live in the existing Cloudflare Terraform in `ethpandaops/ethPandaOps` (`cloudflare/terraform/ethereum-devnets.tf`), next to the other R2 buckets, so admins create and rotate them with the account token they already hold, and this repo's OpenTofu never gets a token that can create tokens. The same file creates the DNS token admins use for node records.
 
 ## Every node reports what it runs through the metrics and logs pipelines it already has
 
@@ -344,6 +344,7 @@ An agent working in this repo needs the same three things a new teammate does. `
 - [ ] Test a two-phase validator move on the pilot, including a silent donor
 - [ ] Move every secret off client command lines to file options, and add the Vector redaction and the leak canary
 - [ ] Add the core and platform ArgoCD generators and the PQ render sidecar, and deploy the pilot's tooling through them
+- [ ] Turn Prometheus remote write and the Loki/OTLP log shipping back on for the pilot, which launches with both off to stay off the shared observability ingest
 - [ ] Run a 1,000-node scale test and record time from VM creation to running containers, time to full peering, and upgrade rollout time; add a Packer image only if boot time or boot failures call for it
 - [ ] Launch the next real devnet from this repo
 
