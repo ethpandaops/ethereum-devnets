@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ethpandaops/ethereum-devnets/schema/network.schema.json",
+  "title": "Devnet spec",
+  "description": "One network.yaml per devnet, at networks/<family>/<name>/network.yaml. It states intent; devnetctl render expands it into hosts, validator ranges and per-node vars.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "genesis", "bootnodes", "fleet"],
+  "properties": {
+    "name": {
+      "description": "<family>-<name> of the directory holding this file, e.g. bogota-devnet-3. It must contain -devnet-, -sepsf-, -msf-, -pbt- or -hsf-, the namespace patterns the ArgoCD devnets project admits.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-(devnet|sepsf|msf|pbt|hsf)-[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "genesis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["validators"],
+      "properties": {
+        "validators": {
+          "description": "Validators in the genesis state. Must equal the sum of validators over the fleet.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "forks": {
+          "description": "Fork activation epochs. Forks left out stay far in the future.",
+          "type": "object",
+          "additionalProperties": false,
+          "propertyNames": {
+            "enum": ["altair", "bellatrix", "capella", "deneb", "electra", "fulu", "gloas", "heze"]
+          },
+          "patternProperties": {
+            "": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "bootnodes": {
+      "description": "Dedicated discovery nodes running bootnodoor only, spread over regions round-robin.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "regions"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 1 },
+        "cloud": { "$ref": "#/$defs/cloud", "default": "digitalocean" },
+        "regions": { "$ref": "#/$defs/regions" },
+        "size": { "$ref": "#/$defs/size" }
+      }
+    },
+    "fleet": {
+      "description": "Groups of identical nodes. Validator ranges are assigned in this order.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["clients", "count", "cloud"],
+        "properties": {
+          "clients": {
+            "description": "<consensus>-<execution>, e.g. lighthouse-geth.",
+            "type": "string",
+            "pattern": "^[a-z0-9_]+-[a-z0-9_]+$"
+          },
+          "count": { "type": "integer", "minimum": 1 },
+          "cloud": { "$ref": "#/$defs/cloud" },
+          "validators": {
+            "description": "Validators per node. 0 or absent for nodes without validators.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "supernode": {
+            "description": "Defaults to true when a node has 128 or more validators, as in today's Terraform.",
+            "type": "boolean"
+          },
+          "regions": { "$ref": "#/$defs/regions" },
+          "arch": { "enum": ["amd64", "arm64"], "default": "amd64" },
+          "size": { "$ref": "#/$defs/size" }
+        }
+      }
+    },
+    "images": {
+      "description": "Overrides for defaults/images.yaml, keyed by client or tool name.",
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "tooling": {
+      "description": "Kubernetes tooling to deploy for this network.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "assertoor", "authenticatoor", "blockscout", "buildoor", "checkpointz", "dora", "dugtrio",
+          "erpc", "faucet", "faucet-agents", "forkmon", "forky", "homepage", "slashoor", "spamoor",
+          "syncoor", "tracoor", "upgradoor"
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "cloud": { "enum": ["digitalocean", "hetzner"] },
+    "regions": {
+      "description": "Regions to spread nodes over. Absent: the cloud's default regions.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+    },
+    "size": {
+      "description": "Instance size override, in the cloud's own naming.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

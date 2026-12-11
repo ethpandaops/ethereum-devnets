@@ -1,0 +1,12 @@
+# Pilot for the new setup: both clouds, several client pairs, one arm64 node.
+name: pilot-devnet-0
+genesis:
+  validators: 1000
+  forks: { electra: 0, fulu: 0 }
+bootnodes: { count: 2, regions: [ams3, nyc1] }
+fleet:
+  - { clients: lighthouse-geth, count: 2, cloud: digitalocean, validators: 250 }
+  - { clients: prysm-nethermind, count: 1, cloud: hetzner, validators: 200 }
+  - { clients: teku-besu, count: 1, cloud: hetzner, validators: 150 }
+  - { clients: lodestar-reth, count: 1, cloud: hetzner, arch: arm64, validators: 100, regions: [fsn1] }
+  - { clients: lighthouse-geth, count: 1, cloud: hetzner, validators: 50 }

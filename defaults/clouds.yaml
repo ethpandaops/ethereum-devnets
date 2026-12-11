@@ -1,0 +1,5 @@
+# Regions a node lands in when its fleet entry sets none, as in template-devnets' Terraform.
+digitalocean:
+  regions: [nyc1, sgp1, lon1, nyc3, ams3, fra1, tor1, blr1, sfo3, syd1]
+hetzner:
+  regions: [nbg1, fsn1, hel1]
