@@ -52,7 +52,8 @@ ethereum-devnets/
 │   └── secrets.yaml            which tool needs which secret
 ├── host/                       node playbook: OS play and container play, from ethpandaops.general
 │   ├── playbook.yaml
-│   ├── requirements.yaml       pinned collection and role versions
+│   ├── requirements.yaml       role versions; ethpandaops.general tracks master
+│   ├── requirements.lock       the exact collection commit every revision uses
 │   └── vars/
 ├── infra/
 │   ├── modules/                node (with its cloud-init template), bootnode, network-bucket, dns, firewall
@@ -69,6 +70,7 @@ ethereum-devnets/
     ├── pr.yaml                 GitHub-hosted, no secrets
     ├── deploy.yaml             render, encrypt, sign, and publish a revision
     ├── keygen.yaml             validator keystores, on the larger runner
+    ├── collection.yaml         bumps requirements.lock when the collection's master moves
     └── rollout.yaml            every few minutes, one wave at a time
 ```
 
@@ -159,6 +161,8 @@ The two stay separate systems with one ownership rule. The applier owns what a n
 ## Ansible stays for the OS and the containers, but each node runs it on itself
 
 Ansible stays for both layers, because everything it does on a host is host-local once CI resolves the cross-host values, and the `ethpandaops.general` roles already describe it well. What goes away is the controller pushing over SSH to 1,000 hosts. The repo keeps one `host/` playbook built from those roles, with an OS play and a container play. Every bundle carries the playbook, its vars, and the vendored roles as a tarball with a hash. On a node's first run, and whenever the hash changes, the applier runs `ansible-playbook --connection=local` on the node itself. This works like `ansible-pull`, but it doesn't use the command: `ansible-pull` clones git on every node, which means 1,000 clones per change, no signature check, and no tie to the bundle revision. It also reruns it every few hours in `--check` mode and reports drift to the status endpoint.
+
+The `ethpandaops.general` collection keeps tracking `master`, as every devnet repo does today, but each revision runs one exact commit of it. `host/requirements.yaml` says `master`; `host/requirements.lock` records the commit SHA. `devnetctl render` builds the playbook tarball from the lock, never from live master, so the same repo commit always produces the same tarball and status can name the collection commit each node runs. `collection.yaml` checks the collection's master every 15 minutes, and a push to the collection can trigger it at once through `repository_dispatch`. When master has moved, it opens a PR that bumps the lock and lists the collection commits it brings in, and the PR merges on its own once checks pass, because those commits were already reviewed in the collection repo. The merge changes the tarball hash, so every network gets a new revision and rolls it out in waves, canaries first, like any other change. A bad collection commit therefore stops at the canaries of each network instead of reaching every node at once. A network that must not change for a while, such as during a benchmark, pauses its rollout with `devnetctl rollout pause` and picks the changes up after `resume`.
 
 The container play reuses today's roles almost unchanged. None of the container roles (`ethereum_node`, the client roles, `validator_keys`, `ethereum_testnet_config`, `bootnodoor`, `prometheus`, `vector`, `node_exporter`, `docker_nginx_proxy`, `xatu_sentry`) reads `hostvars` or delegates to the controller. The cross-host lookups live in the inventory's group vars instead, such as bootnode ENRs read from `hostvars[primary_bootnode]`. `devnetctl render` resolves those values for each node in CI and ships them as a plain vars file, so the roles see what they see today. Only `upgradoor_agent`, which issues its certificate on the controller, needs a change. The applier runs the OS play when the playbook or OS vars change and the container play when the node's vars change. The Docker SDK that the `docker_container` module needs ships as a wheel next to `ansible-core`.
 
@@ -331,6 +335,7 @@ An agent working in this repo needs the same three things a new teammate does. `
 - [ ] Move genesis generation and bootnode ENR computation into CI
 - [ ] Write the `host/` playbook from the existing roles, and the cloud-init template and retrying bootstrap service, on stock Debian 13 for both clouds and both architectures
 - [ ] Ship the playbook in bundles and test a live OS change (an sshd drop-in) on the pilot
+- [ ] Add `requirements.lock` and the collection bump workflow, and roll a collection commit to the pilot
 - [ ] Test retries and the rollout pause on the pilot by failing an apt mirror and pushing a deliberately broken change
 - [ ] Create the three R2 buckets and their tokens by hand, set up the three GitHub environments, and build `devnetctl infra` for admin-run applies
 - [ ] Build the applier, and turn the container roles' group vars into per-node vars rendered by CI, on a 10-node pilot devnet
