@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/ethpandaops/ethereum-devnets/internal/genesis"
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
 
@@ -131,12 +132,15 @@ func NetworkVars(n *spec.Network, d *spec.Defaults) map[string]any {
 		}
 	}
 	family, _, _ := strings.Cut(n.Name, "-")
+	p := genesis.Derive(n.Name)
 	return map[string]any{
-		"ethereum_network_name":          n.Name,
-		"devnet_name":                    family,
-		"ethereum_genesis_network_seed":  n.Name,
-		"default_ethereum_client_images": clients,
-		"default_tooling_images":         tooling,
+		"ethereum_genesis_chain_id":            fmt.Sprint(p.ChainID),
+		"ethereum_genesis_fork_version_suffix": p.ForkSuffix,
+		"ethereum_network_name":                n.Name,
+		"devnet_name":                          family,
+		"ethereum_genesis_network_seed":        n.Name,
+		"default_ethereum_client_images":       clients,
+		"default_tooling_images":               tooling,
 	}
 }
 
@@ -173,7 +177,11 @@ func inventoryYAML(groups map[string]*Group, vars map[string]map[string]any) map
 // paths pointed at the node's bundle, and the network variables under all.
 // A node runs the playbook against it with --limit set to itself, so
 // group_vars that read other hosts, such as bootnode ENRs, still find them.
-func Inventory(n *spec.Network, d *spec.Defaults, hosts []Host, in *Infra, gv *GroupVars, fetch func(string) ([]string, error)) (map[string]any, error) {
+func Inventory(n *spec.Network, d *spec.Defaults, hosts []Host, in *Infra, bootnodes []genesis.Bootnode, gv *GroupVars, fetch func(string) ([]string, error)) (map[string]any, error) {
+	records := map[string]genesis.Bootnode{}
+	for _, b := range bootnodes {
+		records[b.Name] = b
+	}
 	vars := map[string]map[string]any{}
 	for _, h := range hosts {
 		ih, ok := in.Hosts[h.Name]
@@ -195,6 +203,19 @@ func Inventory(n *spec.Network, d *spec.Defaults, hosts []Host, in *Infra, gv *G
 		// group_vars/all sets these, and only host vars outrank it.
 		v["eth_testnet_config_local_dir_src"] = NodeNetworkConfigDir
 		v["validator_keys_local_dir"] = NodeValidatorKeysDir
+		if h.Bootnode {
+			// The records bootnodoor's facts would publish at runtime, so
+			// every node knows every bootnode before any of them boots.
+			b, ok := records[h.Name]
+			if !ok || b.IP != ih.IPv4 {
+				return nil, fmt.Errorf("bootnodes.yaml has no record for %s at %s; run devnetctl genesis", h.Name, ih.IPv4)
+			}
+			v["bootnodoor_fact_enr"] = b.ENR
+			v["bootnodoor_fact_el_enr"] = b.ELENR
+			v["bootnodoor_fact_enode"] = b.Enode
+			v["ethereum_node_fact_discovery_cl_enr"] = ""
+			v["ethereum_node_fact_discovery_el_enr"] = ""
+		}
 		vars[h.Name] = v
 	}
 	for name := range in.Hosts {

@@ -4,3 +4,7 @@ Network-specific values (devnet_name, ethereum_genesis_network_seed,
 upgradoor_signer_public_key) are set per network by devnetctl render.
 fail2ban_ignoreips no longer whitelists the controller's IP (an ifconfig.me
 lookup): nodes run Ansible on themselves, so there is no controller.
+Bootnodes: ethereum_node.yaml lists every bootnode instead of the primary
+one; bootnode.yaml reads each bootnode's own key from a mounted secret file
+instead of deriving one shared key from secret_bootnodoor_seed; chain ID and
+fork version suffix come from devnetctl render.

@@ -1,0 +1,238 @@
+// Package genesis generates a network's genesis with
+// ethereum-genesis-generator and computes its bootnodes' ENRs with
+// bootnodoor, both in Docker, so CI produces the files that today's
+// controller run produces.
+package genesis
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/ethpandaops/ethereum-devnets/internal/spec"
+)
+
+// Params are derived from the network name, so every run for a network
+// agrees on them without storing them.
+type Params struct {
+	ChainID uint64
+	// ForkSuffix is six digits; fork versions are 0x10<suffix>, 0x20<suffix>…
+	ForkSuffix string
+}
+
+// Derive picks the chain ID and fork version suffix in the template's ranges
+// (70 followed by seven digits, and six digits) from a hash of the name.
+func Derive(name string) Params {
+	h := sha256.Sum256([]byte("ethereum-devnets/" + name))
+	a := binary.BigEndian.Uint64(h[:8])
+	b := binary.BigEndian.Uint64(h[8:16])
+	return Params{
+		ChainID:    701000000 + a%8999999,
+		ForkSuffix: fmt.Sprintf("%06d", 100000+b%899999),
+	}
+}
+
+// Forks in activation order, with their fork version prefixes.
+var Forks = []struct{ Name, Prefix string }{
+	{"altair", "20"}, {"bellatrix", "30"}, {"capella", "40"}, {"deneb", "50"},
+	{"electra", "60"}, {"fulu", "70"}, {"gloas", "80"}, {"heze", "90"},
+}
+
+const farFuture = "18446744073709551615"
+
+// ForkEpochs fills in the epochs network.yaml leaves out: forks before the
+// last scheduled one activate at genesis, forks after it stay far in the
+// future. Epochs must not decrease.
+func ForkEpochs(set map[string]int) ([]string, error) {
+	last := -1
+	for i, f := range Forks {
+		if _, ok := set[f.Name]; ok {
+			last = i
+		}
+	}
+	out := make([]string, len(Forks))
+	prev := 0
+	for i, f := range Forks {
+		e, ok := set[f.Name]
+		switch {
+		case ok:
+			if e < prev {
+				return nil, fmt.Errorf("genesis.forks.%s: epoch %d is before an earlier fork's epoch %d", f.Name, e, prev)
+			}
+			prev = e
+			out[i] = strconv.Itoa(e)
+		case i < last:
+			out[i] = strconv.Itoa(prev)
+		default:
+			out[i] = farFuture
+		}
+	}
+	return out, nil
+}
+
+var mnemonicRe = regexp.MustCompile(`^[a-z]+( [a-z]+){11,23}$`)
+
+// Env is the generator's values.env, as template-devnets writes it.
+func Env(n *spec.Network, p Params, mnemonic string, timestamp int64) (string, error) {
+	if !mnemonicRe.MatchString(mnemonic) {
+		return "", fmt.Errorf("secret_genesis_mnemonic is not 12 to 24 lowercase words")
+	}
+	epochs, err := ForkEpochs(n.Genesis.Forks)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	w := func(k, v string) { fmt.Fprintf(&b, "export %s=%q\n", k, v) }
+	w("CHAIN_ID", strconv.FormatUint(p.ChainID, 10))
+	w("EL_AND_CL_MNEMONIC", mnemonic)
+	w("NUMBER_OF_VALIDATORS", strconv.Itoa(n.Genesis.Validators))
+	w("GENESIS_FORK_VERSION", "0x10"+p.ForkSuffix)
+	for i, f := range Forks {
+		up := strings.ToUpper(f.Name)
+		w(up+"_FORK_VERSION", "0x"+f.Prefix+p.ForkSuffix)
+		w(up+"_FORK_EPOCH", epochs[i])
+	}
+	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
+	w("GENESIS_DELAY", "60")
+	w("WITHDRAWAL_TYPE", "0x02")
+	// arbitrum, optimism, lido, as in template-devnets.
+	b.WriteString(`export EL_PREMINE_ADDRS='{"0x9a97ee9d32a0d68406e32b34c92afb81ce2bc467": {"balance": "100000ETH"}, "0x107781Bc6FA8f66B843f4216fd6D5862D3aa4fcd": {"balance": "100000ETH"}, "0x118A1030baf8Fa56f9B8235C163d3112FA8c3b89": {"balance": "100000ETH"}}'` + "\n")
+	return b.String(), nil
+}
+
+// Outputs are the generator's metadata files nodes and tooling need. The
+// generator also writes mnemonics.yaml, with the mnemonic in plaintext, and
+// a JWT secret; neither is ever copied out.
+var Outputs = []string{
+	"config.yaml", "genesis.json", "genesis.ssz", "genesis_validators_root.txt",
+	"deposit_contract.txt", "deposit_contract_block.txt", "deposit_contract_block_hash.txt",
+}
+
+// Generate runs the generator image and writes Outputs to dest. secrets are
+// values that must not appear in its output or in any error it returns.
+func Generate(image, env, dest string, secrets []string) error {
+	_, tag, ok := strings.Cut(image, ":")
+	if !ok || !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(tag) {
+		return fmt.Errorf("genesis generator image %s needs a release tag such as 6.2.1", image)
+	}
+	in, err := os.MkdirTemp("", "devnetctl-genesis-in-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(in)
+	out, err := os.MkdirTemp("", "devnetctl-genesis-out-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(out)
+
+	// The example configs at the image's tag, as the template's lookups fetch.
+	base := "https://raw.githubusercontent.com/ethpandaops/ethereum-genesis-generator/v" + tag + "/config-example/"
+	for _, f := range []string{"cl/config.yaml", "cl/mnemonics.yaml", "el/genesis-config.yaml"} {
+		body, err := fetch(base + f)
+		if err != nil {
+			return err
+		}
+		if err := writeFile(filepath.Join(in, f), body, 0o644); err != nil {
+			return err
+		}
+	}
+	if err := writeFile(filepath.Join(in, "values.env"), []byte(env), 0o600); err != nil {
+		return err
+	}
+
+	// The entrypoint sources values.env under set -x, so its log carries the
+	// mnemonic: keep it in memory and print it only redacted.
+	var log bytes.Buffer
+	cmd := exec.Command("docker", "run", "--rm", "-u", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
+		"-v", out+":/data", "-v", in+":/config", image, "all")
+	cmd.Stdout, cmd.Stderr = &log, &log
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("genesis generator failed (%v):\n%s", err, Redact(lastLines(log.String(), 30), secrets))
+	}
+
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		return err
+	}
+	for _, f := range Outputs {
+		body, err := os.ReadFile(filepath.Join(out, "metadata", f))
+		if err != nil {
+			return fmt.Errorf("genesis generator wrote no %s", f)
+		}
+		if err := os.WriteFile(filepath.Join(dest, f), body, 0o644); err != nil {
+			return err
+		}
+	}
+	if err := CheckLeaks(dest, secrets); err != nil {
+		os.RemoveAll(dest)
+		return err
+	}
+	return nil
+}
+
+// CheckLeaks fails if any file under dir contains one of the secret values.
+func CheckLeaks(dir string, secrets []string) error {
+	return filepath.WalkDir(dir, func(path string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		body, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, s := range secrets {
+			if s != "" && bytes.Contains(body, []byte(s)) {
+				return fmt.Errorf("%s contains a secret value; refusing to keep it", path)
+			}
+		}
+		return nil
+	})
+}
+
+// Redact replaces every secret value in s.
+func Redact(s string, secrets []string) string {
+	for _, v := range secrets {
+		if v != "" {
+			s = strings.ReplaceAll(s, v, "<redacted>")
+		}
+	}
+	return s
+}
+
+func lastLines(s string, n int) string {
+	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
+}
+
+func writeFile(path string, body []byte, mode os.FileMode) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, body, mode)
+}
+
+func fetch(url string) ([]byte, error) {
+	c := &http.Client{Timeout: 30 * time.Second}
+	resp, err := c.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%s: %s", url, resp.Status)
+	}
+	return io.ReadAll(resp.Body)
+}

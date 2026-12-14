@@ -6,6 +6,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
 
 // The node playbook's group_vars load, every coredevs roster is found, and a
@@ -55,5 +59,27 @@ func TestGroups(t *testing.T) {
 	}
 	if !slices.Equal(g["arm"].Hosts, []string{"lodestar-reth-1"}) {
 		t.Errorf("arm = %v", g["arm"].Hosts)
+	}
+}
+
+// group_vars/all outranks the inventory's all:vars, so a network var also
+// set there would silently lose to the shared default.
+func TestNetworkVarsNotShadowed(t *testing.T) {
+	d, err := spec.LoadDefaults()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, _ := filepath.Glob("../../host/inventory/group_vars/all/*.yaml")
+	for _, f := range files {
+		raw, _ := os.ReadFile(f)
+		var vars map[string]any
+		if err := yaml.Unmarshal(raw, &vars); err != nil {
+			t.Fatal(err)
+		}
+		for k := range NetworkVars(&spec.Network{Name: "pilot-devnet-0"}, d) {
+			if _, ok := vars[k]; ok {
+				t.Errorf("%s sets %s, which devnetctl render sets per network", f, k)
+			}
+		}
 	}
 }

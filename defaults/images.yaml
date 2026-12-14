@@ -66,3 +66,4 @@ default_tooling_images:
   blobber: ethpandaops/blobber:latest
   syncoor_web: ghcr.io/ethpandaops/syncoor-web:master
   syncoor_server: ghcr.io/ethpandaops/syncoor:master
+  bootnodoor: ethpandaops/bootnodoor:master

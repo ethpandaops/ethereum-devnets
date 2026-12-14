@@ -8,17 +8,15 @@ eth_inventory_web_container_env:
   LETSENCRYPT_HOST: "{{ server_fqdn }}"
 
 # role: ethpandaops.general.bootnodoor
-bootnodoor_privkey: >-
-  {{
-    (secret_bootnodoor_seed ~ ':' ~ ethereum_genesis_chain_id|string)
-    | hash('sha256')
-  }}
+# Each bootnode's own key, derived in CI and delivered in its secrets.age, is
+# mounted as a file so it stays off the container's command line.
+bootnodoor_privkey: /secrets/bootnodoor.key
 bootnodoor_set_facts: true
 bootnodoor_el_enabled: true
 bootnodoor_cl_enabled: true
 
 bootnodoor_container_name: "bootnodoor"
-bootnodoor_container_image: "ethpandaops/bootnodoor:master"
+bootnodoor_container_image: "{{ default_tooling_images.bootnodoor }}"
 bootnodoor_container_networks: "{{ docker_networks_shared }}"
 bootnodoor_p2p_port: 9010
 bootnodoor_ui_port: 8004
@@ -30,6 +28,7 @@ bootnodoor_cl_config: /network-config/config.yaml
 bootnodoor_cl_gvr: /network-config/genesis_validators_root.txt
 bootnodoor_container_volumes_extra:
   - "{{ eth_testnet_config_dir }}:/network-config:ro"
+  - "/run/devnet/secrets/bootnodoor.key:/secrets/bootnodoor.key:ro"
 
 bootnodoor_container_command_extra_args: []
 bootnodoor_container_env:
