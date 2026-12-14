@@ -1,0 +1,91 @@
+variable "network" {
+  type        = string
+  description = "Network name, such as pilot-devnet-0."
+}
+
+variable "hosts" {
+  type        = any
+  description = "The hosts list of config/hosts.yaml, written by devnetctl render."
+}
+
+variable "nodes_r2_access_key_id" {
+  type        = string
+  sensitive   = true
+  description = "ethereum-devnets-networks-nodes token: read-only on the networks bucket. Goes into every node's user data."
+}
+
+variable "nodes_r2_secret_access_key" {
+  type      = string
+  sensitive = true
+}
+
+variable "r2_endpoint" {
+  type    = string
+  default = "https://539bc53131934672bf85e7260ec0b218.r2.cloudflarestorage.com"
+}
+
+variable "applier_url" {
+  type        = string
+  default     = ""
+  description = "Where nodes download the applier. Until it is set, nodes boot and keep retrying the bootstrap."
+}
+
+variable "applier_sha256" {
+  type    = string
+  default = ""
+  validation {
+    condition     = can(regex("^([0-9a-f]{64})?$", var.applier_sha256))
+    error_message = "applier_sha256 must be empty or a lowercase hex SHA-256."
+  }
+}
+
+variable "signing_public_key" {
+  type        = string
+  default     = ""
+  description = "Public key nodes pin to verify signed pointers and manifests."
+}
+
+variable "dns_zone" {
+  type    = string
+  default = "ethpandaops.io"
+}
+
+variable "tunnel_cname" {
+  type        = string
+  default     = "68eb8c26-dcfb-4f80-aab1-3263154e76f2.cfargotunnel.com"
+  description = "Cloudflare tunnel to the services cluster that serves <network> and *.<network>."
+}
+
+variable "digitalocean_project" {
+  type    = string
+  default = "ethereum-devnets"
+}
+
+variable "digitalocean_ssh_key" {
+  type    = string
+  default = "shared-devops-eth2"
+}
+
+variable "hcloud_ssh_key_fingerprint" {
+  type    = string
+  default = "d6:76:2d:9c:5b:33:80:ff:0f:09:a2:10:9b:58:7e:dc"
+}
+
+# Sizes for hosts whose fleet entry sets none. Bootnodes run only bootnodoor.
+variable "default_sizes" {
+  type = map(map(string))
+  default = {
+    digitalocean = {
+      bootnode        = "s-2vcpu-4gb"
+      fullnode_amd64  = "s-8vcpu-16gb"
+      supernode_amd64 = "s-8vcpu-32gb-640gb-intel"
+    }
+    hetzner = {
+      bootnode        = "cpx22"
+      fullnode_amd64  = "cpx42"
+      supernode_amd64 = "cpx62"
+      fullnode_arm64  = "cax31"
+      supernode_arm64 = "cax41"
+    }
+  }
+}

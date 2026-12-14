@@ -3,6 +3,7 @@
 //	devnetctl validate networks/<family>/<name>/network.yaml ...
 //	devnetctl render   networks/<family>/<name>/network.yaml ...
 //	devnetctl genesis  [-delay 45m] networks/<family>/<name>/network.yaml
+//	devnetctl infra    <plan|apply> networks/<family>/<name>/network.yaml
 //
 // render writes config/hosts.yaml next to each network.yaml: every host with
 // its group, cloud, region, clients, supernode flag and validator range. Once
@@ -13,6 +14,9 @@
 // genesis needs secrets.sops.yaml and Docker. It generates
 // config/network-config/ once, with genesis delay from now, and then
 // computes config/bootnodes.yaml from the bootnode IPs in config/infra.json.
+//
+// infra renders config/hosts.yaml, runs OpenTofu in the network's infra/ with
+// the admin's own credentials, and after apply writes config/infra.json.
 package main
 
 import (
@@ -31,7 +35,8 @@ import (
 )
 
 const usage = `usage: devnetctl <validate|render> <network.yaml>...
-       devnetctl genesis [-delay 45m] <network.yaml>`
+       devnetctl genesis [-delay 45m] <network.yaml>
+       devnetctl infra <plan|apply> <network.yaml>`
 
 // coredevsURL is coredevs_api_url in host/inventory/group_vars/all/all.yaml.
 const coredevsURL = "https://coredevs.analytics.production.platform.ethpandaops.io"
@@ -44,11 +49,19 @@ func main() {
 		os.Exit(2)
 	}
 	cmd := os.Args[1]
+	if cmd == "infra" {
+		if len(os.Args) != 4 || (os.Args[2] != "plan" && os.Args[2] != "apply") {
+			fmt.Fprintln(os.Stderr, usage)
+			os.Exit(2)
+		}
+		cmd = "infra-" + os.Args[2]
+		os.Args = append(os.Args[:2], os.Args[3:]...)
+	}
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
 	delay := fs.Duration("delay", 45*time.Minute, "genesis: time from now until genesis")
 	fs.Parse(os.Args[2:])
 	paths := fs.Args()
-	if (cmd != "validate" && cmd != "render" && cmd != "genesis") || len(paths) == 0 {
+	if (cmd != "validate" && cmd != "render" && cmd != "genesis" && cmd != "infra-plan" && cmd != "infra-apply") || len(paths) == 0 {
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
 	}
@@ -85,6 +98,11 @@ func run(cmd, path string, d *spec.Defaults, delay time.Duration) error {
 		return nil
 	case "genesis":
 		return runGenesis(n, d, path, dir, delay)
+	case "infra-plan", "infra-apply":
+		if err := writeYAML(filepath.Join(dir, "hosts.yaml"), "render", map[string]any{"network": n.Name, "hosts": render.Hosts(n, d)}); err != nil {
+			return err
+		}
+		return runInfra(cmd[len("infra-"):], path, dir)
 	}
 	return runRender(n, d, path, dir)
 }

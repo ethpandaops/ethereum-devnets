@@ -1,0 +1,93 @@
+#cloud-config
+# First boot of an ethereum-devnets node on stock Debian 13. Everything after
+# this is the applier's job; this only installs it, and retries until it can.
+write_files:
+  - path: /etc/devnet/node.env
+    owner: root:root
+    permissions: "0600"
+    content: |
+      DEVNET_NETWORK=${network}
+      DEVNET_NODE=${node}
+      DEVNET_R2_ENDPOINT=${r2_endpoint}
+      DEVNET_BUCKET=ethereum-devnets-networks
+      DEVNET_SIGNING_PUBLIC_KEY=${signing_public_key}
+      DEVNET_APPLIER_URL=${applier_url}
+      DEVNET_APPLIER_SHA256=${applier_sha256}
+  - path: /etc/devnet/age-seed
+    owner: root:root
+    permissions: "0400"
+    content: "${age_seed}"
+  - path: /etc/devnet/r2-read.env
+    owner: root:root
+    permissions: "0400"
+    content: |
+      AWS_ACCESS_KEY_ID=${nodes_r2_access_key_id}
+      AWS_SECRET_ACCESS_KEY=${nodes_r2_secret_access_key}
+  - path: /usr/local/sbin/devnet-bootstrap
+    owner: root:root
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # Each step checks whether it already happened, so a restart resumes
+      # where the last attempt failed. systemd restarts this until it succeeds.
+      set -eu
+      . /etc/devnet/node.env
+      getent hosts deb.debian.org >/dev/null || { echo "waiting for DNS"; exit 1; }
+      if [ -z "$DEVNET_APPLIER_URL" ] || [ -z "$DEVNET_APPLIER_SHA256" ]; then
+        echo "no applier published for this node yet"; exit 1
+      fi
+      bin=/usr/local/bin/devnet-applier
+      if ! echo "$DEVNET_APPLIER_SHA256  $bin" | sha256sum -c --status 2>/dev/null; then
+        tmp=$(mktemp)
+        if command -v curl >/dev/null; then get="curl -fsSL --max-time 300 -o"; else get="wget -q -T 60 -O"; fi
+        if ! $get "$tmp" "$DEVNET_APPLIER_URL"; then rm -f "$tmp"; echo "applier download failed"; exit 1; fi
+        if ! echo "$DEVNET_APPLIER_SHA256  $tmp" | sha256sum -c --status; then rm -f "$tmp"; echo "applier checksum mismatch"; exit 1; fi
+        install -m 0755 "$tmp" "$bin"; rm -f "$tmp"
+      fi
+      systemctl enable --now devnet-applier.service
+      mkdir -p /var/lib/devnet && touch /var/lib/devnet/bootstrapped
+  - path: /etc/systemd/system/devnet-bootstrap.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Install the ethereum-devnets applier
+      Wants=network-online.target
+      After=network-online.target
+      ConditionPathExists=!/var/lib/devnet/bootstrapped
+      StartLimitIntervalSec=0
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/devnet-bootstrap
+      Restart=on-failure
+      RestartSec=10s
+      RestartSteps=10
+      RestartMaxDelaySec=5min
+
+      [Install]
+      WantedBy=multi-user.target
+  - path: /etc/systemd/system/devnet-applier.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=ethereum-devnets applier
+      Wants=network-online.target
+      After=network-online.target
+      StartLimitIntervalSec=0
+
+      [Service]
+      EnvironmentFile=/etc/devnet/node.env
+      EnvironmentFile=/etc/devnet/r2-read.env
+      ExecStart=/usr/local/bin/devnet-applier
+      Restart=always
+      RestartSec=10s
+      RestartSteps=10
+      RestartMaxDelaySec=5min
+
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, --no-block, devnet-bootstrap.service]

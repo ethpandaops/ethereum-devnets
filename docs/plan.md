@@ -31,7 +31,7 @@ images: { geth: ethereum/client-go:v1.16.2 }   # overrides defaults/images.yaml
 tooling: [dora, checkpointz, spamoor, assertoor]
 ```
 
-The repository holds specs, shared defaults, and the code that turns them into running nodes. People edit `network.yaml`, `defaults/`, and `host/`; everything under `config/` and `kubernetes/` is generated and committed so reviewers see it change. There is no per-network Terraform directory: one OpenTofu root module takes a `network.yaml`, and each network gets its own state key.
+The repository holds specs, shared defaults, and the code that turns them into running nodes. People edit `network.yaml`, `defaults/`, and `host/`; everything under `config/` and `kubernetes/` is generated and committed so reviewers see it change. Each network has a small OpenTofu root module in `infra/` that calls the shared module with its rendered hosts and keeps its own state key. Resources only one network needs go in extra `.tf` files beside it, and later networks pin the shared module to a release tag such as `infra-v1`, so a module change never reaches a running network until someone bumps its ref. The pilot points at the module in the same checkout until `infra-v1` is cut.
 
 ```text
 ethereum-devnets/
@@ -56,11 +56,11 @@ ethereum-devnets/
 │   ├── requirements.lock       the exact collection commit every revision uses
 │   └── vars/
 ├── infra/
-│   ├── modules/                node (with its cloud-init template), bootnode, network-bucket, dns (node records and public hosts), firewall
-│   └── network/                the one root module, pointed at a network.yaml
+│   └── modules/network/        nodes, firewalls, cloud-init, DNS (node records and public hosts), certificate pack
 ├── networks/
 │   └── <family>/<name>/        e.g. bogota/devnet-3
 │       ├── network.yaml        the spec
+│       ├── infra/main.tf       thin root module: backend, state encryption, shared module ref
 │       ├── secrets.sops.yaml   encrypted to team and CI only
 │       ├── config/             generated: config.yaml, genesis.json, bootnodes, file hashes
 │       ├── kubernetes/         generated tooling values for ArgoCD
