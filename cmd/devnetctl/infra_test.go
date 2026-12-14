@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -20,5 +22,35 @@ func TestInfraFromOutputs(t *testing.T) {
 	}
 	if _, err := infraFromOutputs([]byte(strings.Replace(out, `"value":1}`, `"value":2}`, 1))); err == nil {
 		t.Error("schema 2: want an error")
+	}
+}
+
+// Prompted values saved to the env file come back on the next run, the file
+// stays owner-only, and a file others can read is refused.
+func TestEnvFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "conf", "admin.env")
+	if err := saveEnvFile(path, map[string]string{"HCLOUD_TOKEN": "h=1", "DIGITALOCEAN_TOKEN": "d"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveEnvFile(path, map[string]string{"CLOUDFLARE_API_TOKEN": "c"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readEnvFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["HCLOUD_TOKEN"] != "h=1" || got["DIGITALOCEAN_TOKEN"] != "d" || got["CLOUDFLARE_API_TOKEN"] != "c" {
+		t.Errorf("got %v", got)
+	}
+	if st, _ := os.Stat(path); st.Mode().Perm() != 0o600 {
+		t.Errorf("mode %o, want 600", st.Mode().Perm())
+	}
+	os.Chmod(path, 0o644)
+	if _, err := readEnvFile(path); err == nil {
+		t.Error("mode 644: want an error")
+	}
+	os.WriteFile(path, []byte("HCLOUD_TOKN=x\n"), 0o600)
+	if _, err := readEnvFile(path); err == nil {
+		t.Error("misspelled name: want an error")
 	}
 }

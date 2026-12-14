@@ -2,10 +2,19 @@
 
 Admins create and resize devnet infrastructure from their own laptops with
 `devnetctl infra`. CI never holds cloud tokens. Credentials live in 1Password.
-`devnetctl infra` asks for each one at a hidden prompt, keeps it in memory,
-and passes it only to the OpenTofu commands it runs, so it never lands in a
-file, your shell profile, or your shell history. Never export them in your
-shell profile or put them in a `.envrc`.
+`devnetctl infra` takes each credential from, in order:
+
+1. the environment, such as when `op run` sets it (below);
+2. its env file, `~/.config/ethereum-devnets/admin.env` unless you pass
+   `-env-file <path>`;
+3. a hidden prompt, whose answer it appends to that env file.
+
+The env file is outside any checkout so it can't be committed. devnetctl
+creates it readable only by you and refuses to read it if anyone else can.
+It is still plaintext: every program you run can read it, including scripts
+from package installs and AI agents. To keep a value out of it, such as the
+state passphrase, delete its line; devnetctl then asks for it every run.
+Never export these in your shell profile or put them in a `.envrc`.
 
 ## Tools
 
@@ -65,7 +74,9 @@ go run ./cmd/devnetctl infra plan  networks/pilot/devnet-0/network.yaml
 go run ./cmd/devnetctl infra apply networks/pilot/devnet-0/network.yaml
 ```
 
-Each run asks for the credentials it lacks; copy them from the 1Password app.
+The first run asks for the credentials it lacks; copy them from the 1Password
+app. If a clipboard history tool such as Raycast or Alfred is running,
+exclude 1Password from it.
 `apply` writes `config/infra.json`; commit it in a PR.
 
 ### Optional: the 1Password CLI

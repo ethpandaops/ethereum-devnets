@@ -3,7 +3,7 @@
 //	devnetctl validate networks/<family>/<name>/network.yaml ...
 //	devnetctl render   networks/<family>/<name>/network.yaml ...
 //	devnetctl genesis  [-delay 45m] networks/<family>/<name>/network.yaml
-//	devnetctl infra    <plan|apply> networks/<family>/<name>/network.yaml
+//	devnetctl infra    <plan|apply> [-env-file path] networks/<family>/<name>/network.yaml
 //
 // render writes config/hosts.yaml next to each network.yaml: every host with
 // its group, cloud, region, clients, supernode flag and validator range. Once
@@ -17,6 +17,9 @@
 //
 // infra renders config/hosts.yaml, runs OpenTofu in the network's infra/ with
 // the admin's own credentials, and after apply writes config/infra.json.
+// Credentials come from the environment, then the env file (default
+// ~/.config/ethereum-devnets/admin.env, mode 0600), then a hidden prompt,
+// whose answers are saved to the env file.
 package main
 
 import (
@@ -36,7 +39,7 @@ import (
 
 const usage = `usage: devnetctl <validate|render> <network.yaml>...
        devnetctl genesis [-delay 45m] <network.yaml>
-       devnetctl infra <plan|apply> <network.yaml>`
+       devnetctl infra <plan|apply> [-env-file path] <network.yaml>`
 
 // coredevsURL is coredevs_api_url in host/inventory/group_vars/all/all.yaml.
 const coredevsURL = "https://coredevs.analytics.production.platform.ethpandaops.io"
@@ -50,7 +53,7 @@ func main() {
 	}
 	cmd := os.Args[1]
 	if cmd == "infra" {
-		if len(os.Args) != 4 || (os.Args[2] != "plan" && os.Args[2] != "apply") {
+		if len(os.Args) < 4 || (os.Args[2] != "plan" && os.Args[2] != "apply") {
 			fmt.Fprintln(os.Stderr, usage)
 			os.Exit(2)
 		}
@@ -59,6 +62,7 @@ func main() {
 	}
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
 	delay := fs.Duration("delay", 45*time.Minute, "genesis: time from now until genesis")
+	envFile := fs.String("env-file", defaultEnvFile(), "infra: credentials file, mode 0600")
 	fs.Parse(os.Args[2:])
 	paths := fs.Args()
 	if (cmd != "validate" && cmd != "render" && cmd != "genesis" && cmd != "infra-plan" && cmd != "infra-apply") || len(paths) == 0 {
@@ -72,7 +76,7 @@ func main() {
 	}
 	failed := false
 	for _, path := range paths {
-		if err := run(cmd, path, d, *delay); err != nil {
+		if err := run(cmd, path, d, *delay, *envFile); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			failed = true
 		}
@@ -82,7 +86,7 @@ func main() {
 	}
 }
 
-func run(cmd, path string, d *spec.Defaults, delay time.Duration) error {
+func run(cmd, path string, d *spec.Defaults, delay time.Duration, envFile string) error {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -102,7 +106,7 @@ func run(cmd, path string, d *spec.Defaults, delay time.Duration) error {
 		if err := writeYAML(filepath.Join(dir, "hosts.yaml"), "render", map[string]any{"network": n.Name, "hosts": render.Hosts(n, d)}); err != nil {
 			return err
 		}
-		return runInfra(cmd[len("infra-"):], path, dir)
+		return runInfra(cmd[len("infra-"):], path, dir, envFile)
 	}
 	return runRender(n, d, path, dir)
 }

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 
 	"golang.org/x/term"
 
@@ -19,9 +20,9 @@ import (
 // infraSchema is the module's "schema" output this devnetctl understands.
 const infraSchema = 1
 
-// credentials are what OpenTofu needs, by environment variable. Any that
-// aren't set are asked for at a hidden prompt; infra/admin.env sets them all
-// from 1Password for admins who use op run.
+// credentials are what OpenTofu needs, by environment variable. Values set in
+// the environment win, as when op run sets them from infra/admin.env; then
+// the admin's env file; anything still missing is asked for.
 var credentials = []struct{ Env, What string }{
 	{"TF_VAR_state_passphrase", "state passphrase (1Password: ethereum-devnets/state-passphrase)"},
 	{"AWS_ACCESS_KEY_ID", "R2 state-admin access key ID (ethereum-devnets/r2-state-admin)"},
@@ -33,15 +34,31 @@ var credentials = []struct{ Env, What string }{
 	{"CLOUDFLARE_API_TOKEN", "your Cloudflare token (DNS Edit, SSL Edit on ethpandaops.io)"},
 }
 
-// askCredentials sets every missing credential in this process's
-// environment, which only the tofu commands it starts inherit. Input is not
-// echoed and never written anywhere.
-func askCredentials() error {
+// defaultEnvFile is where devnetctl infra keeps an admin's credentials,
+// outside any checkout so it can't be committed.
+func defaultEnvFile() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".config", "ethereum-devnets", "admin.env")
+}
+
+// loadCredentials fills in every credential not already in the environment:
+// first from envFile, then by asking at a hidden prompt. Prompted values are
+// saved to envFile. They reach only the tofu commands devnetctl starts.
+func loadCredentials(envFile string) error {
+	file, err := readEnvFile(envFile)
+	if err != nil {
+		return err
+	}
 	var missing []string
 	for _, c := range credentials {
-		if os.Getenv(c.Env) == "" {
-			missing = append(missing, c.Env)
+		if os.Getenv(c.Env) != "" {
+			continue
 		}
+		if v := file[c.Env]; v != "" {
+			os.Setenv(c.Env, v)
+			continue
+		}
+		missing = append(missing, c.Env)
 	}
 	if len(missing) == 0 {
 		return nil
@@ -51,7 +68,8 @@ func askCredentials() error {
 		return fmt.Errorf("missing %s; run in a terminal to be asked, or see docs/admins.md", strings.Join(missing, ", "))
 	}
 	defer tty.Close()
-	fmt.Fprintln(os.Stderr, "Paste each credential; input is hidden.")
+	fmt.Fprintf(os.Stderr, "Paste each credential; input is hidden and saved to %s.\n", envFile)
+	asked := map[string]string{}
 	for _, c := range credentials {
 		if os.Getenv(c.Env) != "" {
 			continue
@@ -63,23 +81,87 @@ func askCredentials() error {
 			return err
 		}
 		val := strings.TrimSpace(string(v))
-		if val == "" {
-			return fmt.Errorf("%s: empty", c.Env)
+		if val == "" || strings.ContainsAny(val, "\r\n") {
+			return fmt.Errorf("%s: empty or more than one line", c.Env)
 		}
 		os.Setenv(c.Env, val)
+		asked[c.Env] = val
 	}
-	return nil
+	return saveEnvFile(envFile, asked)
+}
+
+// readEnvFile reads KEY=value lines. It refuses a file anyone but its owner,
+// the current user, can read or write, and names it can't use, so a typo
+// doesn't silently fall back to a prompt.
+func readEnvFile(path string) (map[string]string, error) {
+	st, err := os.Stat(path)
+	if os.IsNotExist(err) {
+		return map[string]string{}, nil
+	} else if err != nil {
+		return nil, err
+	}
+	if st.Mode().Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("%s is mode %o; others can read it. Run: chmod 600 %s", path, st.Mode().Perm(), path)
+	}
+	if sys, ok := st.Sys().(*syscall.Stat_t); ok && int(sys.Uid) != os.Getuid() {
+		return nil, fmt.Errorf("%s is owned by another user", path)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{}
+	for _, c := range credentials {
+		known[c.Env] = true
+	}
+	out := map[string]string{}
+	for i, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok || !known[strings.TrimSpace(k)] {
+			return nil, fmt.Errorf("%s:%d: not one of the credentials devnetctl infra uses", path, i+1)
+		}
+		out[strings.TrimSpace(k)] = strings.TrimSpace(v)
+	}
+	return out, nil
+}
+
+// saveEnvFile appends values to path, creating it and its directory
+// readable by the owner only.
+func saveEnvFile(path string, values map[string]string) error {
+	if len(values) == 0 {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	var b strings.Builder
+	for _, c := range credentials {
+		if v, ok := values[c.Env]; ok {
+			fmt.Fprintf(&b, "# %s\n%s=%s\n", c.What, c.Env, v)
+		}
+	}
+	_, err = f.WriteString(b.String())
+	return err
 }
 
 // runInfra runs OpenTofu in the network's infra/ directory with the admin's
 // own credentials from the environment, then writes config/infra.json. plan
 // changes nothing; apply asks for confirmation as tofu does.
-func runInfra(action, path, dir string) error {
+func runInfra(action, path, dir, envFile string) error {
 	infraDir := filepath.Join(filepath.Dir(path), "infra")
 	if _, err := os.Stat(filepath.Join(infraDir, "main.tf")); err != nil {
 		return fmt.Errorf("%s: no infra/main.tf", path)
 	}
-	if err := askCredentials(); err != nil {
+	if err := loadCredentials(envFile); err != nil {
 		return err
 	}
 	tofu := func(args ...string) error {
