@@ -209,10 +209,12 @@ Each admin uses their own scoped token in place of a shared one, so every change
 
 | Token | Can touch | Fenced by |
 | --- | --- | --- |
-| Hetzner | everything in one project, read and write | a dedicated `ethereum-devnets` project; Hetzner binds every token to one project |
-| DigitalOcean | the resource types in its scopes, across its whole team | a dedicated DigitalOcean team, because tokens can't be limited to a project; custom scopes for Droplets, firewalls, reserved IPs, tags, SSH keys, and the read scopes those need, without `droplet:admin`, domains, databases, Kubernetes, or Spaces keys; an expiry date |
+| Hetzner | everything in one project, read and write | the shared `ethereum-devnets` project, which holds every devnet; Hetzner binds every token to one project |
+| DigitalOcean | the resource types in its scopes, across its whole team | the shared `ethereum-devnets` project only groups resources, because tokens can't be limited to a project, so real fencing needs a dedicated DigitalOcean team; custom scopes for Droplets, firewalls, reserved IPs, tags, SSH keys, and the read scopes those need, without `droplet:admin`, domains, databases, Kubernetes, or Spaces keys; an expiry date |
 | Cloudflare DNS | DNS records and certificate packs in the zones it names | the admin's own token; any admin token with DNS Edit and SSL Edit on `ethpandaops.io` works |
 | R2 state, networks, public | objects in the buckets they name | Object Read only or Object Read & Write on specific buckets; an expiry date |
+
+Every devnet shares one `ethereum-devnets` project on each cloud, and the infra module labels every Hetzner resource and tags every DigitalOcean resource with its network name, so listings, cleanup, and teardown work per network. Projects per devnet were rejected: Hetzner can't create projects or their tokens through its API, caps accounts at 20 projects by default, and applies server limits per account anyway, and DigitalOcean projects fence nothing.
 
 The account limits on both clouds cap what a leaked token can spend, so the Droplet and server limits stay near the largest planned devnet rather than far above it, with billing alerts on both accounts. The exact DigitalOcean scope list gets settled in the pilot, because a missing scope fails the apply with a clear 403.
 
@@ -356,4 +358,4 @@ I rejected three alternatives. ansible-pull would still clone git on every node 
 
 ## Fully automated infrastructure comes later, with its own accounts
 
-Admins keep running OpenTofu until the team decides to automate it. Handing applies to CI first needs credentials that can be fenced: a dedicated DigitalOcean team, a dedicated Hetzner project, and a DNS zone that holds only devnet records. That last one moves hostnames off `*.ethpandaops.io`, which also means a new wildcard certificate and a change to the services tunnel that routes `*.ethpandaops.io` to traefik-devnets. Until then, new devnets use `ethpandaops.io`, as the current repos do.
+Admins keep running OpenTofu until the team decides to automate it. Handing applies to CI first needs credentials that can be fenced: a dedicated DigitalOcean team and a DNS zone that holds only devnet records. That last one moves hostnames off `*.ethpandaops.io`, which also means a new wildcard certificate and a change to the services tunnel that routes `*.ethpandaops.io` to traefik-devnets. Until then, new devnets use `ethpandaops.io`, as the current repos do.
