@@ -1,0 +1,6 @@
+group_vars copied from ethpandaops/template-devnets at b03c195 (2026-12-14),
+ansible/inventories/devnet-0/group_vars, without the SOPS files and images.yaml.
+Network-specific values (devnet_name, ethereum_genesis_network_seed,
+upgradoor_signer_public_key) are set per network by devnetctl render.
+fail2ban_ignoreips no longer whitelists the controller's IP (an ifconfig.me
+lookup): nodes run Ansible on themselves, so there is no controller.

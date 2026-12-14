@@ -4,7 +4,10 @@
 //	devnetctl render   networks/<family>/<name>/network.yaml ...
 //
 // render writes config/hosts.yaml next to each network.yaml: every host with
-// its group, cloud, region, clients, supernode flag and validator range.
+// its group, cloud, region, clients, supernode flag and validator range. Once
+// config/infra.json exists, it also writes config/inventory.yaml, the Ansible
+// inventory nodes run host/ against, with the controller lookups in
+// host/inventory/group_vars resolved.
 package main
 
 import (
@@ -75,5 +78,36 @@ func run(cmd, path string, d *spec.Defaults) error {
 		return err
 	}
 	fmt.Printf("%s: %d hosts\n", dest, len(hosts))
+
+	infraPath := filepath.Join(dir, "infra.json")
+	if _, err := os.Stat(infraPath); os.IsNotExist(err) {
+		fmt.Printf("%s: no infra.json yet, skipping inventory\n", path)
+		return nil
+	}
+	in, err := render.LoadInfra(infraPath)
+	if err != nil {
+		return err
+	}
+	root := filepath.Join(filepath.Dir(path), "..", "..", "..")
+	gv, err := render.LoadGroupVars(filepath.Join(root, "host", "inventory", "group_vars"))
+	if err != nil {
+		return err
+	}
+	inv, err := render.Inventory(n, d, hosts, in, gv, render.CoredevsFetcher(coredevsURL))
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	out, err = yaml.Marshal(inv)
+	if err != nil {
+		return err
+	}
+	dest = filepath.Join(dir, "inventory.yaml")
+	if err := os.WriteFile(dest, append(header, out...), 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("%s: %d hosts\n", dest, len(hosts))
 	return nil
 }
+
+// coredevsURL is coredevs_api_url in host/inventory/group_vars/all/all.yaml.
+const coredevsURL = "https://coredevs.analytics.production.platform.ethpandaops.io"

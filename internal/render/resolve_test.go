@@ -1,0 +1,59 @@
+package render
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The node playbook's group_vars load, every coredevs roster is found, and a
+// new controller lookup fails render instead of running on 1,000 nodes.
+func TestLoadGroupVars(t *testing.T) {
+	gv, err := LoadGroupVars("../../host/inventory/group_vars")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := gv.Rosters["nimbusel"]; len(got) != 1 || got[0].Team != "nimbus" || got[0].Var != "bootstrap_default_user_authorized_keys_github_team_el" {
+		t.Errorf("nimbusel roster = %+v, want the nimbus team as team_el", got)
+	}
+	if got := gv.Rosters["all"]; len(got) != 1 || got[0].Team != "ethpandaops" {
+		t.Errorf("all roster = %+v, want the ethpandaops team", got)
+	}
+
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "geth.yaml"), []byte(
+		"ok: \"{{ lookup('file', eth_testnet_config_local_dir_src + '/genesis.json') }}\"\n"+
+			"ethereum_genesis_timestamp: \"{{ lookup('pipe', 'date') }}\"\n"+
+			"bad:\n  - \"{{ lookup('ansible.builtin.url', 'http://ifconfig.me/ip') }}\"\n"), 0o644)
+	_, err = LoadGroupVars(dir)
+	if err == nil || !strings.Contains(err.Error(), "bad uses a controller lookup") || strings.Contains(err.Error(), "ok uses") {
+		t.Errorf("err = %v, want only bad rejected", err)
+	}
+}
+
+// Bootnodes serve DNS but are not ethereum nodes; a pair's clients nest
+// under consensus_node and execution_node like the template's inventory.
+func TestGroups(t *testing.T) {
+	g := Groups([]Host{
+		{Name: "bootnode-1", Group: "bootnode", Bootnode: true},
+		{Name: "lodestar-reth-1", Group: "lodestar-reth", CL: "lodestar", EL: "reth", Arch: "arm64"},
+	})
+	checks := map[string][]string{
+		"dns_server":     {"bootnode"},
+		"lodestar":       {"lodestar_reth"},
+		"reth":           {"lodestar_reth"},
+		"consensus_node": {"lodestar"},
+		"execution_node": {"reth"},
+		"ethereum_node":  {"consensus_node", "execution_node"},
+	}
+	for name, want := range checks {
+		if g[name] == nil || !slices.Equal(g[name].Children, want) {
+			t.Errorf("%s children = %v, want %v", name, g[name], want)
+		}
+	}
+	if !slices.Equal(g["arm"].Hosts, []string{"lodestar-reth-1"}) {
+		t.Errorf("arm = %v", g["arm"].Hosts)
+	}
+}

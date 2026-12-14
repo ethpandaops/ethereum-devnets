@@ -1,0 +1,208 @@
+package render
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/ethpandaops/ethereum-devnets/internal/spec"
+)
+
+// Infra is config/infra.json, written by devnetctl infra apply: what OpenTofu
+// created for each host. Nothing in it is secret.
+type Infra struct {
+	Hosts map[string]InfraHost `json:"hosts"`
+}
+
+type InfraHost struct {
+	IPv4         string `json:"ipv4"`
+	IPv6         string `json:"ipv6,omitempty"`
+	AgePublicKey string `json:"age_public_key"`
+}
+
+func LoadInfra(path string) (*Infra, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var in Infra
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return &in, nil
+}
+
+// Group is an Ansible inventory group: hosts directly in it, and child groups.
+type Group struct {
+	Hosts    []string
+	Children []string
+}
+
+// Groups reproduces the groups template-devnets' ansible_inventory.tmpl
+// builds, so the copied group_vars apply to the same hosts:
+//
+//   - one group per client pair, such as lighthouse_geth, and bootnode
+//   - one group per consensus and per execution client, whose children are
+//     the pair groups using it
+//   - consensus_node and execution_node over the client groups in use,
+//     ethereum_node over both, dns_server over bootnode, mev_boost over
+//     consensus_node, and arm for arm64 hosts
+func Groups(hosts []Host) map[string]*Group {
+	g := map[string]*Group{}
+	get := func(name string) *Group {
+		if g[name] == nil {
+			g[name] = &Group{}
+		}
+		return g[name]
+	}
+	child := func(parent, name string) {
+		p := get(parent)
+		if !slices.Contains(p.Children, name) {
+			p.Children = append(p.Children, name)
+		}
+	}
+	for _, h := range hosts {
+		pair := strings.ReplaceAll(h.Group, "-", "_")
+		get(pair).Hosts = append(get(pair).Hosts, h.Name)
+		if h.Arch == "arm64" {
+			get("arm").Hosts = append(get("arm").Hosts, h.Name)
+		}
+		if h.Bootnode {
+			child("dns_server", pair)
+			continue
+		}
+		child(h.CL, pair)
+		child(h.EL, pair)
+		child("consensus_node", h.CL)
+		child("execution_node", h.EL)
+	}
+	if g["consensus_node"] != nil || g["execution_node"] != nil {
+		child("ethereum_node", "consensus_node")
+		child("ethereum_node", "execution_node")
+		get("consensus_node")
+		get("execution_node")
+	}
+	if g["consensus_node"] != nil {
+		child("mev_boost", "consensus_node")
+	}
+	for _, grp := range g {
+		slices.Sort(grp.Children)
+	}
+	return g
+}
+
+// HostVars are the per-host inventory variables the template sets, from the
+// rendered host and what infra created for it.
+func HostVars(h Host, in InfraHost) map[string]any {
+	v := map[string]any{
+		"ansible_host":                       in.IPv4,
+		"ipv6":                               in.IPv6,
+		"cloud":                              h.Cloud,
+		"cloud_region":                       h.Region,
+		"arch":                               h.Arch,
+		"ethereum_node_cl_supernode_enabled": h.Supernode,
+	}
+	if h.ValidatorEnd > 0 {
+		v["validator_start"] = h.ValidatorStart
+		v["validator_end"] = h.ValidatorEnd
+	}
+	return v
+}
+
+// NetworkVars are the per-network values the shared group_vars leave unset,
+// plus the images merged from defaults/images.yaml and the network's
+// overrides.
+func NetworkVars(n *spec.Network, d *spec.Defaults) map[string]any {
+	clients := map[string]string{}
+	tooling := map[string]string{}
+	for k, v := range d.Images.Clients {
+		clients[k] = v
+	}
+	for k, v := range d.Images.Tooling {
+		tooling[k] = v
+	}
+	for k, v := range n.Images {
+		if _, ok := d.Images.Tooling[k]; ok {
+			tooling[k] = v
+		} else {
+			clients[k] = v
+		}
+	}
+	family, _, _ := strings.Cut(n.Name, "-")
+	return map[string]any{
+		"ethereum_network_name":          n.Name,
+		"devnet_name":                    family,
+		"ethereum_genesis_network_seed":  n.Name,
+		"default_ethereum_client_images": clients,
+		"default_tooling_images":         tooling,
+	}
+}
+
+// inventoryYAML builds an Ansible YAML inventory. vars holds each host's
+// variables; only hosts in it are listed, so a node's inventory names just
+// that node while keeping every group it belongs to.
+func inventoryYAML(groups map[string]*Group, vars map[string]map[string]any) map[string]any {
+	children := map[string]any{}
+	for name, g := range groups {
+		entry := map[string]any{}
+		hosts := map[string]any{}
+		for _, h := range g.Hosts {
+			if v, ok := vars[h]; ok {
+				hosts[h] = v
+			}
+		}
+		if len(hosts) > 0 {
+			entry["hosts"] = hosts
+		}
+		if len(g.Children) > 0 {
+			c := map[string]any{}
+			for _, ch := range g.Children {
+				c[ch] = map[string]any{}
+			}
+			entry["children"] = c
+		}
+		children[name] = entry
+	}
+	return map[string]any{"all": map[string]any{"children": children}}
+}
+
+// Inventory is the network's Ansible inventory: the template's groups, each
+// host's variables with its coredevs rosters resolved and its genesis and key
+// paths pointed at the node's bundle, and the network variables under all.
+// A node runs the playbook against it with --limit set to itself, so
+// group_vars that read other hosts, such as bootnode ENRs, still find them.
+func Inventory(n *spec.Network, d *spec.Defaults, hosts []Host, in *Infra, gv *GroupVars, fetch func(string) ([]string, error)) (map[string]any, error) {
+	vars := map[string]map[string]any{}
+	for _, h := range hosts {
+		ih, ok := in.Hosts[h.Name]
+		if !ok {
+			return nil, fmt.Errorf("infra.json has no host %s; run devnetctl infra apply", h.Name)
+		}
+		v := HostVars(h, ih)
+		groups := []string{"all", strings.ReplaceAll(h.Group, "-", "_")}
+		if !h.Bootnode {
+			groups = append(groups, h.CL, h.EL)
+		}
+		r, err := gv.RosterVars(groups, fetch)
+		if err != nil {
+			return nil, err
+		}
+		for k, x := range r {
+			v[k] = x
+		}
+		// group_vars/all sets these, and only host vars outrank it.
+		v["eth_testnet_config_local_dir_src"] = NodeNetworkConfigDir
+		v["validator_keys_local_dir"] = NodeValidatorKeysDir
+		vars[h.Name] = v
+	}
+	for name := range in.Hosts {
+		if _, ok := vars[name]; !ok {
+			return nil, fmt.Errorf("infra.json has host %s, which network.yaml no longer defines", name)
+		}
+	}
+	inv := inventoryYAML(Groups(hosts), vars)
+	inv["all"].(map[string]any)["vars"] = NetworkVars(n, d)
+	return inv, nil
+}
