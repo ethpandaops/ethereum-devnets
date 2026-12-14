@@ -1,18 +1,19 @@
 # Admin setup
 
 Admins create and resize devnet infrastructure from their own laptops with
-`devnetctl infra`. CI never holds cloud tokens. Credentials live in 1Password
-and reach OpenTofu only through `op run`, so they are never in a file, your
-shell profile, or the environment of anything else you run.
+`devnetctl infra`. CI never holds cloud tokens. Credentials live in 1Password.
+`devnetctl infra` asks for each one at a hidden prompt, keeps it in memory,
+and passes it only to the OpenTofu commands it runs, so it never lands in a
+file, your shell profile, or your shell history. Never export them in your
+shell profile or put them in a `.envrc`.
 
 ## Tools
 
 ```bash
-brew install 1password-cli opentofu age sops
+brew install opentofu age sops
 ```
 
-In the 1Password app, turn on Settings > Developer > Integrate with 1Password
-CLI, so each run unlocks with Touch ID. SOPS must be 3.12.1 or later and age
+SOPS must be 3.12.1 or later and age
 1.3 or later; older versions can't read the post-quantum keys this repo uses.
 
 ## Shared credentials
@@ -60,8 +61,22 @@ secret key in your Private vault.
 ## Running
 
 ```bash
-op run --env-file infra/admin.env -- go run ./cmd/devnetctl infra plan  networks/pilot/devnet-0/network.yaml
-op run --env-file infra/admin.env -- go run ./cmd/devnetctl infra apply networks/pilot/devnet-0/network.yaml
+go run ./cmd/devnetctl infra plan  networks/pilot/devnet-0/network.yaml
+go run ./cmd/devnetctl infra apply networks/pilot/devnet-0/network.yaml
 ```
 
+Each run asks for the credentials it lacks; copy them from the 1Password app.
 `apply` writes `config/infra.json`; commit it in a PR.
+
+### Optional: the 1Password CLI
+
+To skip the prompts, install `1password-cli`, turn on Settings > Developer >
+Integrate with 1Password CLI in the app, and run through `infra/admin.env`:
+
+```bash
+op run --env-file infra/admin.env -- go run ./cmd/devnetctl infra plan networks/pilot/devnet-0/network.yaml
+```
+
+Once you approve `op` with Touch ID, anything run in that terminal session can
+read every item you can read until the session expires (10 minutes idle, 12
+hours at most). Use a dedicated terminal window and run `op signout` when done.
