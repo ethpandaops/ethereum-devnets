@@ -69,15 +69,43 @@ secret key in your Private vault.
 
 ## Running
 
+Run these from the repository root. A new network:
+
 ```bash
-go run ./cmd/devnetctl infra plan  networks/pilot/devnet-0/network.yaml
-go run ./cmd/devnetctl infra apply networks/pilot/devnet-0/network.yaml
+go run ./cmd/devnetctl new
 ```
+
+It asks which network to start from (the newest by default), the family and
+name (the next free `devnet-N` by default), the genesis validator count and
+the forks. It copies the source's fleet, images, tooling, `ansible/` and
+`kubernetes/*.yaml` overrides and `infra/main.tf`, and its shared service
+credentials. The mnemonic, seeds and passwords only this network uses are
+always new. Edit the new `network.yaml` if the fleet should differ, then let
+`new` run `up`, or run it yourself.
+
+Every change after that, such as adding hosts or changing images, is: edit
+`network.yaml`, then
+
+```bash
+go run ./cmd/devnetctl up networks/<family>/<name>/network.yaml
+git push
+```
+
+`up` checks for `tofu`, `sops`, `git`, Docker (only before genesis) and that
+your age key opens the network's secrets before it changes anything. Then it
+adds missing secrets, plans the infrastructure and shows what it creates,
+changes and destroys, generates genesis the first time, renders, and commits
+the network's directory. It asks before applying, before genesis, and before
+committing; destroying or replacing anything needs you to type the network's
+name. Every step skips what's already done, so rerun it after a failure. It
+never pushes: the push is what deploys.
 
 The first run asks for the credentials it lacks; copy them from the 1Password
 app. If a clipboard history tool such as Raycast or Alfred is running,
 exclude 1Password from it.
-`apply` writes `config/infra.json`; commit it in a PR.
+
+The single steps are still there, such as `devnetctl infra plan|apply`,
+`genesis`, `render` and `secrets init`, for when you want just one.
 
 ### Optional: the 1Password CLI
 
@@ -85,7 +113,7 @@ To skip the prompts, install `1password-cli`, turn on Settings > Developer >
 Integrate with 1Password CLI in the app, and run through `infra/admin.env`:
 
 ```bash
-op run --env-file infra/admin.env -- go run ./cmd/devnetctl infra plan networks/pilot/devnet-0/network.yaml
+op run --env-file infra/admin.env -- go run ./cmd/devnetctl up networks/pilot/devnet-0/network.yaml
 ```
 
 Once you approve `op` with Touch ID, anything run in that terminal session can

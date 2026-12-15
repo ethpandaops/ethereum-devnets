@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -157,36 +158,48 @@ func saveEnvFile(path string, values map[string]string) error {
 // own credentials from the environment, then writes config/infra.json. plan
 // changes nothing; apply asks for confirmation as tofu does.
 func runInfra(action, path, dir, envFile string) error {
-	infraDir := filepath.Join(filepath.Dir(path), "infra")
-	if _, err := os.Stat(filepath.Join(infraDir, "main.tf")); err != nil {
-		return fmt.Errorf("%s: no infra/main.tf", path)
-	}
-	if err := loadCredentials(envFile); err != nil {
-		return err
-	}
-	tofu := func(args ...string) error {
-		cmd := exec.Command("tofu", append([]string{"-chdir=" + infraDir}, args...)...)
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-		return cmd.Run()
-	}
-	if err := tofu("init", "-input=false"); err != nil {
+	t, err := newTofu(path, envFile)
+	if err != nil {
 		return err
 	}
 	if action == "plan" {
-		return tofu("plan")
+		return t.run("plan")
 	}
-	if err := tofu("apply"); err != nil {
+	if err := t.run("apply"); err != nil {
 		return err
 	}
+	return t.writeInfraJSON(dir)
+}
 
-	// The outputs include every node's age seed: keep them in memory only.
-	var out, stderr bytes.Buffer
-	cmd := exec.Command("tofu", "-chdir="+infraDir, "output", "-json")
-	cmd.Stdout, cmd.Stderr = &out, &stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("tofu output: %v\n%s", err, stderr.String())
+// tofu runs OpenTofu in a network's infra/ directory.
+type tofu struct{ dir string }
+
+// newTofu loads the admin's credentials and initializes infra/.
+func newTofu(path, envFile string) (*tofu, error) {
+	t := &tofu{dir: filepath.Join(filepath.Dir(path), "infra")}
+	if _, err := os.Stat(filepath.Join(t.dir, "main.tf")); err != nil {
+		return nil, fmt.Errorf("%s: no infra/main.tf", path)
 	}
-	in, err := infraFromOutputs(out.Bytes())
+	if err := loadCredentials(envFile); err != nil {
+		return nil, err
+	}
+	return t, t.run("init", "-input=false")
+}
+
+func (t *tofu) run(args ...string) error {
+	cmd := exec.Command("tofu", append([]string{"-chdir=" + t.dir}, args...)...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	return cmd.Run()
+}
+
+// writeInfraJSON writes config/infra.json from the applied state's outputs.
+func (t *tofu) writeInfraJSON(dir string) error {
+	// The outputs include every node's age seed: keep them in memory only.
+	out, err := t.output("output", "-json")
+	if err != nil {
+		return err
+	}
+	in, err := infraFromOutputs(out)
 	if err != nil {
 		return err
 	}
@@ -198,7 +211,7 @@ func runInfra(action, path, dir, envFile string) error {
 	if err := os.WriteFile(dest, append(body, '\n'), 0o644); err != nil {
 		return err
 	}
-	fmt.Printf("%s: %d hosts; commit it in a PR\n", dest, len(in.Hosts))
+	fmt.Printf("%s: %d hosts\n", dest, len(in.Hosts))
 	return nil
 }
 
@@ -233,4 +246,25 @@ func infraFromOutputs(raw []byte) (*render.Infra, error) {
 		in.Hosts[n] = render.InfraHost{IPv4: h.IPv4, IPv6: h.IPv6, AgePublicKey: id.Recipient().String()}
 	}
 	return in, nil
+}
+
+// plan saves a plan to out and reports whether it changes anything.
+func (t *tofu) plan(out string) (bool, error) {
+	err := t.run("plan", "-input=false", "-detailed-exitcode", "-out="+out)
+	var ee *exec.ExitError
+	if errors.As(err, &ee) && ee.ExitCode() == 2 {
+		return true, nil
+	}
+	return false, err
+}
+
+// output runs tofu and returns what it prints, without showing it.
+func (t *tofu) output(args ...string) ([]byte, error) {
+	var out, stderr bytes.Buffer
+	cmd := exec.Command("tofu", append([]string{"-chdir=" + t.dir}, args...)...)
+	cmd.Stdout, cmd.Stderr = &out, &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("tofu %s: %v\n%s", args[0], err, stderr.String())
+	}
+	return out.Bytes(), nil
 }

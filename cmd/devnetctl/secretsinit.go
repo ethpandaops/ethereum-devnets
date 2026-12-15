@@ -34,9 +34,13 @@ import (
 // keys of the premined accounts spamoor and assertoor spend, derived from the
 // genesis mnemonic; core ArgoCD's devnet plugin reads it for the tooling.
 //
+// shared holds the credentials to copy, such as another network's
+// decrypted SOPS files, and from names where they came from; both are empty
+// for a network started without.
+//
 // The plaintext goes to sops on stdin and never touches disk, and only key
 // names are printed.
-func runSecretsInit(path, from string) error {
+func runSecretsInit(path string, shared map[string]any, from string) error {
 	dir := filepath.Dir(path)
 	root := repoRoot(path)
 
@@ -44,7 +48,7 @@ func runSecretsInit(path, from string) error {
 	if exists(dest) {
 		fmt.Printf("%s: exists, kept\n", dest)
 	} else {
-		out, copied, err := networkSecrets(path, from)
+		out, copied, err := networkSecrets(path, shared)
 		if err != nil {
 			return err
 		}
@@ -93,14 +97,8 @@ func runSecretsInit(path, from string) error {
 		// so take it from -from; a new one is only for networks started without.
 		kube["secret_nginx_shared_basic_auth"] = map[string]any{"name": "devnet", "password": randomHex(16)}
 		how := "generated"
-		if from != "" {
-			src, err := secrets.Load(from)
-			if err != nil {
-				return err
-			}
-			if v, ok := src["secret_nginx_shared_basic_auth"]; ok {
-				kube["secret_nginx_shared_basic_auth"], how = v, "copied from "+from
-			}
+		if v, ok := shared["secret_nginx_shared_basic_auth"]; ok {
+			kube["secret_nginx_shared_basic_auth"], how = v, "copied from "+from
 		}
 		added = append(added, "secret_nginx_shared_basic_auth ("+how+")")
 	}
@@ -143,7 +141,7 @@ func runSecretsInit(path, from string) error {
 	return nil
 }
 
-func networkSecrets(path, from string) (out map[string]any, copied []string, err error) {
+func networkSecrets(path string, src map[string]any) (out map[string]any, copied []string, err error) {
 	entropy, err := bip39.NewEntropy(256)
 	if err != nil {
 		return nil, nil, err
@@ -158,11 +156,7 @@ func networkSecrets(path, from string) (out map[string]any, copied []string, err
 		"secret_upgradoor_seed":      randomHex(32),
 		"secret_cert_encryption_psk": randomHex(32),
 	}
-	if from != "" {
-		src, err := secrets.Load(from)
-		if err != nil {
-			return nil, nil, err
-		}
+	if len(src) > 0 {
 		ansibleDir := filepath.Join(repoRoot(path), "ansible")
 		varsDirs := append([]string{filepath.Join(ansibleDir, "group_vars")}, render.OverrideDirs(filepath.Dir(path))...)
 		refs, err := render.SecretRefs(varsDirs, filepath.Join(ansibleDir, "playbook.yaml"), sortedKeys(src))
