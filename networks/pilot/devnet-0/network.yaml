@@ -1,8 +1,9 @@
 # Pilot for the new setup: both clouds, several client pairs, one arm64 node.
+# Gloas activates at epoch 1, so the pilot also crosses a fork.
 name: pilot-devnet-0
 genesis:
   validators: 1000
-  forks: { electra: 0, fulu: 0 }
+  forks: { electra: 0, fulu: 0, gloas: 1 }
 bootnodes: { count: 2, regions: [ams3, nyc1] }
 fleet:
   - { clients: lighthouse-geth, count: 2, cloud: digitalocean }
@@ -19,3 +20,15 @@ validators:
   teku-besu-1: [700-850]
   lodestar-reth-1: [850-950]
   lighthouse-geth-3: [950-1000]
+# Gloas-capable releases, as glamsterdam-devnet-8 runs them. All are
+# multi-arch, for the arm64 node.
+images:
+  lighthouse: sigp/lighthouse:v8.4.0-rc.1
+  lodestar: chainsafe/lodestar:v2.0.0
+  prysm: offchainlabs/prysm-beacon-chain:v7.4.0
+  prysm_validator: offchainlabs/prysm-validator:v7.4.0
+  teku: consensys/teku:26.11.1
+  besu: hyperledger/besu:26.11.3
+  geth: ethereum/client-go:v1.17.11
+  nethermind: ethpandaops/nethermind:master
+  reth: ghcr.io/paradigmxyz/reth:v2.12.0
