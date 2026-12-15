@@ -174,7 +174,7 @@ func step(ctx context.Context, c *config) (time.Duration, error) {
 		return idle, nil
 	}
 	log.Printf("applying revision %s (pointer %d, last applied %q)", rev, p.Serial, st.Applied)
-	if err := apply(ctx, c, rev); err != nil {
+	if err := apply(ctx, c, rev, st.Applied == ""); err != nil {
 		return 0, err
 	}
 	writeState(state{Serial: p.Serial, Applied: rev})
@@ -182,7 +182,8 @@ func step(ctx context.Context, c *config) (time.Duration, error) {
 	return idle, nil
 }
 
-func apply(ctx context.Context, c *config, rev string) error {
+// apply runs revision rev. first is true until the node completes a run.
+func apply(ctx context.Context, c *config, rev string, first bool) error {
 	raw, err := c.bucket.Get(ctx, bundle.ManifestKey(c.network, rev), 16<<20)
 	if err != nil {
 		return err
@@ -228,7 +229,7 @@ func apply(ctx context.Context, c *config, rev string) error {
 	if err := ensureAnsible(ctx); err != nil {
 		return err
 	}
-	runErr := runPlaybook(ctx, c.node)
+	runErr := runPlaybook(ctx, c.node, first)
 	// The first run's OS upgrade stops the playbook when it needs a reboot;
 	// nothing runs on the node yet, so rebooting now disrupts nothing.
 	if _, err := os.Stat(rebootMarker); err == nil {
@@ -426,7 +427,7 @@ func ensureAnsible(ctx context.Context) error {
 	return nil
 }
 
-func runPlaybook(ctx context.Context, node string) error {
+func runPlaybook(ctx context.Context, node string, first bool) error {
 	// group_vars next to a playbook apply only to that playbook's own plays,
 	// not to bootstrap_server, which it imports from the collection. Next to
 	// the inventory they apply to every play, as in template-devnets. Two
@@ -461,11 +462,19 @@ func runPlaybook(ctx context.Context, node string) error {
 			}
 		}
 	}
-	cmd := exec.CommandContext(ctx, "ansible-playbook",
+	args := []string{
 		"-i", inventoryDir, "-i", overridesDir,
 		"--limit", node, "--connection=local",
-		"-e", "@"+filepath.Join(secretsDir, "vars.yaml"),
-		filepath.Join(playbookDir, "playbook.yaml"))
+		"-e", "@" + filepath.Join(secretsDir, "vars.yaml"),
+	}
+	// The client roles leave a changed image or command to upgradoor's
+	// gated roll. Until the node completes a run it has nothing healthy to
+	// protect, and a container that crash-loops on a bad flag would wait for
+	// a roll that never comes, so containers take their definition now.
+	if first {
+		args = append(args, "-e", "upgradoor_deploy=immediate")
+	}
+	cmd := exec.CommandContext(ctx, "ansible-playbook", append(args, filepath.Join(playbookDir, "playbook.yaml"))...)
 	cmd.Dir = playbookDir
 	cmd.Env = append(os.Environ(),
 		"ANSIBLE_CONFIG="+filepath.Join(playbookDir, "ansible.cfg"),
