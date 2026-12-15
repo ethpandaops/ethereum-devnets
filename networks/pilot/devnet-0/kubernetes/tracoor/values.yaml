@@ -24,6 +24,16 @@ tracoor-single:
               name: buildoor-teku-nethermind-1
             - ethereum:
                 beacon:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-grandine-erigon-1.srv.pilot-devnet-0.ethpandaops.io
+                execution:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-grandine-erigon-1.srv.pilot-devnet-0.ethpandaops.io
+                    traceDisableMemory: true
+                    traceDisableStack: true
+                    traceDisableStorage: true
+                overrideNetworkName: pilot-devnet-0
+              name: grandine-erigon-1
+            - ethereum:
+                beacon:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-1.srv.pilot-devnet-0.ethpandaops.io
                 execution:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-1.srv.pilot-devnet-0.ethpandaops.io
@@ -64,6 +74,16 @@ tracoor-single:
               name: lodestar-reth-1
             - ethereum:
                 beacon:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-nimbus-ethrex-1.srv.pilot-devnet-0.ethpandaops.io
+                execution:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-nimbus-ethrex-1.srv.pilot-devnet-0.ethpandaops.io
+                    traceDisableMemory: true
+                    traceDisableStack: true
+                    traceDisableStorage: true
+                overrideNetworkName: pilot-devnet-0
+              name: nimbus-ethrex-1
+            - ethereum:
+                beacon:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
                 execution:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-prysm-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
@@ -72,6 +92,16 @@ tracoor-single:
                     traceDisableStorage: true
                 overrideNetworkName: pilot-devnet-0
               name: prysm-nethermind-1
+            - ethereum:
+                beacon:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-nimbusel-1.srv.pilot-devnet-0.ethpandaops.io
+                execution:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-prysm-nimbusel-1.srv.pilot-devnet-0.ethpandaops.io
+                    traceDisableMemory: true
+                    traceDisableStack: true
+                    traceDisableStorage: true
+                overrideNetworkName: pilot-devnet-0
+              name: prysm-nimbusel-1
             - ethereum:
                 beacon:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-besu-1.srv.pilot-devnet-0.ethpandaops.io

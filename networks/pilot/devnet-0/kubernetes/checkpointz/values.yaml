@@ -9,6 +9,9 @@ checkpointz:
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-buildoor-teku-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: buildoor-teku-nethermind-1
+                - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-grandine-erigon-1.srv.pilot-devnet-0.ethpandaops.io
+                  dataProvider: true
+                  name: grandine-erigon-1
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-1.srv.pilot-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: lighthouse-geth-1
@@ -21,9 +24,15 @@ checkpointz:
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: lodestar-reth-1
+                - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-nimbus-ethrex-1.srv.pilot-devnet-0.ethpandaops.io
+                  dataProvider: true
+                  name: nimbus-ethrex-1
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: prysm-nethermind-1
+                - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-nimbusel-1.srv.pilot-devnet-0.ethpandaops.io
+                  dataProvider: true
+                  name: prysm-nimbusel-1
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-besu-1.srv.pilot-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: teku-besu-1

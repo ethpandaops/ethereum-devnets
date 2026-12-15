@@ -23,6 +23,11 @@ forky:
                   name: buildoor-teku-nethermind-1
                   type: beacon_node
                 - config:
+                    address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-grandine-erigon-1.srv.pilot-devnet-0.ethpandaops.io
+                    polling_interval: 12s
+                  name: grandine-erigon-1
+                  type: beacon_node
+                - config:
                     address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-1.srv.pilot-devnet-0.ethpandaops.io
                     polling_interval: 12s
                   name: lighthouse-geth-1
@@ -43,9 +48,19 @@ forky:
                   name: lodestar-reth-1
                   type: beacon_node
                 - config:
+                    address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-nimbus-ethrex-1.srv.pilot-devnet-0.ethpandaops.io
+                    polling_interval: 12s
+                  name: nimbus-ethrex-1
+                  type: beacon_node
+                - config:
                     address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
                     polling_interval: 12s
                   name: prysm-nethermind-1
+                  type: beacon_node
+                - config:
+                    address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-nimbusel-1.srv.pilot-devnet-0.ethpandaops.io
+                    polling_interval: 12s
+                  name: prysm-nimbusel-1
                   type: beacon_node
                 - config:
                     address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-besu-1.srv.pilot-devnet-0.ethpandaops.io

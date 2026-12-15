@@ -29,6 +29,9 @@ dora:
           name: buildoor-teku-nethermind-1
           url: https://bn-buildoor-teku-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
         - authGroup: pandaops
+          name: grandine-erigon-1
+          url: https://bn-grandine-erigon-1.srv.pilot-devnet-0.ethpandaops.io
+        - authGroup: pandaops
           name: lighthouse-geth-1
           url: https://bn-lighthouse-geth-1.srv.pilot-devnet-0.ethpandaops.io
         - authGroup: pandaops
@@ -41,8 +44,14 @@ dora:
           name: lodestar-reth-1
           url: https://bn-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io
         - authGroup: pandaops
+          name: nimbus-ethrex-1
+          url: https://bn-nimbus-ethrex-1.srv.pilot-devnet-0.ethpandaops.io
+        - authGroup: pandaops
           name: prysm-nethermind-1
           url: https://bn-prysm-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
+        - authGroup: pandaops
+          name: prysm-nimbusel-1
+          url: https://bn-prysm-nimbusel-1.srv.pilot-devnet-0.ethpandaops.io
         - authGroup: pandaops
           name: teku-besu-1
           url: https://bn-teku-besu-1.srv.pilot-devnet-0.ethpandaops.io
@@ -61,6 +70,9 @@ dora:
           name: buildoor-teku-nethermind-1
           url: https://rpc-buildoor-teku-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
         - authGroup: pandaops
+          name: grandine-erigon-1
+          url: https://rpc-grandine-erigon-1.srv.pilot-devnet-0.ethpandaops.io
+        - authGroup: pandaops
           name: lighthouse-geth-1
           url: https://rpc-lighthouse-geth-1.srv.pilot-devnet-0.ethpandaops.io
         - authGroup: pandaops
@@ -73,8 +85,14 @@ dora:
           name: lodestar-reth-1
           url: https://rpc-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io
         - authGroup: pandaops
+          name: nimbus-ethrex-1
+          url: https://rpc-nimbus-ethrex-1.srv.pilot-devnet-0.ethpandaops.io
+        - authGroup: pandaops
           name: prysm-nethermind-1
           url: https://rpc-prysm-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
+        - authGroup: pandaops
+          name: prysm-nimbusel-1
+          url: https://rpc-prysm-nimbusel-1.srv.pilot-devnet-0.ethpandaops.io
         - authGroup: pandaops
           name: teku-besu-1
           url: https://rpc-teku-besu-1.srv.pilot-devnet-0.ethpandaops.io

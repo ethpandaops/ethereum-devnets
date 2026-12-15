@@ -38,6 +38,9 @@ powfaucet:
         - name: buildoor-teku-nethermind-1
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-buildoor-teku-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
+        - name: grandine-erigon-1
+          priority: 5
+          url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-grandine-erigon-1.srv.pilot-devnet-0.ethpandaops.io
         - name: lighthouse-geth-1
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-1.srv.pilot-devnet-0.ethpandaops.io
@@ -50,9 +53,15 @@ powfaucet:
         - name: lodestar-reth-1
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io
+        - name: nimbus-ethrex-1
+          priority: 5
+          url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-nimbus-ethrex-1.srv.pilot-devnet-0.ethpandaops.io
         - name: prysm-nethermind-1
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-prysm-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
+        - name: prysm-nimbusel-1
+          priority: 5
+          url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-prysm-nimbusel-1.srv.pilot-devnet-0.ethpandaops.io
         - name: teku-besu-1
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-teku-besu-1.srv.pilot-devnet-0.ethpandaops.io

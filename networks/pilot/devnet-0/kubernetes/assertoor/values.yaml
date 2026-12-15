@@ -8,6 +8,9 @@ assertoor:
         - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-buildoor-teku-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
           executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-buildoor-teku-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
           name: buildoor-teku-nethermind-1
+        - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-grandine-erigon-1.srv.pilot-devnet-0.ethpandaops.io
+          executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-grandine-erigon-1.srv.pilot-devnet-0.ethpandaops.io
+          name: grandine-erigon-1
         - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-1.srv.pilot-devnet-0.ethpandaops.io
           executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-1.srv.pilot-devnet-0.ethpandaops.io
           name: lighthouse-geth-1
@@ -20,9 +23,15 @@ assertoor:
         - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io
           executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io
           name: lodestar-reth-1
+        - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-nimbus-ethrex-1.srv.pilot-devnet-0.ethpandaops.io
+          executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-nimbus-ethrex-1.srv.pilot-devnet-0.ethpandaops.io
+          name: nimbus-ethrex-1
         - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
           executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-prysm-nethermind-1.srv.pilot-devnet-0.ethpandaops.io
           name: prysm-nethermind-1
+        - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-nimbusel-1.srv.pilot-devnet-0.ethpandaops.io
+          executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-prysm-nimbusel-1.srv.pilot-devnet-0.ethpandaops.io
+          name: prysm-nimbusel-1
         - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-besu-1.srv.pilot-devnet-0.ethpandaops.io
           executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-teku-besu-1.srv.pilot-devnet-0.ethpandaops.io
           name: teku-besu-1
@@ -31,11 +40,14 @@ assertoor:
         clientPairNames:
             - buildoor-lighthouse-geth-1
             - buildoor-teku-nethermind-1
+            - grandine-erigon-1
             - lighthouse-geth-1
             - lighthouse-geth-2
             - lighthouse-geth-3
             - lodestar-reth-1
+            - nimbus-ethrex-1
             - prysm-nethermind-1
+            - prysm-nimbusel-1
             - teku-besu-1
         validatorPairNames:
             - lighthouse-geth-1

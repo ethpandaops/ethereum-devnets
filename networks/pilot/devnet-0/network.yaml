@@ -12,6 +12,11 @@ fleet:
   - { clients: teku-besu, count: 1, cloud: hetzner }
   - { clients: lodestar-reth, count: 1, cloud: hetzner, arch: arm64, regions: [fsn1] }
   - { clients: lighthouse-geth, count: 1, cloud: hetzner }
+  # One node per client the pilot didn't run yet. They hold no validators
+  # until ranges move to them.
+  - { clients: grandine-erigon, count: 1, cloud: hetzner }
+  - { clients: nimbus-ethrex, count: 1, cloud: hetzner }
+  - { clients: prysm-nimbusel, count: 1, cloud: hetzner }
   # ePBS builders (buildoor-lighthouse-geth-1, buildoor-teku-nethermind-1),
   # builder indexes 0 and 1. They hold no validators.
   - { clients: lighthouse-geth, count: 1, cloud: digitalocean, builder: true }
@@ -39,3 +44,8 @@ images:
   geth: ethereum/client-go:v1.17.11
   nethermind: ethpandaops/nethermind:master
   reth: ghcr.io/paradigmxyz/reth:v2.12.0
+  grandine: sifrai/grandine:3.0.0-rc.5
+  nimbus: statusim/nimbus-eth2:multiarch-v26.11.2
+  erigon: erigontech/erigon:v3.8.3
+  ethrex: ghcr.io/lambdaclass/ethrex:33.0.0
+  nimbusel: statusim/nimbus-eth1:v0.4.5
