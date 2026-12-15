@@ -317,6 +317,12 @@ docker_nginx_proxy_wildcard_cert: "{{ network_server_subdomain }}"
 docker_nginx_proxy_wildcard_cert_url: "http://cert.{{ network_server_subdomain }}/{{ network_server_subdomain }}-latest.tar.enc"
 docker_nginx_proxy_wildcard_cert_psk: "{{ secret_cert_encryption_psk }}"
 
+# Shipping to the shared observability stack: Prometheus remote write to
+# VictoriaMetrics (secret_prometheus_remote_write) and Vector's container logs
+# to the OTLP gateway (secret_loki). Off until a network is ready to send there.
+devnet_remote_write_enabled: false
+devnet_log_shipping_enabled: false
+
 # OTLP egress to the prod analytics gateway (Vector ships container logs here).
 otlp_endpoint: "https://otlp.analytics.production.platform.ethpandaops.io"
 otlp_deployment_env: production

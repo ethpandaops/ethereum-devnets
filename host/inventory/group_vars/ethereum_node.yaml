@@ -51,6 +51,7 @@ prometheus_config: |
       execution_client: "{{ ethereum_node_el }}"
       consensus_client: "{{ ethereum_node_cl }}"
       supernode: "{{ ethereum_node_cl_supernode_enabled | bool | default(false) }}"
+  {% if devnet_remote_write_enabled | bool %}
   remote_write:
     - queue_config:
         batch_send_deadline: 5s
@@ -63,6 +64,7 @@ prometheus_config: |
       basic_auth:
         username: {{ prometheus_remote_write_username }}
         password: {{ prometheus_remote_write_password }}
+  {% endif %}
   scrape_configs:
     - job_name: "prometheus"
       metrics_path: "/metrics"
