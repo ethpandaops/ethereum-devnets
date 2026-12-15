@@ -2,7 +2,10 @@ package genesis
 
 import (
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
 
 // Forks left out before the last scheduled fork activate with the fork
@@ -19,5 +22,27 @@ func TestForkEpochs(t *testing.T) {
 	}
 	if _, err := ForkEpochs(map[string]int{"electra": 5, "fulu": 2}); err == nil {
 		t.Error("fulu before electra: want an error")
+	}
+}
+
+// Private key 1's address is a well-known vector. Env premines it next to
+// template-devnets' fixed accounts.
+func TestPremine(t *testing.T) {
+	addr, err := Address("0x0000000000000000000000000000000000000000000000000000000000000001")
+	if err != nil || addr != "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf" {
+		t.Fatalf("Address = %s, %v", addr, err)
+	}
+	if _, err := Address("0x1234"); err == nil {
+		t.Error("a short key: want an error")
+	}
+	n := &spec.Network{Genesis: spec.Genesis{Validators: 64}}
+	env, err := Env(n, Derive("pilot-devnet-0"), "test test test test test test test test test test test junk", 1, map[string]string{addr: "1000000ETH"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"0x7e5f4552091a69125d5dfcb7b8c2659029395bdf":{"balance":"1000000ETH"}`, `"0x9a97ee9d32a0d68406e32b34c92afb81ce2bc467":{"balance":"100000ETH"}`} {
+		if !strings.Contains(env, want) {
+			t.Errorf("EL_PREMINE_ADDRS lacks %s:\n%s", want, env)
+		}
 	}
 }

@@ -13,6 +13,7 @@ func TestNodeSecrets(t *testing.T) {
 		{Name: "bootnode-1", Group: "bootnode", Bootnode: true},
 		{Name: "lighthouse-geth-1", Group: "lighthouse-geth", CL: "lighthouse", EL: "geth"},
 		{Name: "prysm-nethermind-1", Group: "prysm-nethermind", CL: "prysm", EL: "nethermind"},
+		{Name: "buildoor-lighthouse-geth-1", Group: "buildoor-lighthouse-geth", CL: "lighthouse", EL: "geth", Builder: true},
 	}
 	groups := Groups(hosts)
 	if g := NodeGroups(groups, "prysm-nethermind-1"); !slices.Contains(g, "nethermind") || !slices.Contains(g, "ethereum_node") || slices.Contains(g, "geth") {
@@ -25,6 +26,7 @@ func TestNodeSecrets(t *testing.T) {
 		"secret_nginx_shared_basic_auth": map[string]any{"name": "n", "password": "p"},
 		"nethermind_seq_api_key":         "k",
 		"secret_zerossl":                 "z",
+		"secret_buildoor_wallet_privkey": "w",
 	}
 	names := make([]string, 0, len(all))
 	for k := range all {
@@ -51,6 +53,12 @@ func TestNodeSecrets(t *testing.T) {
 	}
 	if _, ok := got("lighthouse-geth-1")["nethermind_seq_api_key"]; ok {
 		t.Error("a geth node got nethermind_seq_api_key")
+	}
+	if _, ok := got("buildoor-lighthouse-geth-1")["secret_buildoor_wallet_privkey"]; !ok {
+		t.Error("the builder lacks its wallet key")
+	}
+	if _, ok := got("lighthouse-geth-1")["secret_buildoor_wallet_privkey"]; ok {
+		t.Error("a node that isn't a builder got the builder wallet key")
 	}
 	if _, ok := got("bootnode-1")["secret_zerossl"]; !ok {
 		t.Error("the DNS server lacks secret_zerossl")

@@ -354,7 +354,25 @@ func runGenesis(n *spec.Network, d *spec.Defaults, path, dir string, delay time.
 	if _, err := os.Stat(configDir); err == nil {
 		fmt.Printf("%s: exists, keeping it (delete it to regenerate before launch)\n", configDir)
 	} else {
-		env, err := genesis.Env(n, p, mnemonic, time.Now().Add(delay).Unix())
+		// Builders deposit their keys from the buildoor wallet, so it
+		// starts funded, like the faucet's accounts.
+		premine := map[string]string{}
+		for _, f := range n.Fleet {
+			if !f.Builder {
+				continue
+			}
+			w, err := secrets.Require(all, secretsPath, "secret_buildoor_wallet_privkey")
+			if err != nil {
+				return err
+			}
+			addr, err := genesis.Address(w[0])
+			if err != nil {
+				return fmt.Errorf("%s: secret_buildoor_wallet_privkey: %w", secretsPath, err)
+			}
+			premine[addr] = "1000000ETH"
+			break
+		}
+		env, err := genesis.Env(n, p, mnemonic, time.Now().Add(delay).Unix(), premine)
 		if err != nil {
 			return fmt.Errorf("%s: %w", path, err)
 		}

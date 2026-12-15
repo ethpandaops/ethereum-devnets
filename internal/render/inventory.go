@@ -36,10 +36,12 @@ func LoadInfra(path string) (*Infra, error) {
 	return &in, nil
 }
 
-// Group is an Ansible inventory group: hosts directly in it, and child groups.
+// Group is an Ansible inventory group: hosts directly in it, child groups,
+// and variables that must sit in the inventory itself.
 type Group struct {
 	Hosts    []string
 	Children []string
+	Vars     map[string]any
 }
 
 // Groups reproduces the groups template-devnets' ansible_inventory.tmpl
@@ -51,6 +53,10 @@ type Group struct {
 //   - consensus_node and execution_node over the client groups in use,
 //     ethereum_node over both, dns_server over bootnode, mev_boost over
 //     consensus_node, and arm for arm64 hosts
+//   - buildoor over the builder pair groups, such as buildoor_lighthouse_geth,
+//     with ansible_group_priority 100 so its client flags beat the client
+//     groups' own. Ansible reads the priority while it loads group_vars, so
+//     it has to be an inventory variable.
 func Groups(hosts []Host) map[string]*Group {
 	g := map[string]*Group{}
 	get := func(name string) *Group {
@@ -74,6 +80,13 @@ func Groups(hosts []Host) map[string]*Group {
 		if h.Bootnode {
 			child("dns_server", pair)
 			continue
+		}
+		if h.Builder {
+			child("buildoor", pair)
+			get("buildoor").Vars = map[string]any{"ansible_group_priority": 100}
+			// Ansible orders groups by depth before priority, so buildoor
+			// sits at the client groups' depth, as in glamsterdam-devnet-8.
+			child("consensus_node", "buildoor")
 		}
 		child(h.CL, pair)
 		child(h.EL, pair)
@@ -111,6 +124,9 @@ func HostVars(h Host, in InfraHost) map[string]any {
 	v["ethereum_node_cl_validator_enabled"] = len(h.Validators) > 0
 	if len(h.Validators) > 0 {
 		v["validator_keys_expected_range"] = h.Keyrange
+	}
+	if h.Builder {
+		v["builder_index"] = *h.BuilderIndex
 	}
 	return v
 }
@@ -174,6 +190,9 @@ func inventoryYAML(groups map[string]*Group, vars map[string]map[string]any) map
 				c[ch] = map[string]any{}
 			}
 			entry["children"] = c
+		}
+		if len(g.Vars) > 0 {
+			entry["vars"] = g.Vars
 		}
 		children[name] = entry
 	}

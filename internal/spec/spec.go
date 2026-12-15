@@ -52,13 +52,24 @@ type Bootnodes struct {
 }
 
 type FleetEntry struct {
-	Clients   string   `yaml:"clients"`
-	Count     int      `yaml:"count"`
-	Cloud     string   `yaml:"cloud"`
-	Supernode *bool    `yaml:"supernode"`
-	Regions   []string `yaml:"regions"`
-	Arch      string   `yaml:"arch"`
-	Size      string   `yaml:"size"`
+	Clients   string `yaml:"clients"`
+	Count     int    `yaml:"count"`
+	Cloud     string `yaml:"cloud"`
+	Supernode *bool  `yaml:"supernode"`
+	// Builder runs buildoor next to the clients, as an ePBS builder.
+	Builder bool     `yaml:"builder"`
+	Regions []string `yaml:"regions"`
+	Arch    string   `yaml:"arch"`
+	Size    string   `yaml:"size"`
+}
+
+// Group is the inventory group of the entry's nodes and the prefix of their
+// names: the client pair, or buildoor-<pair> for builders.
+func (f FleetEntry) Group() string {
+	if f.Builder {
+		return "buildoor-" + f.Clients
+	}
+	return f.Clients
 }
 
 // CL and EL split Clients into its consensus and execution client.

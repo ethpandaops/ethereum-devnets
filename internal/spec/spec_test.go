@@ -44,6 +44,8 @@ unassigned:
 		{"unknown field", valid + "extra: 1\n", "does not match schema"},
 		{"name pattern", strings.Replace(valid, "pilot-devnet-0", "pilot-0", 1), "does not match schema"},
 		{"unknown image", valid + "images: { gethh: x }\n", "images.gethh"},
+		{"builder", strings.Replace(valid, "fleet:\n", "fleet:\n  - { clients: lighthouse-geth, count: 1, cloud: hetzner, builder: true }\n", 1), ""},
+		{"builder with validators", strings.Replace(strings.Replace(valid, "fleet:\n", "fleet:\n  - { clients: lighthouse-geth, count: 1, cloud: hetzner, builder: true }\n", 1), "validators:\n", "validators:\n  buildoor-lighthouse-geth-1: [0-1]\n", 1), "validators.buildoor-lighthouse-geth-1: builder nodes hold no validators"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := Load(path, []byte(tc.yaml), d)

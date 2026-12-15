@@ -1,5 +1,6 @@
 # Pilot for the new setup: both clouds, several client pairs, one arm64 node.
-# Gloas activates at epoch 1, so the pilot also crosses a fork.
+# Gloas activates at epoch 1, so the pilot also crosses a fork, and two
+# builders bid for its blocks.
 name: pilot-devnet-0
 genesis:
   validators: 1000
@@ -11,6 +12,10 @@ fleet:
   - { clients: teku-besu, count: 1, cloud: hetzner }
   - { clients: lodestar-reth, count: 1, cloud: hetzner, arch: arm64, regions: [fsn1] }
   - { clients: lighthouse-geth, count: 1, cloud: hetzner }
+  # ePBS builders (buildoor-lighthouse-geth-1, buildoor-teku-nethermind-1),
+  # builder indexes 0 and 1. They hold no validators.
+  - { clients: lighthouse-geth, count: 1, cloud: digitalocean, builder: true }
+  - { clients: teku-nethermind, count: 1, cloud: hetzner, builder: true }
 # Half-open ranges: 0-250 is validators 0 to 249. Every genesis validator is
 # on exactly one node or in unassigned.
 validators:

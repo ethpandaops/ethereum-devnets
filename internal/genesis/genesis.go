@@ -8,6 +8,8 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,6 +20,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/decred/dcrd/dcrec/secp256k1/v4"
+	"golang.org/x/crypto/sha3"
 
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
@@ -82,8 +87,10 @@ func ForkEpochs(set map[string]int) ([]string, error) {
 
 var mnemonicRe = regexp.MustCompile(`^[a-z]+( [a-z]+){11,23}$`)
 
-// Env is the generator's values.env, as template-devnets writes it.
-func Env(n *spec.Network, p Params, mnemonic string, timestamp int64) (string, error) {
+// Env is the generator's values.env, as template-devnets writes it. premine
+// adds EL accounts to fund at genesis, by address, such as the builder
+// wallet; the generator also premines the mnemonic's first 21 accounts.
+func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine map[string]string) (string, error) {
 	if !mnemonicRe.MatchString(mnemonic) {
 		return "", fmt.Errorf("secret_genesis_mnemonic is not 12 to 24 lowercase words")
 	}
@@ -106,8 +113,33 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64) (string, e
 	w("GENESIS_DELAY", "60")
 	w("WITHDRAWAL_TYPE", "0x02")
 	// arbitrum, optimism, lido, as in template-devnets.
-	b.WriteString(`export EL_PREMINE_ADDRS='{"0x9a97ee9d32a0d68406e32b34c92afb81ce2bc467": {"balance": "100000ETH"}, "0x107781Bc6FA8f66B843f4216fd6D5862D3aa4fcd": {"balance": "100000ETH"}, "0x118A1030baf8Fa56f9B8235C163d3112FA8c3b89": {"balance": "100000ETH"}}'` + "\n")
+	addrs := map[string]map[string]string{
+		"0x9a97ee9d32a0d68406e32b34c92afb81ce2bc467": {"balance": "100000ETH"},
+		"0x107781Bc6FA8f66B843f4216fd6D5862D3aa4fcd": {"balance": "100000ETH"},
+		"0x118A1030baf8Fa56f9B8235C163d3112FA8c3b89": {"balance": "100000ETH"},
+	}
+	for addr, balance := range premine {
+		addrs[addr] = map[string]string{"balance": balance}
+	}
+	js, err := json.Marshal(addrs)
+	if err != nil {
+		return "", err
+	}
+	fmt.Fprintf(&b, "export EL_PREMINE_ADDRS='%s'\n", js)
 	return b.String(), nil
+}
+
+// Address is the Ethereum address of a hex secp256k1 private key, such as
+// secret_buildoor_wallet_privkey.
+func Address(privHex string) (string, error) {
+	raw, err := hex.DecodeString(strings.TrimPrefix(strings.TrimSpace(privHex), "0x"))
+	if err != nil || len(raw) != 32 {
+		return "", fmt.Errorf("not a 32-byte hex private key")
+	}
+	pub := secp256k1.PrivKeyFromBytes(raw).PubKey().SerializeUncompressed()
+	h := sha3.NewLegacyKeccak256()
+	h.Write(pub[1:])
+	return "0x" + hex.EncodeToString(h.Sum(nil)[12:]), nil
 }
 
 // Outputs are the generator's metadata files nodes and tooling need. The

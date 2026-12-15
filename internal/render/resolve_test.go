@@ -44,12 +44,15 @@ func TestGroups(t *testing.T) {
 	g := Groups([]Host{
 		{Name: "bootnode-1", Group: "bootnode", Bootnode: true},
 		{Name: "lodestar-reth-1", Group: "lodestar-reth", CL: "lodestar", EL: "reth", Arch: "arm64"},
+		{Name: "buildoor-lodestar-reth-1", Group: "buildoor-lodestar-reth", CL: "lodestar", EL: "reth", Builder: true},
 	})
 	checks := map[string][]string{
-		"dns_server":     {"bootnode"},
-		"lodestar":       {"lodestar_reth"},
-		"reth":           {"lodestar_reth"},
-		"consensus_node": {"lodestar"},
+		"dns_server": {"bootnode"},
+		"lodestar":   {"buildoor_lodestar_reth", "lodestar_reth"},
+		"reth":       {"buildoor_lodestar_reth", "lodestar_reth"},
+		"buildoor":   {"buildoor_lodestar_reth"},
+		// buildoor at the client groups' depth, so its priority decides.
+		"consensus_node": {"buildoor", "lodestar"},
 		"execution_node": {"reth"},
 		"ethereum_node":  {"consensus_node", "execution_node"},
 	}
@@ -60,6 +63,9 @@ func TestGroups(t *testing.T) {
 	}
 	if !slices.Equal(g["arm"].Hosts, []string{"lodestar-reth-1"}) {
 		t.Errorf("arm = %v", g["arm"].Hosts)
+	}
+	if g["buildoor"].Vars["ansible_group_priority"] != 100 {
+		t.Errorf("buildoor vars = %v, want ansible_group_priority 100", g["buildoor"].Vars)
 	}
 }
 

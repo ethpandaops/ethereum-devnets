@@ -19,3 +19,10 @@ validators map instead of one validator_start/validator_end pair. Render sets
 validator_keys_expected_range ("100-200,300-400") and
 ethereum_node_cl_validator_enabled per host. ethereum_genesis_validator_keyranges
 and the inventory web segments still read validator_start; nodes run neither.
+mev_boost.yaml is gone, as on glamsterdam-devnet-8: it pointed every
+consensus node at a mev-relay-1 host no network has. Builders are fleet
+entries with builder: true instead; render puts them in the buildoor group
+(under consensus_node, with ansible_group_priority 100, so buildoor.yaml's
+client flags win) and sets builder_index. buildoor.yaml passes the builder
+mnemonic and wallet key in the environment, not on the command line, and adds
+--lifecycle and the retention flags from glamsterdam-devnet-8.

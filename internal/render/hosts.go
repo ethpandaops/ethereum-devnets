@@ -24,6 +24,10 @@ type Host struct {
 	CL        string `yaml:"cl,omitempty" json:"cl,omitempty"`
 	EL        string `yaml:"el,omitempty" json:"el,omitempty"`
 	Supernode bool   `yaml:"supernode" json:"supernode"`
+	// Builder hosts run buildoor; BuilderIndex picks its key from
+	// secret_buildoor_builder_mnemonic.
+	Builder      bool `yaml:"builder,omitempty" json:"builder,omitempty"`
+	BuilderIndex *int `yaml:"builder_index,omitempty" json:"builder_index,omitempty"`
 	// Validators are the node's validator ranges from network.yaml, sorted.
 	Validators []spec.Range `yaml:"-" json:"-"`
 	// Keyrange is Validators as the .keyrange marker writes them.
@@ -47,6 +51,7 @@ func Hosts(n *spec.Network, d *spec.Defaults) []Host {
 			Supernode: true,
 		})
 	}
+	builders := 0
 	for _, fn := range n.FleetNodes() {
 		f := fn.Entry
 		regions := f.Regions
@@ -58,9 +63,9 @@ func Hosts(n *spec.Network, d *spec.Defaults) []Host {
 		if f.Supernode != nil {
 			supernode = *f.Supernode
 		}
-		hosts = append(hosts, Host{
+		h := Host{
 			Name:       fn.Name,
-			Group:      f.Clients,
+			Group:      f.Group(),
 			Cloud:      f.Cloud,
 			Region:     pickRegion(fn.Name, regions),
 			Arch:       f.Arch,
@@ -70,7 +75,13 @@ func Hosts(n *spec.Network, d *spec.Defaults) []Host {
 			Supernode:  supernode,
 			Validators: ranges,
 			Keyrange:   spec.Ranges(ranges),
-		})
+		}
+		if f.Builder {
+			i := builders
+			h.Builder, h.BuilderIndex = true, &i
+			builders++
+		}
+		hosts = append(hosts, h)
 	}
 	return hosts
 }

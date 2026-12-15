@@ -34,8 +34,12 @@ func runSplit(path string, perNode int) error {
 		return err
 	}
 	m := &yaml.Node{Kind: yaml.MappingNode}
-	next, total := 0, n.Genesis.Validators
+	next, total, holders := 0, n.Genesis.Validators, 0
 	for _, fn := range n.FleetNodes() {
+		if fn.Entry.Builder {
+			continue
+		}
+		holders++
 		if next >= total {
 			break
 		}
@@ -46,7 +50,7 @@ func runSplit(path string, perNode int) error {
 			&yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle, Content: []*yaml.Node{{Kind: yaml.ScalarNode, Value: r.String()}}})
 	}
 	if next < total {
-		return fmt.Errorf("%d nodes at %d each hold %d of %d validators; raise -per-node or add nodes", len(n.FleetNodes()), perNode, next, total)
+		return fmt.Errorf("%d nodes at %d each hold %d of %d validators; raise -per-node or add nodes", holders, perNode, next, total)
 	}
 	root := doc.Content[0]
 	root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: "validators"}, m)

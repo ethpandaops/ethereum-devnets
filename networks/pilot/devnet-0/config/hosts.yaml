@@ -68,4 +68,24 @@ hosts:
       el: geth
       supernode: false
       validators: 950-1000
+    - name: buildoor-lighthouse-geth-1
+      group: buildoor-lighthouse-geth
+      cloud: digitalocean
+      region: lon1
+      arch: amd64
+      cl: lighthouse
+      el: geth
+      supernode: false
+      builder: true
+      builder_index: 0
+    - name: buildoor-teku-nethermind-1
+      group: buildoor-teku-nethermind
+      cloud: hetzner
+      region: hel1
+      arch: amd64
+      cl: teku
+      el: nethermind
+      supernode: false
+      builder: true
+      builder_index: 1
 network: pilot-devnet-0

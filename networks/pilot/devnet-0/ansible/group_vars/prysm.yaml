@@ -1,0 +1,6 @@
+# Validators take ePBS builder bids, as on glamsterdam-devnet-8. The list
+# replaces ansible/group_vars/prysm.yaml's, so it repeats its entries.
+prysm_validator_container_command_extra_args:
+  - --chain-config-file=/network-config/config.yaml
+  - --graffiti={{ inventory_hostname }}
+  - --enable-builder

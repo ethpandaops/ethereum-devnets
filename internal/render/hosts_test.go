@@ -36,8 +36,10 @@ func TestHostsNumberingAndRanges(t *testing.T) {
 	n := &spec.Network{
 		Bootnodes: spec.Bootnodes{Count: 1, Cloud: "digitalocean", Regions: []string{"ams3"}},
 		Fleet: []spec.FleetEntry{
+			{Clients: "lighthouse-geth", Count: 1, Cloud: "digitalocean", Arch: "amd64", Builder: true},
 			{Clients: "lighthouse-geth", Count: 2, Cloud: "digitalocean", Arch: "amd64"},
 			{Clients: "prysm-reth", Count: 1, Cloud: "hetzner", Arch: "amd64"},
+			{Clients: "prysm-reth", Count: 1, Cloud: "hetzner", Arch: "amd64", Builder: true},
 			{Clients: "lighthouse-geth", Count: 1, Cloud: "hetzner", Arch: "amd64", Supernode: &tr},
 		},
 		Validators: map[string][]string{
@@ -52,9 +54,11 @@ func TestHostsNumberingAndRanges(t *testing.T) {
 	}
 	wants := []want{
 		{"bootnode-1", "", true},
+		{"buildoor-lighthouse-geth-1", "", false},
 		{"lighthouse-geth-1", "0-100,300-400", true},
 		{"lighthouse-geth-2", "100-130", false},
 		{"prysm-reth-1", "", false},
+		{"buildoor-prysm-reth-1", "", false},
 		{"lighthouse-geth-3", "130-140", true},
 	}
 	hosts := Hosts(n, d)
@@ -66,6 +70,12 @@ func TestHostsNumberingAndRanges(t *testing.T) {
 		if h.Name != w.name || h.Keyrange != w.ranges || h.Supernode != w.super {
 			t.Errorf("host %d = %s %q super=%v, want %s %q super=%v",
 				i, h.Name, h.Keyrange, h.Supernode, w.name, w.ranges, w.super)
+		}
+	}
+	// Builders number their own names and take builder indexes in order.
+	for i, b := range []int{1, 5} {
+		if h := hosts[b]; !h.Builder || h.BuilderIndex == nil || *h.BuilderIndex != i || HostVars(h, InfraHost{})["builder_index"] != i {
+			t.Errorf("%s: builder=%v index=%v, want builder index %d", h.Name, h.Builder, h.BuilderIndex, i)
 		}
 	}
 }

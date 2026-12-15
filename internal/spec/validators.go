@@ -68,8 +68,8 @@ func (n *Network) FleetNodes() []FleetNode {
 	var out []FleetNode
 	for _, f := range n.Fleet {
 		for i := 0; i < f.Count; i++ {
-			next[f.Clients]++
-			out = append(out, FleetNode{Name: fmt.Sprintf("%s-%d", f.Clients, next[f.Clients]), Entry: f})
+			next[f.Group()]++
+			out = append(out, FleetNode{Name: fmt.Sprintf("%s-%d", f.Group(), next[f.Group()]), Entry: f})
 		}
 	}
 	return out
@@ -92,8 +92,10 @@ func (n *Network) NodeRanges(node string) []Range {
 // an overlap fails unless allow_duplicate_validators says it's on purpose.
 func (n *Network) checkValidators(add func(string, ...any)) {
 	nodes := map[string]bool{}
+	builders := map[string]bool{}
 	for _, fn := range n.FleetNodes() {
 		nodes[fn.Name] = true
+		builders[fn.Name] = fn.Entry.Builder
 	}
 	var all []owned
 	total := n.Genesis.Validators
@@ -117,6 +119,10 @@ func (n *Network) checkValidators(add func(string, ...any)) {
 	for _, name := range names {
 		if !nodes[name] {
 			add("validators.%s: no such node in the fleet", name)
+			continue
+		}
+		if builders[name] {
+			add("validators.%s: builder nodes hold no validators", name)
 			continue
 		}
 		for _, s := range n.Validators[name] {
