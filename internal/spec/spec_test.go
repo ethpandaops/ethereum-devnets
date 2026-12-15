@@ -58,3 +58,30 @@ unassigned:
 		})
 	}
 }
+
+// services-<name>-<tool> is the tool's ArgoCD app and Helm release name, so it
+// must fit Helm's 53 characters: 9 + 29 + 15 fits, one more doesn't.
+func TestArgoAppName(t *testing.T) {
+	d, err := LoadDefaults()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const network = `
+genesis: { validators: 1 }
+bootnodes: { count: 1, regions: [ams3] }
+fleet:
+  - { clients: lighthouse-geth, count: 1, cloud: hetzner }
+validators:
+  lighthouse-geth-1: [0-1]
+tooling: [authenticatoor]
+`
+	for name, wantErr := range map[string]bool{
+		"abcdefghijklmnopqrs-devnet-01":  false,
+		"abcdefghijklmnopqrst-devnet-01": true,
+	} {
+		_, err := Load("x/network.yaml", []byte("name: "+name+network), d)
+		if got := err != nil && strings.Contains(err.Error(), "over Helm's 53"); got != wantErr {
+			t.Errorf("%s: error %v, want app name error %v", name, err, wantErr)
+		}
+	}
+}

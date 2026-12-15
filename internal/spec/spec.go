@@ -195,6 +195,14 @@ func (n *Network) check(path string, d *Defaults) []string {
 		}
 	}
 	n.checkValidators(add)
+	// Core ArgoCD names each tool's app services-<family>-<name>-<tool>
+	// (ethPandaOps core-cluster/terraform/argocd.tf) and renders it as the
+	// Helm release of that name, which Helm caps at 53 characters.
+	for _, t := range append([]string{"config"}, n.Tooling...) {
+		if app := "services-" + n.Name + "-" + t; len(app) > 53 {
+			add("tooling: ArgoCD app %s is %d characters, over Helm's 53; shorten the network name", app, len(app))
+		}
+	}
 	for _, t := range n.Tooling {
 		if _, err := fs.Stat(devnets.Tooling, "defaults/tooling/"+t+"/values.yaml"); err != nil {
 			add("tooling: devnetctl can't render %s yet; it has no defaults/tooling/%s", t, t)
