@@ -1,0 +1,23 @@
+# Roles and collections the node playbook runs, pinned as in template-devnets.
+# ethpandaops.general tracks master here; requirements.lock pins the commit
+# each revision uses.
+roles:
+  - name: gantsign.oh-my-zsh
+    version: "2.7.0"
+  - name: geerlingguy.docker
+    version: "8.0.1"
+
+collections:
+  - name: ansible.posix
+    version: 2.2.2
+  - name: ansible.utils
+    version: 6.1.1
+  - name: community.docker
+    version: 5.4.1
+  - name: community.general
+    version: 12.6.7
+  - name: community.library_inventory_filtering_v1
+    version: 1.1.5
+  - name: ethpandaops.general
+    source: https://github.com/ethpandaops/ansible-collection-general.git,master
+    type: git

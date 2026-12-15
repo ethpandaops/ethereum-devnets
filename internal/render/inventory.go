@@ -3,6 +3,7 @@ package render
 import (
 	"encoding/json"
 	"fmt"
+	"gopkg.in/yaml.v3"
 	"os"
 	"slices"
 	"strings"
@@ -112,6 +113,11 @@ func HostVars(h Host, in InfraHost) map[string]any {
 	return v
 }
 
+// NginxProxyTemplateURL is the docker-gen template for nginx-proxy, pinned to
+// a release instead of the role default's main branch, so every node renders
+// the same nginx config.
+const NginxProxyTemplateURL = "https://raw.githubusercontent.com/nginx-proxy/nginx-proxy/1.11.9/nginx.tmpl"
+
 // NetworkVars are the per-network values the shared group_vars leave unset,
 // plus the images merged from defaults/images.yaml and the network's
 // overrides.
@@ -177,7 +183,7 @@ func inventoryYAML(groups map[string]*Group, vars map[string]map[string]any) map
 // paths pointed at the node's bundle, and the network variables under all.
 // A node runs the playbook against it with --limit set to itself, so
 // group_vars that read other hosts, such as bootnode ENRs, still find them.
-func Inventory(n *spec.Network, d *spec.Defaults, hosts []Host, in *Infra, bootnodes []genesis.Bootnode, gv *GroupVars, fetch func(string) ([]string, error)) (map[string]any, error) {
+func Inventory(n *spec.Network, d *spec.Defaults, hosts []Host, in *Infra, bootnodes []genesis.Bootnode, signer string, gv *GroupVars, src Sources) (map[string]any, error) {
 	records := map[string]genesis.Bootnode{}
 	for _, b := range bootnodes {
 		records[b.Name] = b
@@ -193,7 +199,7 @@ func Inventory(n *spec.Network, d *spec.Defaults, hosts []Host, in *Infra, bootn
 		if !h.Bootnode {
 			groups = append(groups, h.CL, h.EL)
 		}
-		r, err := gv.RosterVars(groups, fetch)
+		r, err := gv.RosterVars(groups, src.Roster)
 		if err != nil {
 			return nil, err
 		}
@@ -223,7 +229,38 @@ func Inventory(n *spec.Network, d *spec.Defaults, hosts []Host, in *Infra, bootn
 			return nil, fmt.Errorf("infra.json has host %s, which network.yaml no longer defines", name)
 		}
 	}
+	all := NetworkVars(n, d)
+	var hostVars []map[string]any
+	for _, h := range hosts {
+		hostVars = append(hostVars, vars[h.Name])
+	}
+	keys, err := GitHubKeys(hostVars, src)
+	if err != nil {
+		return nil, err
+	}
+	quoted := map[string]any{}
+	for user, k := range keys {
+		quoted[user] = unsafe(k)
+	}
+	all["devnet_github_keys"] = quoted
+	all["bootstrap_default_user_authorized_keys"] = AuthorizedKeysTemplate
+	tmpl, err := src.URL(NginxProxyTemplateURL)
+	if err != nil {
+		return nil, err
+	}
+	all["docker_nginx_proxy_conf_tmpl"] = unsafe(tmpl)
+	// The applier runs as root; roles that ask for sudo would fail on a
+	// node without it.
+	all["ansible_become"] = false
+	all["upgradoor_signer_public_key"] = signer
 	inv := inventoryYAML(Groups(hosts), vars)
-	inv["all"].(map[string]any)["vars"] = NetworkVars(n, d)
+	inv["all"].(map[string]any)["vars"] = all
 	return inv, nil
+}
+
+// unsafe tags text fetched from outside so Ansible never templates it, as it
+// never templates a lookup's result: nginx-proxy's template is a Go template
+// full of {{ }}, and nothing from GitHub may run as Jinja on a node.
+func unsafe(s string) *yaml.Node {
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!unsafe", Value: s}
 }

@@ -1,6 +1,7 @@
 package render
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -76,7 +77,8 @@ func TestNetworkVarsNotShadowed(t *testing.T) {
 		if err := yaml.Unmarshal(raw, &vars); err != nil {
 			t.Fatal(err)
 		}
-		for k := range NetworkVars(&spec.Network{Name: "pilot-devnet-0"}, d) {
+		set := append(slices.Collect(maps.Keys(NetworkVars(&spec.Network{Name: "pilot-devnet-0"}, d))), ResolvedRoleDefaults...)
+		for _, k := range append(set, "ansible_become") {
 			if _, ok := vars[k]; ok {
 				t.Errorf("%s sets %s, which devnetctl render sets per network", f, k)
 			}

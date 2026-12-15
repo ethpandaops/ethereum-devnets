@@ -1,0 +1,128 @@
+# The node playbook. Each node runs it on itself:
+#
+#   ansible-playbook -i <bundle>/inventory.yaml --limit <node> --connection=local playbook.yaml
+#
+# Adapted from template-devnets' playbook.yaml. What runs on the controller
+# there runs in CI here instead: genesis (devnetctl genesis), validator key
+# generation (the keygen workflow), the inventory web page and the
+# Kubernetes config (published by the deploy job). Nothing here may reach
+# another host, delegate to localhost for something only CI may do, or
+# depend on a play-wide barrier across hosts: each node runs alone.
+
+- name: Check the node
+  hosts: all
+  gather_facts: true
+  tasks:
+    - name: Fail on anything but Debian 13
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_major_version == '13'
+        fail_msg: ethereum-devnets nodes run Debian 13 only.
+    - name: Fail if validator keys would be reshuffled
+      ansible.builtin.assert:
+        that: not (validator_keys_reshuffle | default(false) | bool)
+        fail_msg: >-
+          Reshuffling relies on every host pausing together, which nodes running
+          alone can't do. Validators move through the rollout's two phases.
+
+# The first run brings stock Debian up to date. If that needs a reboot, the
+# applier reboots once before any client starts; later upgrades and reboots
+# are upgradoor's, in health-gated waves.
+- name: Upgrade the OS on first boot
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check whether the first upgrade happened
+      ansible.builtin.stat:
+        path: /var/lib/devnet/first-upgrade-done
+      register: devnet_first_upgrade
+    - name: First upgrade
+      when: not devnet_first_upgrade.stat.exists
+      block:
+        - name: Upgrade every package
+          ansible.builtin.apt:
+            update_cache: true
+            upgrade: dist
+          register: devnet_apt_upgrade
+          retries: 10
+          delay: 30
+          until: devnet_apt_upgrade is succeeded
+        - name: Check whether the upgrade needs a reboot
+          ansible.builtin.stat:
+            path: /var/run/reboot-required
+          register: devnet_reboot_required
+        - name: Ask the applier to reboot before deploying anything
+          ansible.builtin.file:
+            path: /var/lib/devnet/reboot-requested
+            state: touch
+            mode: "0644"
+          when: devnet_reboot_required.stat.exists
+        - name: Mark the first upgrade done
+          ansible.builtin.file:
+            path: /var/lib/devnet/first-upgrade-done
+            state: touch
+            mode: "0644"
+        - name: Stop here so the applier reboots first
+          ansible.builtin.meta: end_play
+          when: devnet_reboot_required.stat.exists
+
+- name: Bootstrap the server
+  ansible.builtin.import_playbook: ethpandaops.general.bootstrap_server
+  vars:
+    bootstrap_docker_registry_auths:
+      registry-1.docker.io:
+        username: "{{ secret_dockerhub.username }}"
+        password: "{{ secret_dockerhub.token }}"
+      https://index.docker.io/v1/:
+        username: "{{ secret_dockerhub.username }}"
+        password: "{{ secret_dockerhub.token }}"
+
+- name: Set up the node
+  hosts: all
+  roles:
+    - role: geerlingguy.docker
+  tasks:
+    # The Docker SDK for Ansible's docker modules, from Debian rather than pip.
+    - name: Install the Docker SDK for Python
+      ansible.builtin.apt:
+        name: python3-docker
+      register: devnet_docker_sdk
+      retries: 10
+      delay: 30
+      until: devnet_docker_sdk is succeeded
+    - name: Run the host roles
+      ansible.builtin.include_role:
+        name: "{{ item }}"
+      loop:
+        - ethpandaops.general.docker_cleanup
+        - ethpandaops.general.docker_network
+        - ethpandaops.general.node_exporter
+        - ethpandaops.general.prometheus
+        - ethpandaops.general.vector
+        - ethpandaops.general.upgradoor_agent
+
+- name: Serve DNS and the wildcard certificate
+  hosts: dns_server
+  roles:
+    - role: ethpandaops.general.dns_server
+    - role: ethpandaops.general.wildcard_cert_issuer
+
+- name: Run the bootnodes
+  hosts: bootnode
+  roles:
+    - role: ethpandaops.general.ethereum_testnet_config
+    - role: ethpandaops.general.bootnodoor
+    - role: ethpandaops.general.docker_nginx_proxy
+    - role: ethpandaops.general.generate_basic_auth_nginx
+
+- name: Run the Ethereum nodes
+  hosts: ethereum_node
+  roles:
+    - role: ethpandaops.general.ethereum_testnet_config
+    - role: ethpandaops.general.validator_keys
+      when: ethereum_node_cl_validator_enabled | bool
+    - role: ethpandaops.general.docker_nginx_proxy
+    - role: ethpandaops.general.generate_basic_auth_nginx
+    - role: ethpandaops.general.ethereum_node
+    - role: ethpandaops.general.brakebear

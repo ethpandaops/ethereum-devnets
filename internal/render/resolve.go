@@ -137,34 +137,115 @@ func (gv *GroupVars) RosterVars(groups []string, fetch func(team string) ([]stri
 	return out, nil
 }
 
-// CoredevsFetcher fetches team rosters from the coredevs registry once each.
-func CoredevsFetcher(baseURL string) func(string) ([]string, error) {
-	cache := map[string][]string{}
-	client := &http.Client{Timeout: 30 * time.Second}
-	return func(team string) ([]string, error) {
-		if h, ok := cache[team]; ok {
-			return h, nil
+// Sources fetch what the controller's lookups fetched, once per render.
+type Sources struct {
+	// Roster returns a coredevs team's GitHub handles.
+	Roster func(team string) ([]string, error)
+	// Keys returns a GitHub user's public SSH keys, one per line.
+	Keys func(user string) (string, error)
+	// URL returns a document's body.
+	URL func(url string) (string, error)
+}
+
+// HTTPSources fetches from coredevs and GitHub, caching each answer.
+func HTTPSources(coredevsURL string) Sources {
+	cache := map[string]string{}
+	get := func(url string) (string, error) {
+		if b, ok := cache[url]; ok {
+			return b, nil
 		}
-		url := baseURL + "/api/v1/users/" + team + "?format=txt"
+		b, err := httpGet(url)
+		if err != nil {
+			return "", err
+		}
+		cache[url] = b
+		return b, nil
+	}
+	return Sources{
+		Roster: func(team string) ([]string, error) {
+			body, err := get(coredevsURL + "/api/v1/users/" + team + "?format=txt")
+			if err != nil {
+				return nil, err
+			}
+			var handles []string
+			for _, l := range strings.Split(body, "\n") {
+				if l = strings.TrimSpace(l); l != "" {
+					handles = append(handles, l)
+				}
+			}
+			return handles, nil
+		},
+		Keys: func(user string) (string, error) {
+			body, err := get("https://github.com/" + user + ".keys")
+			return strings.TrimSpace(body), err
+		},
+		URL: get,
+	}
+}
+
+// httpGet retries, since one failed request would fail the whole render.
+func httpGet(url string) (string, error) {
+	client := &http.Client{Timeout: 30 * time.Second}
+	var last error
+	for attempt := 0; attempt < 5; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(attempt) * 2 * time.Second)
+		}
 		resp, err := client.Get(url)
 		if err != nil {
-			return nil, err
+			last = err
+			continue
 		}
-		defer resp.Body.Close()
 		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return nil, err
+		resp.Body.Close()
+		switch {
+		case err != nil:
+			last = err
+		case resp.StatusCode == http.StatusOK:
+			return string(body), nil
+		case resp.StatusCode == http.StatusNotFound:
+			return "", fmt.Errorf("%s: %s", url, resp.Status)
+		default:
+			last = fmt.Errorf("%s: %s", url, resp.Status)
 		}
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("%s: %s", url, resp.Status)
-		}
-		var handles []string
-		for _, l := range strings.Split(string(body), "\n") {
-			if l = strings.TrimSpace(l); l != "" {
-				handles = append(handles, l)
+	}
+	return "", last
+}
+
+// AuthorizedKeysTemplate replaces the bootstrap role's default for
+// bootstrap_default_user_authorized_keys, which fetches github.com/<user>.keys
+// on the node. It renders the same file from devnet_github_keys, which
+// render fills once per network.
+const AuthorizedKeysTemplate = `{% for key in bootstrap_default_user_authorized_keys_plain %}{{ key }}
+{% endfor %}{% for user in bootstrap_default_user_authorized_keys_github %}# github:{{ user }}
+{{ devnet_github_keys[user] }}
+{% endfor %}`
+
+var githubHandle = regexp.MustCompile(`^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$`)
+
+// GitHubKeys fetches the keys of every handle the given host vars name.
+func GitHubKeys(hostVars []map[string]any, src Sources) (map[string]string, error) {
+	out := map[string]string{}
+	for _, v := range hostVars {
+		for k, x := range v {
+			if !strings.HasPrefix(k, "bootstrap_default_user_authorized_keys_github_") {
+				continue
+			}
+			list, _ := x.([]string)
+			for _, user := range list {
+				if _, ok := out[user]; ok {
+					continue
+				}
+				if !githubHandle.MatchString(user) {
+					return nil, fmt.Errorf("%s: %q is not a GitHub handle", k, user)
+				}
+				keys, err := src.Keys(user)
+				if err != nil {
+					return nil, err
+				}
+				out[user] = keys
 			}
 		}
-		cache[team] = handles
-		return handles, nil
 	}
+	return out, nil
 }

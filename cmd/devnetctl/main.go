@@ -35,11 +35,13 @@ import (
 	"github.com/ethpandaops/ethereum-devnets/internal/render"
 	"github.com/ethpandaops/ethereum-devnets/internal/secrets"
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
+	"github.com/ethpandaops/ethereum-devnets/internal/upgradoor"
 )
 
 const usage = `usage: devnetctl <validate|render> <network.yaml>...
        devnetctl genesis [-delay 45m] <network.yaml>
-       devnetctl infra <plan|apply> [-env-file path] <network.yaml>`
+       devnetctl infra <plan|apply> [-env-file path] <network.yaml>
+       devnetctl check-roles <ethpandaops.general collection dir>`
 
 // coredevsURL is coredevs_api_url in host/inventory/group_vars/all/all.yaml.
 const coredevsURL = "https://coredevs.analytics.production.platform.ethpandaops.io"
@@ -52,6 +54,14 @@ func main() {
 		os.Exit(2)
 	}
 	cmd := os.Args[1]
+	if cmd == "check-roles" {
+		if err := render.CheckRoles(filepath.Join("host", "playbook.yaml"), os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println("host/playbook.yaml: no network lookups on nodes")
+		return
+	}
 	if cmd == "infra" {
 		if len(os.Args) < 4 || (os.Args[2] != "plan" && os.Args[2] != "apply") {
 			fmt.Fprintln(os.Stderr, usage)
@@ -138,12 +148,25 @@ func runRender(n *spec.Network, d *spec.Defaults, path, dir string) error {
 	if err := yaml.Unmarshal(raw, &bn); err != nil {
 		return fmt.Errorf("%s: %w", filepath.Join(dir, "bootnodes.yaml"), err)
 	}
+	var up struct {
+		SignerPublicKey string `yaml:"signer_public_key"`
+	}
+	raw, err = os.ReadFile(filepath.Join(dir, "upgradoor.yaml"))
+	if os.IsNotExist(err) {
+		fmt.Printf("%s: no upgradoor.yaml yet, skipping inventory; run devnetctl genesis\n", path)
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if err := yaml.Unmarshal(raw, &up); err != nil || up.SignerPublicKey == "" {
+		return fmt.Errorf("%s: no signer_public_key", filepath.Join(dir, "upgradoor.yaml"))
+	}
 	root := filepath.Join(filepath.Dir(path), "..", "..", "..")
 	gv, err := render.LoadGroupVars(filepath.Join(root, "host", "inventory", "group_vars"))
 	if err != nil {
 		return err
 	}
-	inv, err := render.Inventory(n, d, hosts, in, bn.Bootnodes, gv, render.CoredevsFetcher(coredevsURL))
+	inv, err := render.Inventory(n, d, hosts, in, bn.Bootnodes, up.SignerPublicKey, gv, render.HTTPSources(coredevsURL))
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
@@ -160,12 +183,22 @@ func runGenesis(n *spec.Network, d *spec.Defaults, path, dir string, delay time.
 	if err != nil {
 		return err
 	}
-	vals, err := secrets.Require(all, secretsPath, "secret_genesis_mnemonic", "secret_bootnodoor_seed")
+	vals, err := secrets.Require(all, secretsPath, "secret_genesis_mnemonic", "secret_bootnodoor_seed", "secret_upgradoor_seed")
 	if err != nil {
 		return err
 	}
 	mnemonic, seed := vals[0], vals[1]
 	p := genesis.Derive(n.Name)
+
+	// The key every upgradoor agent pins. Nodes get their own host key and
+	// certificate in their secrets, never the seed that signs them.
+	signer, err := upgradoor.SignerPublicKey([]byte(vals[2]))
+	if err != nil {
+		return fmt.Errorf("%s: secret_upgradoor_seed: %w", secretsPath, err)
+	}
+	if err := writeYAML(filepath.Join(dir, "upgradoor.yaml"), "genesis", map[string]any{"signer_public_key": signer}); err != nil {
+		return err
+	}
 
 	// Genesis is generated once: regenerating moves genesis time and changes
 	// every hash, so a launched network would fork off its own nodes.
@@ -220,7 +253,7 @@ func runGenesis(n *spec.Network, d *spec.Defaults, path, dir string, delay time.
 	if err := writeYAML(dest, "genesis", map[string]any{"bootnodes": bootnodes}); err != nil {
 		return err
 	}
-	if err := genesis.CheckLeaks(dir, append(keys, mnemonic, seed)); err != nil {
+	if err := genesis.CheckLeaks(dir, append(keys, mnemonic, seed, vals[2])); err != nil {
 		os.Remove(dest)
 		return err
 	}

@@ -2,6 +2,15 @@
 # First boot of an ethereum-devnets node on stock Debian 13. Everything after
 # this is the applier's job; this only installs it, and retries until it can.
 write_files:
+  # A mirror or package server that fails one request shouldn't fail a whole
+  # run; apt waits longer before each retry.
+  - path: /etc/apt/apt.conf.d/80-devnet-retries
+    owner: root:root
+    permissions: "0644"
+    content: |
+      Acquire::Retries "10";
+      Acquire::http::Timeout "60";
+      Acquire::https::Timeout "60";
   - path: /etc/devnet/node.env
     owner: root:root
     permissions: "0600"
@@ -32,16 +41,19 @@ write_files:
       # where the last attempt failed. systemd restarts this until it succeeds.
       set -eu
       . /etc/devnet/node.env
-      getent hosts deb.debian.org >/dev/null || { echo "waiting for DNS"; exit 1; }
+      # systemd's restart backoff has no jitter; this keeps a thousand nodes
+      # that failed together from retrying together.
+      fail() { echo "$1"; sleep "$(shuf -i 0-60 -n 1)"; exit 1; }
+      getent hosts deb.debian.org >/dev/null || fail "waiting for DNS"
       if [ -z "$DEVNET_APPLIER_URL" ] || [ -z "$DEVNET_APPLIER_SHA256" ]; then
-        echo "no applier published for this node yet"; exit 1
+        fail "no applier published for this node yet"
       fi
       bin=/usr/local/bin/devnet-applier
       if ! echo "$DEVNET_APPLIER_SHA256  $bin" | sha256sum -c --status 2>/dev/null; then
         tmp=$(mktemp)
         if command -v curl >/dev/null; then get="curl -fsSL --max-time 300 -o"; else get="wget -q -T 60 -O"; fi
-        if ! $get "$tmp" "$DEVNET_APPLIER_URL"; then rm -f "$tmp"; echo "applier download failed"; exit 1; fi
-        if ! echo "$DEVNET_APPLIER_SHA256  $tmp" | sha256sum -c --status; then rm -f "$tmp"; echo "applier checksum mismatch"; exit 1; fi
+        if ! $get "$tmp" "$DEVNET_APPLIER_URL"; then rm -f "$tmp"; fail "applier download failed"; fi
+        if ! echo "$DEVNET_APPLIER_SHA256  $tmp" | sha256sum -c --status; then rm -f "$tmp"; fail "applier checksum mismatch"; fi
         install -m 0755 "$tmp" "$bin"; rm -f "$tmp"
       fi
       systemctl enable --now devnet-applier.service

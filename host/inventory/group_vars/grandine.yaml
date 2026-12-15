@@ -15,13 +15,13 @@ docker_daemon_options:
 # container (no separate VC), so reshuffles stop/start the beacon.
 validator_keys_container_name: beacon
 validator_keys_sync_files:
-  - src: "{{ inventory_dir }}/files/validator_keys/{{ inventory_hostname }}/teku-keys/"
+  - src: "{{ validator_keys_local_dir }}/teku-keys/"
     dest: "{{ grandine_validator_datadir }}/keys/"
-  - src: "{{ inventory_dir }}/files/validator_keys/{{ inventory_hostname }}/teku-secrets/"
+  - src: "{{ validator_keys_local_dir }}/teku-secrets/"
     dest: "{{ grandine_validator_datadir }}/secrets/"
 
 validator_bls_sync_files:
-  - src: "{{ inventory_dir }}/files/validator_keys/{{ inventory_hostname }}/change_operations.json"
+  - src: "{{ validator_keys_local_dir }}/change_operations.json"
     dest: "{{ grandine_validator_datadir }}/change_operations.json"
     owner: grandine
     group: grandine

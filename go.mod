@@ -1,9 +1,10 @@
 module github.com/ethpandaops/ethereum-devnets
 
-go 1.26.0
+go 1.27.0
 
 require (
 	filippo.io/age v1.4.0
+	github.com/ethpandaops/upgradoor v0.0.9
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	golang.org/x/term v0.49.0
 	gopkg.in/yaml.v3 v3.0.1
