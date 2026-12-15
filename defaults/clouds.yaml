@@ -1,5 +1,9 @@
-# Regions a node lands in when it sets none, as in template-devnets' Terraform.
+# regions: where a node lands when it sets none, as in template-devnets'
+# Terraform. available: every region validate accepts for the cloud; add one
+# here when the cloud opens it.
 digitalocean:
   regions: [nyc1, sgp1, lon1, nyc3, ams3, fra1, tor1, blr1, sfo3, syd1]
+  available: [nyc1, nyc2, nyc3, ams3, sfo2, sfo3, sgp1, lon1, fra1, tor1, blr1, syd1, atl1, ric1]
 hetzner:
   regions: [nbg1, fsn1, hel1]
+  available: [nbg1, fsn1, hel1, ash, hil, sin]

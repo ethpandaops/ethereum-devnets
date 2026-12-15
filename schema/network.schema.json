@@ -48,7 +48,7 @@
       }
     },
     "node_defaults": {
-      "description": "What a node leaves out: its cloud, regions, arch and size.",
+      "description": "What a node leaves out: its cloud and arch, and, for nodes on that cloud only, its regions and size. Regions come last from defaults/clouds.yaml.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

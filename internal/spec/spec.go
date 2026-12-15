@@ -134,6 +134,8 @@ type Defaults struct {
 	Images Images
 	// Regions per cloud, used when a node sets none.
 	Regions map[string][]string
+	// Available are the regions each cloud accepts.
+	Available map[string][]string
 }
 
 func LoadDefaults() (*Defaults, error) {
@@ -142,14 +144,15 @@ func LoadDefaults() (*Defaults, error) {
 		return nil, fmt.Errorf("defaults/images.yaml: %w", err)
 	}
 	var clouds map[string]struct {
-		Regions []string `yaml:"regions"`
+		Regions   []string `yaml:"regions"`
+		Available []string `yaml:"available"`
 	}
 	if err := yaml.Unmarshal(devnets.DefaultClouds, &clouds); err != nil {
 		return nil, fmt.Errorf("defaults/clouds.yaml: %w", err)
 	}
-	d.Regions = map[string][]string{}
+	d.Regions, d.Available = map[string][]string{}, map[string][]string{}
 	for cloud, c := range clouds {
-		d.Regions[cloud] = c.Regions
+		d.Regions[cloud], d.Available[cloud] = c.Regions, c.Available
 	}
 	return d, nil
 }
@@ -213,14 +216,18 @@ func Parse(path string, raw []byte) (*Network, error) {
 		if node.Cloud == "" {
 			node.Cloud = n.NodeDefaults.Cloud
 		}
-		if node.Regions == nil {
-			node.Regions = n.NodeDefaults.Regions
+		// Regions and sizes are named per cloud, so a node on another
+		// cloud than node_defaults.cloud takes its own cloud's defaults.
+		if node.Cloud == n.NodeDefaults.Cloud {
+			if node.Regions == nil {
+				node.Regions = n.NodeDefaults.Regions
+			}
+			if node.Size == "" {
+				node.Size = n.NodeDefaults.Size
+			}
 		}
 		if node.Arch == "" {
 			node.Arch = n.NodeDefaults.Arch
-		}
-		if node.Size == "" {
-			node.Size = n.NodeDefaults.Size
 		}
 		n.Nodes[name] = node
 	}
@@ -255,6 +262,18 @@ func (n *Network) check(path string, d *Defaults) []string {
 		add("name %q does not match its directory; want %q", n.Name, want)
 	}
 
+	checkRegions := func(where, cloud string, regions []string) {
+		for _, r := range regions {
+			if !slices.Contains(d.Available[cloud], r) {
+				add("%s: %s has no region %s (%s; add new ones to defaults/clouds.yaml)", where, cloud, r, strings.Join(d.Available[cloud], ", "))
+			}
+		}
+	}
+	if (n.NodeDefaults.Regions != nil || n.NodeDefaults.Size != "") && n.NodeDefaults.Cloud == "" {
+		add("node_defaults: regions and size are per cloud; set node_defaults.cloud")
+	}
+	checkRegions("node_defaults", n.NodeDefaults.Cloud, n.NodeDefaults.Regions)
+	checkRegions("bootnodes", n.Bootnodes.Cloud, n.Bootnodes.Regions)
 	builderIndexes := map[int]string{}
 	for _, nn := range n.NodeList() {
 		where := "nodes." + nn.Name
@@ -274,6 +293,8 @@ func (n *Network) check(path string, d *Defaults) []string {
 			add("%s: no cloud; set cloud or node_defaults.cloud", where)
 		case nn.Regions == nil && len(d.Regions[nn.Cloud]) == 0:
 			add("%s: %s has no default regions; set regions", where, nn.Cloud)
+		default:
+			checkRegions(where, nn.Cloud, nn.Regions)
 		}
 		switch {
 		case nn.Builder && nn.BuilderIndex == nil:

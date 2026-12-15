@@ -38,6 +38,11 @@ unassigned:
 		{"past genesis", strings.Replace(valid, "280-300", "280-310", 1), "280-310 is past genesis.validators (300)"},
 		{"bad range", strings.Replace(valid, "[100-200]", "[200-100]", 1), `"200-100" is not a range`},
 		{"unknown client", strings.Replace(valid, "lighthouse-geth-2", "lighthouse-gethx-2", 1), `"gethx" is not an execution client`},
+		{"unknown region", strings.Replace(valid, "{ validators: [100-200] }", "{ validators: [100-200], regions: [ams3] }", 1), "nodes.lighthouse-geth-2: hetzner has no region ams3"},
+		{"unknown bootnode region", strings.Replace(valid, "regions: [ams3] }", "regions: [fsn1] }", 1), "bootnodes: digitalocean has no region fsn1"},
+		// fsn1 is Hetzner's, so a DigitalOcean node must not inherit it.
+		{"defaults stay on their cloud", strings.Replace(strings.Replace(valid, "{ cloud: hetzner }", "{ cloud: hetzner, regions: [fsn1], size: cpx42 }", 1), "{ validators: [100-200] }", "{ cloud: digitalocean, validators: [100-200] }", 1), ""},
+		{"defaults without a cloud", strings.Replace(strings.Replace(valid, "{ cloud: hetzner }", "{ regions: [fsn1] }", 1), "nodes:\n", "nodes:\n  teku-besu-1: { cloud: hetzner }\n", 1), "set node_defaults.cloud"},
 		{"no cloud", strings.Replace(valid, "node_defaults: { cloud: hetzner }\n", "", 1), "nodes.lighthouse-geth-1: no cloud"},
 		{"directory name", strings.Replace(valid, "pilot-devnet-0", "pilot-devnet-1", 1), `want "pilot-devnet-0"`},
 		{"unknown field", valid + "extra: 1\n", "does not match schema"},
