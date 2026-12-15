@@ -62,8 +62,8 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 	bootSeed, upSeed := vals[0], []byte(vals[1])
 
 	root := repoRoot(path)
-	host := filepath.Join(root, "host")
-	playbook, err := playbookFiles(host)
+	ansibleDir := filepath.Join(root, "ansible")
+	playbook, err := playbookFiles(ansibleDir)
 	if err != nil {
 		return err
 	}
@@ -75,6 +75,15 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 	if err := addTree(config, filepath.Join(dir, "network-config"), "network-config"); err != nil {
 		return fmt.Errorf("%w; run devnetctl genesis", err)
 	}
+	// The network's ansible/ overrides, which the applier passes to Ansible
+	// as a second inventory source. The leak guard below covers them.
+	for _, d := range render.OverrideDirs(filepath.Dir(path)) {
+		if _, err := os.Stat(d); err == nil {
+			if err := addTree(config, d, "ansible/"+filepath.Base(d)); err != nil {
+				return err
+			}
+		}
+	}
 
 	// Inputs check the leak guard: every secret, and what CI derives from them.
 	leaks := secrets.Values(all)
@@ -84,7 +93,8 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 	for k := range all {
 		names = append(names, k)
 	}
-	refs, err := render.SecretRefs(filepath.Join(host, "inventory", "group_vars"), filepath.Join(host, "playbook.yaml"), names)
+	varsDirs := append([]string{filepath.Join(ansibleDir, "group_vars")}, render.OverrideDirs(filepath.Dir(path))...)
+	refs, err := render.SecretRefs(varsDirs, filepath.Join(ansibleDir, "playbook.yaml"), names)
 	if err != nil {
 		return err
 	}
@@ -103,7 +113,7 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 	nodeSecrets := map[string][]byte{}
 	validatorFiles := map[string]bundle.File{}
 	for _, h := range hosts {
-		s := render.NodeSecrets(all, refs, render.NodeGroups(groups, h.Name))
+		s := render.NodeSecrets(all, refs, append(render.NodeGroups(groups, h.Name), h.Name))
 		hk, hc, err := upgradoor.Host(upSeed, n.Name, h.Name)
 		if err != nil {
 			return fmt.Errorf("%s: secret_upgradoor_seed: %w", secretsPath, err)
@@ -260,13 +270,13 @@ func encryptTar(files map[string][]byte, agePub string) ([]byte, error) {
 // the roles and collections requirements.lock.yaml pins, installed here so
 // nodes never reach Galaxy or GitHub. The playbook must pass check-roles
 // against exactly the collection it ships with.
-func playbookFiles(host string) (map[string][]byte, error) {
+func playbookFiles(ansibleDir string) (map[string][]byte, error) {
 	work, err := os.MkdirTemp("", "devnetctl-bundle-")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(work)
-	lock := filepath.Join(host, "requirements.lock.yaml")
+	lock := filepath.Join(ansibleDir, "requirements.lock.yaml")
 	for _, args := range [][]string{
 		{"collection", "install", "-r", lock, "-p", filepath.Join(work, "collections")},
 		{"role", "install", "-r", lock, "-p", filepath.Join(work, "roles")},
@@ -278,19 +288,19 @@ func playbookFiles(host string) (map[string][]byte, error) {
 		}
 	}
 	coll := filepath.Join(work, "collections", "ansible_collections", "ethpandaops", "general")
-	if err := render.CheckRoles(filepath.Join(host, "playbook.yaml"), coll); err != nil {
+	if err := render.CheckRoles(filepath.Join(ansibleDir, "playbook.yaml"), coll); err != nil {
 		return nil, err
 	}
 	files := map[string][]byte{"ansible.cfg": []byte(ansibleCfg)}
-	raw, err := os.ReadFile(filepath.Join(host, "playbook.yaml"))
+	raw, err := os.ReadFile(filepath.Join(ansibleDir, "playbook.yaml"))
 	if err != nil {
 		return nil, err
 	}
 	files["playbook.yaml"] = raw
 	for src, dst := range map[string]string{
-		filepath.Join(host, "inventory", "group_vars"): "group_vars",
-		filepath.Join(work, "collections"):             "collections",
-		filepath.Join(work, "roles"):                   "roles",
+		filepath.Join(ansibleDir, "group_vars"): "group_vars",
+		filepath.Join(work, "collections"):      "collections",
+		filepath.Join(work, "roles"):            "roles",
 	} {
 		if err := addTree(files, src, dst); err != nil {
 			return nil, err

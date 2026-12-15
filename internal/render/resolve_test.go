@@ -16,7 +16,7 @@ import (
 // The node playbook's group_vars load, every coredevs roster is found, and a
 // new controller lookup fails render instead of running on 1,000 nodes.
 func TestLoadGroupVars(t *testing.T) {
-	gv, err := LoadGroupVars("../../host/inventory/group_vars")
+	gv, err := LoadGroupVars("../../ansible/group_vars")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestNetworkVarsNotShadowed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, _ := filepath.Glob("../../host/inventory/group_vars/all/*.yaml")
+	files, _ := filepath.Glob("../../ansible/group_vars/all/*.yaml")
 	for _, f := range files {
 		raw, _ := os.ReadFile(f)
 		var vars map[string]any

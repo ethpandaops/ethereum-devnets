@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// BootnodePort is bootnodoor_p2p_port in host/inventory/group_vars/bootnode.yaml.
+// BootnodePort is bootnodoor_p2p_port in ansible/group_vars/bootnode.yaml.
 const BootnodePort = 9010
 
 // Bootnode is one bootnode's public discovery records. ENR carries both

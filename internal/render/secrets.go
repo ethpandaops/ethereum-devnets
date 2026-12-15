@@ -3,7 +3,6 @@ package render
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -53,12 +52,10 @@ func NodeGroups(groups map[string]*Group, host string) []string {
 	return out
 }
 
-// SecretRefs maps each group to the secret names its group_vars in dir use,
-// and "playbook" to those playbook uses. Only YAML values count, so a
-// comment naming a secret ships nothing.
-func SecretRefs(dir, playbook string, names []string) (map[string][]string, error) {
-	files, _ := filepath.Glob(filepath.Join(dir, "*.yaml"))
-	more, _ := filepath.Glob(filepath.Join(dir, "all", "*.yaml"))
+// SecretRefs maps each group or host to the secret names its files in the
+// group_vars and host_vars dirs use, and "playbook" to those playbook uses.
+// Only YAML values count, so a comment naming a secret ships nothing.
+func SecretRefs(dirs []string, playbook string, names []string) (map[string][]string, error) {
 	refs := map[string][]string{}
 	scan := func(group string, v any) {
 		text := flatten(v)
@@ -68,20 +65,14 @@ func SecretRefs(dir, playbook string, names []string) (map[string][]string, erro
 			}
 		}
 	}
-	for _, f := range append(files, more...) {
-		raw, err := os.ReadFile(f)
+	for _, dir := range dirs {
+		files, err := ReadVarsDir(dir)
 		if err != nil {
 			return nil, err
 		}
-		var vars map[string]any
-		if err := yaml.Unmarshal(raw, &vars); err != nil {
-			return nil, fmt.Errorf("%s: %w", f, err)
+		for _, f := range files {
+			scan(f.Scope, f.Vars)
 		}
-		group := filepath.Base(f[:len(f)-len(filepath.Ext(f))])
-		if filepath.Base(filepath.Dir(f)) == "all" {
-			group = "all"
-		}
-		scan(group, vars)
 	}
 	raw, err := os.ReadFile(playbook)
 	if err != nil {
@@ -95,12 +86,13 @@ func SecretRefs(dir, playbook string, names []string) (map[string][]string, erro
 	return refs, nil
 }
 
-// NodeSecrets picks the secrets a node in groups needs from all, the
-// network's decrypted secrets.sops.yaml. Secrets the file doesn't hold are
-// left out, so a role that needs one fails on the node rather than in CI.
-func NodeSecrets(all map[string]any, refs map[string][]string, groups []string) map[string]any {
+// NodeSecrets picks the secrets a node needs from all, the network's
+// decrypted secrets.sops.yaml. scopes are the node's groups and its own name,
+// for its host_vars. Secrets the file doesn't hold are left out, so a role
+// that needs one fails on the node rather than in CI.
+func NodeSecrets(all map[string]any, refs map[string][]string, scopes []string) map[string]any {
 	out := map[string]any{}
-	for _, g := range append([]string{"playbook"}, groups...) {
+	for _, g := range append([]string{"playbook"}, scopes...) {
 		for _, n := range refs[g] {
 			if v, ok := all[n]; ok && !slices.Contains(CIOnlySecrets, n) {
 				out[n] = v

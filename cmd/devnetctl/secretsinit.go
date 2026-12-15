@@ -94,8 +94,9 @@ func networkSecrets(path, from string) (out map[string]any, copied []string, err
 		if err != nil {
 			return nil, nil, err
 		}
-		host := filepath.Join(repoRoot(path), "host")
-		refs, err := render.SecretRefs(filepath.Join(host, "inventory", "group_vars"), filepath.Join(host, "playbook.yaml"), sortedKeys(src))
+		ansibleDir := filepath.Join(repoRoot(path), "ansible")
+		varsDirs := append([]string{filepath.Join(ansibleDir, "group_vars")}, render.OverrideDirs(filepath.Dir(path))...)
+		refs, err := render.SecretRefs(varsDirs, filepath.Join(ansibleDir, "playbook.yaml"), sortedKeys(src))
 		if err != nil {
 			return nil, nil, err
 		}

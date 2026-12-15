@@ -30,7 +30,7 @@ func TestNodeSecrets(t *testing.T) {
 	for k := range all {
 		names = append(names, k)
 	}
-	refs, err := SecretRefs("../../host/inventory/group_vars", "../../host/playbook.yaml", names)
+	refs, err := SecretRefs([]string{"../../ansible/group_vars"}, "../../ansible/playbook.yaml", names)
 	if err != nil {
 		t.Fatal(err)
 	}

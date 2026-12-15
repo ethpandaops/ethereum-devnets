@@ -49,6 +49,7 @@ const (
 	playbookDir   = stateDir + "/playbook"
 	configDir     = stateDir + "/bundle"
 	inventoryDir  = stateDir + "/inventory"
+	overridesDir  = stateDir + "/inventory-overrides"
 	validatorsDir = stateDir + "/validator_keys"
 	validatorsSHA = stateDir + "/validator_keys.sha256"
 	stateFile     = stateDir + "/applier.json"
@@ -428,22 +429,40 @@ func ensureAnsible(ctx context.Context) error {
 func runPlaybook(ctx context.Context, node string) error {
 	// group_vars next to a playbook apply only to that playbook's own plays,
 	// not to bootstrap_server, which it imports from the collection. Next to
-	// the inventory they apply to every play, as in template-devnets.
-	os.MkdirAll(inventoryDir, 0o755)
-	for name, target := range map[string]string{
-		"inventory.yaml": filepath.Join(configDir, "inventory.yaml"),
-		"group_vars":     filepath.Join(playbookDir, "group_vars"),
+	// the inventory they apply to every play, as in template-devnets. Two
+	// sources list the same inventory: the shared group_vars sit next to the
+	// first, the network's ansible/ overrides next to the second, and for the
+	// same group the later source wins.
+	inventory := filepath.Join(configDir, "inventory.yaml")
+	for dir, links := range map[string]map[string]string{
+		inventoryDir: {
+			"inventory.yaml": inventory,
+			"group_vars":     filepath.Join(playbookDir, "group_vars"),
+		},
+		overridesDir: {
+			"inventory.yaml": inventory,
+			"group_vars":     filepath.Join(configDir, "ansible", "group_vars"),
+			"host_vars":      filepath.Join(configDir, "ansible", "host_vars"),
+		},
 	} {
-		link := filepath.Join(inventoryDir, name)
-		if t, err := os.Readlink(link); err != nil || t != target {
-			os.Remove(link)
-			if err := os.Symlink(target, link); err != nil {
-				return err
+		os.MkdirAll(dir, 0o755)
+		for name, target := range links {
+			link := filepath.Join(dir, name)
+			if _, err := os.Stat(target); err != nil {
+				// This revision has no such overrides.
+				os.Remove(link)
+				continue
+			}
+			if t, err := os.Readlink(link); err != nil || t != target {
+				os.Remove(link)
+				if err := os.Symlink(target, link); err != nil {
+					return err
+				}
 			}
 		}
 	}
 	cmd := exec.CommandContext(ctx, "ansible-playbook",
-		"-i", inventoryDir,
+		"-i", inventoryDir, "-i", overridesDir,
 		"--limit", node, "--connection=local",
 		"-e", "@"+filepath.Join(secretsDir, "vars.yaml"),
 		filepath.Join(playbookDir, "playbook.yaml"))

@@ -4,15 +4,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"time"
-
-	"gopkg.in/yaml.v3"
 )
 
 // Paths on a node, where the applier unpacks its bundle and decrypts secrets.
@@ -49,50 +45,48 @@ type GroupVars struct {
 	Extras map[string][]string
 }
 
-// LoadGroupVars reads host/inventory/group_vars and fails on any controller
-// lookup render can't resolve. Genesis variables are skipped, because only CI
-// runs the genesis role.
-func LoadGroupVars(dir string) (*GroupVars, error) {
+// LoadGroupVars reads the shared ansible/group_vars, then a network's
+// override directories, and fails on any controller lookup render can't
+// resolve. Genesis variables are skipped, because only CI runs the genesis
+// role. Only the shared group_vars may hold coredevs roster queries; an
+// override sets the extra handles instead, which replace the shared list.
+func LoadGroupVars(dir string, overrides ...string) (*GroupVars, error) {
 	gv := &GroupVars{Rosters: map[string][]Roster{}, Extras: map[string][]string{}}
-	files, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
-	if err != nil {
-		return nil, err
-	}
-	more, _ := filepath.Glob(filepath.Join(dir, "all", "*.yaml"))
-	files = append(files, more...)
 	var problems []string
-	for _, f := range files {
-		raw, err := os.ReadFile(f)
+	for i, d := range append([]string{dir}, overrides...) {
+		files, err := ReadVarsDir(d)
 		if err != nil {
 			return nil, err
 		}
-		var vars map[string]any
-		if err := yaml.Unmarshal(raw, &vars); err != nil {
-			return nil, fmt.Errorf("%s: %w", f, err)
-		}
-		group := strings.TrimSuffix(filepath.Base(f), ".yaml")
-		if filepath.Base(filepath.Dir(f)) == "all" {
-			group = "all"
-		}
-		for name, v := range vars {
-			if list, ok := v.([]any); ok && (strings.HasSuffix(name, "extra_github_users") || name == "github_all_extra_users") {
-				for _, x := range list {
-					gv.Extras[name] = append(gv.Extras[name], fmt.Sprint(x))
+		extras := map[string][]string{}
+		for _, f := range files {
+			for name, v := range f.Vars {
+				if list, ok := v.([]any); ok && (strings.HasSuffix(name, "extra_github_users") || name == "github_all_extra_users") {
+					extras[name] = []string{}
+					for _, x := range list {
+						extras[name] = append(extras[name], fmt.Sprint(x))
+					}
 				}
+				s := flatten(v)
+				if !lookupRe.MatchString(s) || strings.HasPrefix(name, "ethereum_genesis_") {
+					continue
+				}
+				if m := rosterQuery.FindStringSubmatch(strings.TrimSpace(s)); m != nil && i == 0 {
+					gv.Rosters[f.Scope] = append(gv.Rosters[f.Scope], Roster{Var: name, Team: m[1], Extra: m[2]})
+					continue
+				}
+				if len(lookupRe.FindAllString(s, -1)) == len(bundleFile.FindAllString(s, -1)) {
+					continue
+				}
+				problems = append(problems, fmt.Sprintf("%s: %s uses a controller lookup render can't resolve", f.Path, name))
 			}
-			s := flatten(v)
-			if !lookupRe.MatchString(s) || strings.HasPrefix(name, "ethereum_genesis_") {
-				continue
+		}
+		for name, list := range extras {
+			if i == 0 {
+				gv.Extras[name] = append(gv.Extras[name], list...)
+			} else {
+				gv.Extras[name] = list
 			}
-			if m := rosterQuery.FindStringSubmatch(strings.TrimSpace(s)); m != nil {
-				gv.Rosters[group] = append(gv.Rosters[group], Roster{Var: name, Team: m[1], Extra: m[2]})
-				continue
-			}
-			if len(lookupRe.FindAllString(s, -1)) == len(bundleFile.FindAllString(s, -1)) {
-				continue
-			}
-			rel, _ := filepath.Rel(filepath.Dir(dir), f)
-			problems = append(problems, fmt.Sprintf("%s: %s uses a controller lookup render can't resolve", rel, name))
 		}
 	}
 	if len(problems) > 0 {
