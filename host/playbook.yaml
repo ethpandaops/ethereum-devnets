@@ -63,8 +63,12 @@
             path: /var/lib/devnet/first-upgrade-done
             state: touch
             mode: "0644"
-        - name: Stop here so the applier reboots first
-          ansible.builtin.meta: end_play
+        # meta: end_play would stop only this play, and the plays below would
+        # deploy clients before the reboot. Failing stops the run; the applier
+        # sees the marker and reboots instead of retrying.
+        - name: Stop the run so the applier reboots first
+          ansible.builtin.fail:
+            msg: The first upgrade needs a reboot; the applier reboots and runs again.
           when: devnet_reboot_required.stat.exists
 
 - name: Bootstrap the server
