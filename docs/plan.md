@@ -272,7 +272,8 @@ Today every secret in `all.sops.yaml` is decrypted on the operator's laptop, and
 | `secret_bootnodoor_seed` | bootnode key, `sha256(seed:chain_id)` | CI only; bootnodes get only their derived key |
 | `secret_upgradoor_seed` | upgradoor host certificates | CI only; nodes get only their certificate |
 | `secret_nginx_shared_basic_auth` | nginx proxy, snooper API, tx-fuzz RPC URL | every node |
-| `secret_xatu_sentry`, `secret_prometheus_remote_write`, `secret_loki` | xatu-sentry, snooper, Prometheus, Vector | every node |
+| `secret_xatu_sentry` | xatu-sentry, snooper | every node |
+| `secret_prometheus_remote_write`, `secret_loki` | Prometheus, Vector | every node; generated per network in `ingress.sops.yaml`, which platform also reads to create the network's ingress users, so that file alone is also encrypted to platform's classic age key |
 | `secret_dockerhub` | registry login in `bootstrap` | every node |
 | `nethermind_seq_api_key`, `_seq_server`, `_push_gateway` | Nethermind flags | Nethermind nodes |
 | `secret_zerossl`, `secret_cert_encryption_psk` | `wildcard_cert_issuer` | the DNS host |
@@ -377,7 +378,7 @@ An agent working in this repo needs the same three things a new teammate does. `
 - [ ] Test a two-phase validator move on the pilot, including a silent donor
 - [ ] Move every secret off client command lines to file options, and add the Vector redaction and the leak canary
 - [ ] Add the core and platform ArgoCD generators and the PQ render sidecar, and deploy the pilot's tooling through them
-- [ ] Turn Prometheus remote write and the Loki/OTLP log shipping back on for the pilot, which launches with both off to stay off the shared observability ingest
+- [ ] Add platform's generator for this repo's `ingress.sops.yaml` files, so pilot nodes can log in to Loki and VictoriaMetrics
 - [ ] Run a 1,000-node scale test and record time from VM creation to running containers, time to full peering, and upgrade rollout time; add a Packer image only if boot time or boot failures call for it
 - [ ] Launch the next real devnet from this repo
 
