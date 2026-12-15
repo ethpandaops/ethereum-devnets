@@ -1,0 +1,151 @@
+# Builds and publishes what nodes pull: the applier, and for each network
+# whose inputs changed, its validator keys and a new signed revision.
+#
+# Runs only on the ethereum-devnets runner group, which allows only this file
+# on master. Its secrets live in the "deploy" environment, limited to master:
+#   CI_AGE_KEY                       CI's age1pq1 identity; a recipient in .sops.yaml
+#   DEVNET_SIGNING_KEY               devnetctl signing-key output; nodes pin its public key
+#   R2_NETWORKS_ACCESS_KEY_ID        ethereum-devnets-networks-deploy token
+#   R2_NETWORKS_SECRET_ACCESS_KEY
+#   R2_PUBLIC_ACCESS_KEY_ID          ethereum-devnets-public-deploy token
+#   R2_PUBLIC_SECRET_ACCESS_KEY
+# and the variable PUBLIC_BASE_URL, the public bucket's custom domain.
+name: deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      network:
+        description: "One network.yaml, such as networks/pilot/devnet-0/network.yaml; empty deploys every network"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  DEVNET_R2_ENDPOINT: https://539bc53131934672bf85e7260ec0b218.r2.cloudflarestorage.com
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: [self-hosted, ethereum-devnets]
+    environment: deploy
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          go build -trimpath -o "$RUNNER_TEMP/bin/devnetctl" ./cmd/devnetctl
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags=-s \
+              -o "$RUNNER_TEMP/applier/devnet-applier-linux-$arch" ./cmd/devnet-applier
+          done
+
+      # Keys are content-addressed, so the same build lands at the same URL and
+      # a node's pinned SHA-256 never points at a file someone replaced.
+      - name: Publish applier
+        env:
+          DEVNET_BUCKET: ethereum-devnets-public
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_PUBLIC_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_PUBLIC_SECRET_ACCESS_KEY }}
+          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+        run: |
+          {
+            echo "### Applier"
+            echo "For \`applier\` in a network's \`infra/main.tf\`:"
+            echo '```hcl'
+            echo 'applier = {'
+          } >> "$GITHUB_STEP_SUMMARY"
+          for arch in amd64 arm64; do
+            f="$RUNNER_TEMP/applier/devnet-applier-linux-$arch"
+            sha=$(sha256sum "$f" | cut -d' ' -f1)
+            key="applier/$sha/devnet-applier-linux-$arch"
+            devnetctl put "$key" "$f"
+            echo "  $arch = { url = \"${PUBLIC_BASE_URL%/}/$key\", sha256 = \"$sha\" }" >> "$GITHUB_STEP_SUMMARY"
+          done
+          printf '}\n```\n' >> "$GITHUB_STEP_SUMMARY"
+
+      # A change outside networks/ (playbook, defaults, code) can change every
+      # network's bundle; a change inside one network's directory only its own.
+      - name: Pick networks
+        id: pick
+        env:
+          BEFORE: ${{ github.event.before }}
+          INPUT: ${{ inputs.network }}
+        run: |
+          all=$(ls networks/*/*/network.yaml)
+          if [ -n "$INPUT" ]; then
+            echo "$all" | grep -qxF -- "$INPUT" || { echo "::error::$INPUT is not a network.yaml"; exit 1; }
+            list=$INPUT
+          elif ! git cat-file -e "${BEFORE:-0}^{commit}" 2>/dev/null; then
+            list=$all
+          else
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            if echo "$changed" | grep -vE '^(networks/|docs/|[^/]*\.md$|\.github/workflows/check\.yaml$)' | grep -q .; then
+              list=$all
+            else
+              list=$(for n in $all; do
+                if echo "$changed" | grep -q "^$(dirname "$n")/"; then echo "$n"; fi
+              done)
+            fi
+          fi
+          echo "networks=$(printf '%s\n' "$list" | xargs)" >> "$GITHUB_OUTPUT"
+
+      - name: Write secrets
+        if: steps.pick.outputs.networks != ''
+        env:
+          CI_AGE_KEY: ${{ secrets.CI_AGE_KEY }}
+          DEVNET_SIGNING_KEY: ${{ secrets.DEVNET_SIGNING_KEY }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/secrets"
+          printf '%s\n' "$CI_AGE_KEY" > "$RUNNER_TEMP/secrets/age.txt"
+          printf '%s\n' "$DEVNET_SIGNING_KEY" > "$RUNNER_TEMP/secrets/signing.key"
+
+      # Pull first: keygen keeps existing keys and bundle reuses unchanged
+      # validators files, and both read them from dist. Push uploads only
+      # what the bucket lacks, and the pointer last.
+      - name: Deploy
+        if: steps.pick.outputs.networks != ''
+        env:
+          NETWORKS: ${{ steps.pick.outputs.networks }}
+          SOPS_AGE_KEY_FILE: ${{ runner.temp }}/secrets/age.txt
+          DEVNET_SIGNING_KEY_FILE: ${{ runner.temp }}/secrets/signing.key
+          DEVNET_BUCKET: ethereum-devnets-networks
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_NETWORKS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_NETWORKS_SECRET_ACCESS_KEY }}
+        run: |
+          set -eu
+          out="$RUNNER_TEMP/dist"
+          rev="$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::7}"
+          for n in $NETWORKS; do
+            dir=$(dirname "$n")
+            if [ ! -f "$dir/config/infra.json" ] || [ ! -d "$dir/config/network-config" ]; then
+              echo "::notice::$n: skipped until devnetctl infra apply and genesis have run"
+              continue
+            fi
+            devnetctl sync pull -out "$out" "$n"
+            devnetctl keygen -out "$out" "$n"
+            devnetctl bundle -out "$out" -revision "$rev" "$n"
+            devnetctl sync push -out "$out" "$n"
+            echo "- \`$n\`: revision \`$rev\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Remove secrets
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/secrets" "$RUNNER_TEMP/dist"

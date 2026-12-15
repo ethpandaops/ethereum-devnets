@@ -96,7 +96,7 @@ The buckets live on Cloudflare R2. Access rules decide the layout: R2 scopes a t
 
 | Bucket | Holds | Read by | Written by |
 | --- | --- | --- | --- |
-| `ethereum-devnets-public`, one, behind a CDN | `<network>/config/`: `genesis.ssz`, `config.yaml`, `genesis.json`, bootnode ENRs and enodes; `<network>/validator-ranges.json` and `inventory.json` | anyone | deploy job |
+| `ethereum-devnets-public`, one, behind a CDN | `<network>/config/`: `genesis.ssz`, `config.yaml`, `genesis.json`, bootnode ENRs and enodes; `<network>/validator-ranges.json` and `inventory.json`; `applier/<sha256>/devnet-applier-linux-<arch>`, which nodes pin by hash in user data | anyone | deploy job |
 | `ethereum-devnets-networks`, one, private | one prefix per network: the signed pointer, revisions, and validator keys (below) | every node, through one shared read-only token; CI jobs | deploy, rollout, and keygen jobs |
 | `ethereum-devnets-state`, one, private | encrypted OpenTofu state, one key per network | admins running `devnetctl infra` | admins running `devnetctl infra` |
 

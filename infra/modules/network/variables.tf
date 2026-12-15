@@ -24,18 +24,16 @@ variable "r2_endpoint" {
   default = "https://539bc53131934672bf85e7260ec0b218.r2.cloudflarestorage.com"
 }
 
-variable "applier_url" {
-  type        = string
-  default     = ""
-  description = "Where nodes download the applier. Until it is set, nodes boot and keep retrying the bootstrap."
-}
-
-variable "applier_sha256" {
-  type    = string
-  default = ""
+variable "applier" {
+  type = map(object({
+    url    = string
+    sha256 = string
+  }))
+  default     = {}
+  description = "The applier each node downloads, by architecture (amd64, arm64), as the deploy workflow prints it. A node whose architecture is missing boots and keeps retrying the bootstrap."
   validation {
-    condition     = can(regex("^([0-9a-f]{64})?$", var.applier_sha256))
-    error_message = "applier_sha256 must be empty or a lowercase hex SHA-256."
+    condition     = alltrue([for a in values(var.applier) : can(regex("^[0-9a-f]{64}$", a.sha256))])
+    error_message = "applier sha256 values must be lowercase hex SHA-256."
   }
 }
 

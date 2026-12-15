@@ -37,8 +37,8 @@ locals {
       r2_endpoint                = var.r2_endpoint
       nodes_r2_access_key_id     = var.nodes_r2_access_key_id
       nodes_r2_secret_access_key = var.nodes_r2_secret_access_key
-      applier_url                = var.applier_url
-      applier_sha256             = var.applier_sha256
+      applier_url                = try(var.applier[h.arch].url, "")
+      applier_sha256             = try(var.applier[h.arch].sha256, "")
       signing_public_key         = var.signing_public_key
     })
   }
