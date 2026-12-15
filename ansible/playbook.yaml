@@ -88,9 +88,9 @@
     - role: geerlingguy.docker
   tasks:
     # The Docker SDK for Ansible's docker modules, from Debian rather than pip.
-    - name: Install the Docker SDK for Python
+    - name: Install the Docker SDK for Python, and passlib for the nginx logins
       ansible.builtin.apt:
-        name: python3-docker
+        name: [python3-docker, python3-passlib]
       register: devnet_docker_sdk
       retries: 10
       delay: 30

@@ -4,6 +4,10 @@ roles:
     version: "2.7.0"
   - name: geerlingguy.docker
     version: "8.0.1"
+  # generate_basic_auth_nginx includes it to install passlib, which the
+  # playbook already installs from Debian, so pip finds it and skips PyPI.
+  - name: geerlingguy.pip
+    version: "3.1.2"
 
 collections:
   - name: ansible.posix
