@@ -62,7 +62,8 @@ buildoor_container_env:
   BUILDOOR_WALLET_PRIVKEY: "{{ secret_buildoor_wallet_privkey }}"
 
 # A builder has to see every attestation subnet to value a payload correctly,
-# so each CL also gets its subscribe-all-subnets flag here.
+# so each CL also gets its subscribe-all-subnets flag here. Lighthouse refuses
+# --always-prepare-payload without a fee recipient on the beacon node.
 #
 # These re-apply each client's base args because buildoor wins on group
 # precedence — assigning the flag alone would drop the client's own args
@@ -73,7 +74,8 @@ prysm_container_command_extra_args: >-
      + ['--prepare-all-payloads', '--subscribe-all-subnets'] }}
 lighthouse_container_command_extra_args: >-
   {{ lighthouse_container_command_extra_simple_args
-     + ['--always-prepare-payload', '--subscribe-all-subnets', '--import-all-attestations'] }}
+     + ['--always-prepare-payload', '--subscribe-all-subnets', '--import-all-attestations',
+        '--suggested-fee-recipient=' ~ ethereum_node_cl_validator_fee_recipient] }}
 lodestar_container_command_extra_args: >-
   {{ lodestar_container_command_extra_simple_args
      + ['--emitPayloadAttributes', '--subscribeAllSubnets'] }}
