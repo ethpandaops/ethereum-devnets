@@ -16,20 +16,23 @@ import (
 	"github.com/tyler-smith/go-bip39"
 	"gopkg.in/yaml.v3"
 
+	"github.com/ethpandaops/ethereum-devnets/internal/genesis"
 	"github.com/ethpandaops/ethereum-devnets/internal/render"
 	"github.com/ethpandaops/ethereum-devnets/internal/secrets"
 )
 
-// runSecretsInit writes whichever of a network's two secrets files is
-// missing and keeps the ones that exist.
+// runSecretsInit writes whichever of a network's secrets files is missing
+// and keeps the ones that exist, except that kubernetes.sops.yaml also gets
+// any keys it lacks.
 //
 // secrets.sops.yaml gets values only this network should have, generated,
 // and with -from the shared credentials the host playbook references, such as
 // Docker Hub or xatu, copied from another SOPS file.
 // ingress.sops.yaml gets the network's own Loki and remote-write passwords,
 // which platform also reads to create the network's ingress users.
-// kubernetes.sops.yaml gets the nodes' shared nginx login, which core
-// ArgoCD's devnet plugin also reads for the network's tooling.
+// kubernetes.sops.yaml gets the nodes' shared nginx login and the private
+// keys of the premined accounts spamoor and assertoor spend, derived from the
+// genesis mnemonic; core ArgoCD's devnet plugin reads it for the tooling.
 //
 // The plaintext goes to sops on stdin and never touches disk, and only key
 // names are printed.
@@ -74,28 +77,69 @@ func runSecretsInit(path, from string) error {
 		fmt.Printf("%s: generated %s\n", dest, strings.Join(secrets.IngressSecrets, ", "))
 	}
 
+	// kubernetes.sops.yaml gets any of its keys it lacks, so an existing
+	// network picks up keys added since it started.
 	dest = filepath.Join(dir, "kubernetes.sops.yaml")
+	kube := map[string]any{}
 	if exists(dest) {
-		fmt.Printf("%s: exists, kept\n", dest)
-		return nil
-	}
-	// Tooling in Kubernetes logs in to nodes with the team's shared login, so
-	// take it from -from; a new one is only for networks started without.
-	kube := map[string]any{"secret_nginx_shared_basic_auth": map[string]any{"name": "devnet", "password": randomHex(16)}}
-	how := "generated"
-	if from != "" {
-		src, err := secrets.Load(from)
-		if err != nil {
+		var err error
+		if kube, err = secrets.Load(dest); err != nil {
 			return err
 		}
-		if v, ok := src["secret_nginx_shared_basic_auth"]; ok {
-			kube["secret_nginx_shared_basic_auth"], how = v, "copied from "+from+":"
+	}
+	var added []string
+	if _, ok := kube["secret_nginx_shared_basic_auth"]; !ok {
+		// Tooling in Kubernetes logs in to nodes with the team's shared login,
+		// so take it from -from; a new one is only for networks started without.
+		kube["secret_nginx_shared_basic_auth"] = map[string]any{"name": "devnet", "password": randomHex(16)}
+		how := "generated"
+		if from != "" {
+			src, err := secrets.Load(from)
+			if err != nil {
+				return err
+			}
+			if v, ok := src["secret_nginx_shared_basic_auth"]; ok {
+				kube["secret_nginx_shared_basic_auth"], how = v, "copied from "+from
+			}
 		}
+		added = append(added, "secret_nginx_shared_basic_auth ("+how+")")
+	}
+	var accounts []string
+	for k := range genesis.ToolingAccounts {
+		accounts = append(accounts, k)
+	}
+	sort.Strings(accounts)
+	var mnemonic string
+	for _, k := range accounts {
+		if _, ok := kube[k]; ok {
+			continue
+		}
+		if mnemonic == "" {
+			all, err := secrets.Load(filepath.Join(dir, "secrets.sops.yaml"))
+			if err != nil {
+				return err
+			}
+			m, err := secrets.Require(all, filepath.Join(dir, "secrets.sops.yaml"), "secret_genesis_mnemonic")
+			if err != nil {
+				return err
+			}
+			mnemonic = m[0]
+		}
+		key, err := genesis.MnemonicKey(mnemonic, genesis.ToolingAccounts[k])
+		if err != nil {
+			return fmt.Errorf("%s: %w", k, err)
+		}
+		kube[k] = key
+		added = append(added, fmt.Sprintf("%s (mnemonic account %d)", k, genesis.ToolingAccounts[k]))
+	}
+	if len(added) == 0 {
+		fmt.Printf("%s: exists, kept\n", dest)
+		return nil
 	}
 	if err := writeSops(root, dest, kube); err != nil {
 		return err
 	}
-	fmt.Printf("%s: %s %s\n", dest, how, strings.Join(secrets.KubernetesSecrets, ", "))
+	fmt.Printf("%s: added %s\n", dest, strings.Join(added, ", "))
 	return nil
 }
 

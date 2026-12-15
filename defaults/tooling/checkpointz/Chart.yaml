@@ -1,0 +1,9 @@
+apiVersion: v2
+name: checkpointz
+description: checkpointz, the network's checkpoint sync provider
+type: application
+version: 0.1.0
+dependencies:
+  - name: checkpointz
+    repository: https://ethpandaops.github.io/ethereum-helm-charts
+    version: 0.1.3

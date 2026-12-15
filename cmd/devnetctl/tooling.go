@@ -46,8 +46,13 @@ func renderTooling(n *spec.Network, hosts []render.Host, path, dir string) error
 		}
 		overrides[name] = v
 	}
+	rel, err := filepath.Rel(repoRoot(path), filepath.Dir(path))
+	if err != nil {
+		return err
+	}
 	files, err := render.Tooling(devnets.Tooling, n, render.ToolingInput{
-		Hosts: hosts, ChainID: genesis.Derive(n.Name).ChainID, SignerPublicKey: signer, Overrides: overrides,
+		Hosts: hosts, ChainID: genesis.Derive(n.Name).ChainID, SignerPublicKey: signer,
+		RepoPath: filepath.ToSlash(rel), Overrides: overrides,
 	})
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)

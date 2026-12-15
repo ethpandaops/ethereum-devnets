@@ -1,0 +1,34 @@
+# Shared values for every network's checkpointz, from glamsterdam-devnet-8's.
+# devnetctl render adds the ingress host and every node's beacon endpoint as
+# an upstream.
+checkpointz:
+  fullnameOverride: checkpointz
+  replicas: 1
+  image:
+    repository: registry-1.docker.io/ethpandaops/checkpointz
+    tag: gloas-latest
+    pullPolicy: Always
+  resources:
+    requests:
+      cpu: 64m
+      memory: 256Mi
+  ingress:
+    enabled: true
+    className: traefik-devnets
+    annotations:
+      ethpandaops.io/exposure: "public"
+      traefik.ingress.kubernetes.io/router.middlewares: traefik-devnets-pandamenu@kubernetescrd
+
+  config:
+    global:
+      listenAddr: ":5555"
+      logging: "info"
+      metricsAddr: ":9090"
+    checkpointz:
+      mode: full
+      caches:
+        blocks:
+          max_items: 100
+        states:
+          max_items: 5
+      historical_epoch_count: 20

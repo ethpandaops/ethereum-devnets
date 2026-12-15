@@ -39,6 +39,9 @@ type ToolingInput struct {
 	Hosts           []Host
 	ChainID         uint64
 	SignerPublicKey string
+	// RepoPath is the network's directory in the repository, such as
+	// networks/pilot/devnet-0.
+	RepoPath string
 	// Overrides are the network's kubernetes/<tool>.yaml, merged last.
 	Overrides map[string]map[string]any
 }
@@ -57,9 +60,14 @@ func Tooling(defaults fs.FS, n *spec.Network, in ToolingInput) (map[string][]byt
 		}
 	}
 	values := map[string]map[string]any{
-		"config":    configValues(n, in, sub),
-		"dora":      doraValues(n, in, sub),
-		"upgradoor": upgradoorValues(n, in, sub),
+		"config":         configValues(n, in, sub),
+		"dora":           doraValues(n, in, sub),
+		"upgradoor":      upgradoorValues(n, in, sub),
+		"authenticatoor": authenticatoorValues(sub),
+		"checkpointz":    checkpointzValues(in, sub),
+		"spamoor":        spamoorValues(in, sub),
+		"assertoor":      assertoorValues(in, sub),
+		"homepage":       homepageValues(n, in, sub),
 	}
 	out := map[string][]byte{}
 	for _, tool := range tools {
@@ -185,7 +193,7 @@ func upgradoorValues(n *spec.Network, in ToolingInput, sub string) map[string]an
 		if len(beacons) == upgradoorBeacons {
 			break
 		}
-		beacons = append(beacons, "https://"+auth("name")+":"+auth("password")+"@bn-"+h.Name+".srv."+sub)
+		beacons = append(beacons, withAuth("bn", h.Name, sub))
 	}
 	url := "https://upgradoor." + sub
 	return map[string]any{"upgradoor": map[string]any{
@@ -201,6 +209,139 @@ func upgradoorValues(n *spec.Network, in ToolingInput, sub string) map[string]an
 			"auth":   map[string]any{"providerUrl": "https://auth." + sub},
 		},
 		"ingress": map[string]any{"hosts": ingressHosts("upgradoor." + sub)},
+	}}
+}
+
+func authenticatoorValues(sub string) map[string]any {
+	issuer := "https://auth." + sub
+	return map[string]any{"authenticatoor": map[string]any{
+		"issuer":             issuer,
+		"allowedReturnHosts": []any{"*." + sub},
+		// providers is a list, so merge replaces it whole.
+		"providers": []any{map[string]any{"name": "authentik", "type": "oidc", "oidc": map[string]any{
+			"issuerURL":        "https://authentik.analytics.production.platform.ethpandaops.io/application/o/authenticatoor/",
+			"callbackURL":      issuer + "/authentik/callback",
+			"clientId":         "authenticatoor",
+			"clientSecretFile": "/etc/authenticatoor/secrets/oidc-client-secret",
+			"bearer": map[string]any{
+				"issuerURL": "https://authentik.analytics.production.platform.ethpandaops.io/application/o/devnet-authenticatoor/",
+				"audiences": []any{"devnet-authenticatoor"},
+			},
+			"teamRules": []any{map[string]any{"claim": "groups", "prefix": "team:"}},
+		}}},
+		"ingress": map[string]any{"hosts": ingressHosts("auth." + sub)},
+	}}
+}
+
+// withAuth is a node endpoint with the shared nginx login in its URL.
+func withAuth(prefix, host, sub string) string {
+	return "https://" + auth("name") + ":" + auth("password") + "@" + prefix + "-" + host + ".srv." + sub
+}
+
+// privkey is an argocd-vault-plugin reference to a funded account's key in
+// the network's kubernetes.sops.yaml (genesis.ToolingAccounts).
+func privkey(key string) string {
+	return "<path:../../kubernetes.sops.yaml#" + key + ">"
+}
+
+func checkpointzValues(in ToolingInput, sub string) map[string]any {
+	var upstreams []any
+	for _, h := range clients(in.Hosts) {
+		upstreams = append(upstreams, map[string]any{"name": h.Name, "address": withAuth("bn", h.Name, sub), "dataProvider": true})
+	}
+	return map[string]any{"checkpointz": map[string]any{
+		"ingress": map[string]any{"hosts": ingressHosts("checkpoint-sync." + sub)},
+		"config":  map[string]any{"beacon": map[string]any{"upstreams": upstreams}},
+	}}
+}
+
+func spamoorValues(in ToolingInput, sub string) map[string]any {
+	var rpcs []any
+	for _, h := range clients(in.Hosts) {
+		// Groups are the name's parts, such as buildoor, lighthouse, geth and 1,
+		// and the name itself, so spammers can pick nodes by client.
+		groups := strings.Join(append(strings.Split(h.Name, "-"), h.Name), ",")
+		rpcs = append(rpcs, "group("+groups+")name("+h.Name+")"+withAuth("rpc", h.Name, sub))
+	}
+	return map[string]any{"spamoor": map[string]any{
+		"ingress":         map[string]any{"hosts": ingressHosts("spamoor." + sub)},
+		"privateKey":      privkey("secret_spamoor_privkey"),
+		"authProviderUrl": "https://auth." + sub,
+		"rpcEndpoints":    rpcs,
+	}}
+}
+
+func assertoorValues(in ToolingInput, sub string) map[string]any {
+	var endpoints, pairs, validators []any
+	for _, h := range clients(in.Hosts) {
+		endpoints = append(endpoints, map[string]any{
+			"name": h.Name, "executionUrl": withAuth("rpc", h.Name, sub), "consensusUrl": withAuth("bn", h.Name, sub),
+		})
+		pairs = append(pairs, h.Name)
+		if len(h.Validators) > 0 {
+			validators = append(validators, h.Name)
+		}
+	}
+	return map[string]any{"assertoor": map[string]any{
+		"ingress":                 map[string]any{"hosts": ingressHosts("assertoor." + sub)},
+		"authProviderUrl":         "https://auth." + sub,
+		"endpoints":               endpoints,
+		"validatorNamesInventory": "https://config." + sub + "/api/v1/nodes/validator-ranges",
+		"globalVariables": map[string]any{
+			"walletPrivkey":      privkey("secret_assertoor_privkey"),
+			"clientPairNames":    pairs,
+			"validatorPairNames": validators,
+		},
+	}}
+}
+
+// homepageLinks are the tools the homepage links to when the network deploys
+// them: the theme's params.ethereum key and the link's name.
+var homepageLinks = []struct{ tool, key, name, prefix string }{
+	{"dora", "doraUrl", "Dora the Explorer", "dora"},
+	{"assertoor", "assertoorUrl", "Assertoor", "assertoor"},
+	{"spamoor", "spamoorUrl", "Spamoor", "spamoor"},
+	{"checkpointz", "checkpointSyncUrl", "Checkpoint Sync", "checkpoint-sync"},
+	{"upgradoor", "upgradoorUrl", "Upgradoor", "upgradoor"},
+}
+
+func homepageValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
+	base := "https://" + sub
+	cfg := "https://config." + sub
+	eth := map[string]any{
+		"chainName": n.Name,
+		"chainId":   fmt.Sprint(in.ChainID),
+		"github":    "https://github.com/ethpandaops/ethereum-devnets/tree/master/" + in.RepoPath,
+	}
+	links := []any{map[string]any{"name": "Network config", "dataLookup": "github"}}
+	for _, l := range homepageLinks {
+		if contains(n.Tooling, l.tool) {
+			eth[l.key] = "https://" + l.prefix + "." + sub
+			links = append(links, map[string]any{"name": l.name, "dataLookup": l.key})
+		}
+	}
+	var md strings.Builder
+	fmt.Fprintf(&md, "## Network config\n%s\n\n", eth["github"])
+	fmt.Fprintf(&md, "## Validator ranges\n- %s/api/v1/nodes/validator-ranges\n\n", cfg)
+	md.WriteString("## Genesis configuration\n### Execution layer clients\n")
+	for _, f := range elFiles {
+		fmt.Fprintf(&md, "- %s/el/%s\n", cfg, f)
+	}
+	md.WriteString("\n### Consensus layer clients\n")
+	for _, f := range PublicConfigFiles {
+		if !contains(elFiles, f) {
+			fmt.Fprintf(&md, "- %s/cl/%s\n", cfg, f)
+		}
+	}
+	return map[string]any{"testnet-homepage": map[string]any{
+		"ingress":        map[string]any{"hosts": ingressHosts(sub)},
+		"customArgs":     []any{"-b", base},
+		"customMarkdown": md.String(),
+		"config": map[string]any{
+			"baseURL": base,
+			"title":   n.Name,
+			"params":  map[string]any{"ethereum": eth, "links": links},
+		},
 	}}
 }
 

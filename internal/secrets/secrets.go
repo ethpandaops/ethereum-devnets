@@ -40,9 +40,10 @@ var IngressSecrets = []string{"secret_loki", "secret_prometheus_remote_write"}
 
 // KubernetesSecrets are the only keys of a network's kubernetes.sops.yaml:
 // the nodes' shared nginx login, which the network's Kubernetes tooling
-// also uses to reach their beacon and RPC endpoints. Core ArgoCD's devnet
-// plugin reads that file, so nothing else may go in it.
-var KubernetesSecrets = []string{"secret_nginx_shared_basic_auth"}
+// also uses to reach their beacon and RPC endpoints, and the private keys of
+// the premined accounts spamoor and assertoor spend (genesis.ToolingAccounts).
+// Core ArgoCD's devnet plugin reads that file, so nothing else may go in it.
+var KubernetesSecrets = []string{"secret_nginx_shared_basic_auth", "secret_spamoor_privkey", "secret_assertoor_privkey"}
 
 // sharedFiles are the files besides secrets.sops.yaml that another system
 // also decrypts, with the only keys each may hold.

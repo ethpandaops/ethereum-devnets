@@ -1,0 +1,50 @@
+# Shared values for every network's authenticatoor, from glamsterdam-devnet-8's.
+# devnetctl render adds the network's issuer, return hosts, OIDC provider with
+# its callback, and ingress host. <path:/secrets/services/...> values are filled in by core
+# ArgoCD's devnet plugin. The authentik application must accept each network's
+# callback, https://auth.<network>.ethpandaops.io/authentik/callback.
+authenticatoor:
+  fullnameOverride: authenticatoor
+  image:
+    repository: ethpandaops/service-authenticatoor
+    tag: main-latest
+    pullPolicy: Always
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+  # devnetctl render writes providers whole, since its OIDC callback is the
+  # network's own.
+  authMode: [authentik]
+
+  providerSecrets:
+    files:
+      oidc-client-secret: "<path:/secrets/services/services.enc.yaml#authenticatoor | jsonPath {.oidc_client_secret}>"
+
+  grants:
+    - name: staff
+      members:
+        - authentik/team:ethpandaops
+        - authentik/groups:ethpandaops:Core
+      services:
+        - all:all
+    - name: core-devs
+      members:
+        - authentik/groups:panda-access
+      services:
+        - faucet:drop_100eth
+        - upgradoor:details
+
+  persistence:
+    enabled: true
+    size: "32Mi"
+
+  ingress:
+    enabled: true
+    className: traefik-devnets
+    annotations:
+      ethpandaops.io/exposure: "public"

@@ -1,0 +1,26 @@
+# Shared values for every network's assertoor, from glamsterdam-devnet-8's.
+# devnetctl render adds the ingress host, the login provider, every node's
+# endpoints, the client and validator pair names, and the funded key: premined
+# mnemonic account 11, from the network's kubernetes.sops.yaml
+# (docs/genesis.md). A network adds tests with kubernetes/assertoor.yaml.
+assertoor:
+  fullnameOverride: assertoor
+  image:
+    repository: registry-1.docker.io/ethpandaops/assertoor
+    tag: master-latest
+    pullPolicy: Always
+  resources:
+    requests:
+      cpu: 500m
+      memory: 500Mi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+  ingress:
+    enabled: true
+    className: traefik-devnets
+    annotations:
+      ethpandaops.io/exposure: "public"
+      traefik.ingress.kubernetes.io/router.middlewares: traefik-devnets-pandamenu@kubernetescrd
+  persistence:
+    enabled: true

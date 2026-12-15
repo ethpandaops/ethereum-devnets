@@ -1,0 +1,9 @@
+apiVersion: v2
+name: spamoor
+description: spamoor, which sends transactions to the network's nodes
+type: application
+version: 0.1.0
+dependencies:
+  - name: spamoor
+    repository: https://ethpandaops.github.io/ethereum-helm-charts
+    version: 1.0.1
