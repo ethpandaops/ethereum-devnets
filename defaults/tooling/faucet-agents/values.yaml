@@ -1,0 +1,45 @@
+# Shared values for every network's agent faucet, from glamsterdam-devnet-8's.
+# It sits behind the shared login, so every request comes from the panda
+# proxy's one IP: per-IP checks are off and limits are per target address.
+# devnetctl render adds the ingress host with its basic-auth middleware, the
+# title, RPC endpoints, explorer link and the funded keys: premined mnemonic
+# accounts 13 (faucet) and 14 (REST wallet), from the network's
+# kubernetes.sops.yaml (docs/genesis.md).
+powfaucet:
+  fullnameOverride: powfaucet-agents
+  image:
+    repository: ghcr.io/qu0b/powfaucet
+    tag: v2.5.0-agent.6@sha256:0b92c3b8853d445f697979db7465c3ea33d7945a14ba003be2152b2fee34fded
+    pullPolicy: IfNotPresent
+  persistence:
+    enabled: true
+    existingClaim: powfaucet-agents-data
+  resources:
+    requests:
+      cpu: 200m
+      memory: 500Mi
+    limits:
+      cpu: 400m
+      memory: 1Gi
+  ingress:
+    enabled: true
+    className: traefik-devnets
+    annotations:
+      # Auth tier, ahead of the public routes.
+      traefik.ingress.kubernetes.io/router.priority: "2000"
+  httpProxyCount: 2
+
+  faucetCaptchaEnabled: false
+  faucetCaptchaSitekey: "<path:/secrets/services/services.enc.yaml#hcaptcha | jsonPath {.site_key}>"
+  faucetCaptchaSecret: "<path:/secrets/services/services.enc.yaml#hcaptcha | jsonPath {.secret_key}>"
+
+  faucetIpinfoEnabled: false
+  faucetConcurrencyByAddrOnly: true
+  faucetRecurringLimitsByAddrOnly: true
+
+  faucetEthinfoMaxbalanceWei: 100000000000000000000 # 100 ETH wallet ceiling
+  faucetRecurringLimitsAmountWei: 100000000000000000000 # 100 ETH per address per day
+  faucetMaxDropWei: 100000000000000000000 # 100 ETH per claim
+  faucetPowEnabled: true
+  faucetPowRewardPerHash: 20000000000000000000 # 20 ETH; agents can request a smaller exact payout
+  faucetPowDifficulty: 8

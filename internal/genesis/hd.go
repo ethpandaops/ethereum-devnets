@@ -22,6 +22,9 @@ var ToolingAccounts = map[string]uint32{
 	"secret_spamoor_privkey":   10,
 	"secret_assertoor_privkey": 11,
 	"secret_faucet_privkey":    12,
+	// faucet-agents' payout wallet and its REST wallet.
+	"secret_faucet_agents_privkey":      13,
+	"secret_faucet_agents_rest_privkey": 14,
 }
 
 // MnemonicKey is the hex private key of the mnemonic's account i, at

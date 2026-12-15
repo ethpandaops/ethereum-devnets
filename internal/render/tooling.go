@@ -71,6 +71,7 @@ func Tooling(defaults fs.FS, n *spec.Network, in ToolingInput) (map[string][]byt
 		"erpc":           erpcValues(in, sub),
 		"dugtrio":        dugtrioValues(n, in, sub),
 		"faucet":         faucetValues(n, in, sub),
+		"faucet-agents":  faucetAgentsValues(n, in, sub),
 	}
 	out := map[string][]byte{}
 	for _, tool := range tools {
@@ -409,6 +410,24 @@ func faucetValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
 		f["faucetExplorerLink"] = "https://dora." + sub + "/tx/{txid}"
 	}
 	return map[string]any{"powfaucet": f}
+}
+
+// faucetAgentsValues is the faucet's RPC endpoints and explorer link, behind
+// the chart's basic-auth middleware, which Traefik names <namespace>-<name>.
+func faucetAgentsValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
+	f := faucetValues(n, in, sub)["powfaucet"].(map[string]any)
+	return map[string]any{"powfaucet": map[string]any{
+		"ingress": map[string]any{
+			"hosts":       ingressHosts("faucet-agents." + sub),
+			"annotations": map[string]any{"traefik.ingress.kubernetes.io/router.middlewares": n.Name + "-basic-auth@kubernetescrd"},
+		},
+		"faucetTitle":        n.Name + " Agent Faucet",
+		"faucetPrivkey":      privkey("secret_faucet_agents_privkey"),
+		"faucetRpcUrl":       f["faucetRpcUrl"],
+		"faucetRpcEndpoints": f["faucetRpcEndpoints"],
+		"faucetExplorerLink": f["faucetExplorerLink"],
+		"extraEnv":           []any{map[string]any{"name": "FAUCET_ETH_REST_WALLET_KEY", "value": privkey("secret_faucet_agents_rest_privkey")}},
+	}}
 }
 
 // merge deep-merges over into base: maps merge key by key, anything else in
