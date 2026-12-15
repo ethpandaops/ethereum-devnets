@@ -1,0 +1,196 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// statusFile is what the applier is doing now, for anyone on the node: the
+// upgradoor agent, node_exporter through metricsFile, or a person over SSH.
+// It holds revisions, phases and Ansible task names, never task output,
+// which could hold a secret.
+const (
+	statusFile  = stateDir + "/status.json"
+	metricsFile = stateDir + "/metrics/devnet_applier.prom"
+)
+
+// Phases a node goes through. waiting is a node the current revision
+// doesn't include yet, as when it boots before its bundle is published.
+const (
+	phaseStarting  = "starting"
+	phaseWaiting   = "waiting"
+	phaseApplying  = "applying"
+	phaseRebooting = "rebooting"
+	phaseFailed    = "failed"
+	phaseIdle      = "idle"
+)
+
+var phases = []string{phaseStarting, phaseWaiting, phaseApplying, phaseRebooting, phaseFailed, phaseIdle}
+
+// errNotInRevision is a revision without this node: it was created before
+// the bundle that names it.
+var errNotInRevision = errors.New("not in this revision")
+
+type status struct {
+	Network string `json:"network"`
+	Node    string `json:"node"`
+	Phase   string `json:"phase"`
+	// Desired is the revision the pointer names for this node, Applied the
+	// last one that completed here.
+	Desired string `json:"desired,omitempty"`
+	Applied string `json:"applied,omitempty"`
+	// Task is the Ansible task running, or, once failed, the last one that
+	// started, which is the one that failed.
+	Task        string    `json:"task,omitempty"`
+	Error       string    `json:"error,omitempty"`
+	Attempt     int       `json:"attempt"`
+	NextRetry   time.Time `json:"next_retry,omitzero"`
+	StartedAt   time.Time `json:"started_at,omitzero"`
+	LastSuccess time.Time `json:"last_success,omitzero"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+var (
+	statusMu sync.Mutex
+	current  status
+)
+
+// initStatus starts from the last status written, so the last success and
+// attempt survive a restart or reboot.
+func initStatus(network, node string) {
+	statusMu.Lock()
+	if b, err := os.ReadFile(statusFile); err == nil {
+		json.Unmarshal(b, &current)
+	}
+	current.Network, current.Node = network, node
+	current.Applied = readState().Applied
+	if current.Phase != phaseFailed && current.Phase != phaseRebooting {
+		current.Phase = phaseStarting
+	}
+	statusMu.Unlock()
+	updateStatus(func(*status) {})
+}
+
+// updateStatus changes the status and writes both files.
+func updateStatus(f func(*status)) {
+	statusMu.Lock()
+	defer statusMu.Unlock()
+	f(&current)
+	current.UpdatedAt = time.Now().UTC().Truncate(time.Second)
+	b, _ := json.MarshalIndent(current, "", "  ")
+	if err := writeAtomic(statusFile, append(b, '\n'), 0o644); err != nil {
+		log.Printf("saving status: %v", err)
+	}
+	if err := writeAtomic(metricsFile, metrics(current), 0o644); err != nil {
+		log.Printf("saving metrics: %v", err)
+	}
+}
+
+// metrics renders s in Prometheus' text format for node_exporter's
+// textfile collector.
+func metrics(s status) []byte {
+	var b bytes.Buffer
+	gauge := func(name, help string, v float64, labels ...string) {
+		fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s gauge\n", name, help, name)
+		fmt.Fprintf(&b, "%s%s %g\n", name, labelSet(labels...), v)
+	}
+	gauge("devnet_applier_info", "The node's network, desired and applied revision.", 1,
+		"network", s.Network, "node", s.Node, "desired", s.Desired, "applied", s.Applied)
+	upToDate := 0.0
+	if s.Desired != "" && s.Desired == s.Applied && s.Phase == phaseIdle {
+		upToDate = 1
+	}
+	gauge("devnet_applier_up_to_date", "1 when the node runs the revision the pointer names for it.", upToDate)
+	fmt.Fprintf(&b, "# HELP devnet_applier_phase The applier's current phase.\n# TYPE devnet_applier_phase gauge\n")
+	for _, p := range phases {
+		v := 0
+		if p == s.Phase {
+			v = 1
+		}
+		fmt.Fprintf(&b, "devnet_applier_phase%s %d\n", labelSet("phase", p), v)
+	}
+	gauge("devnet_applier_attempt", "Failed attempts in a row at the desired revision.", float64(s.Attempt))
+	if s.Task != "" {
+		gauge("devnet_applier_task_info", "The Ansible task running, or the one that failed.", 1, "task", s.Task)
+	}
+	for name, t := range map[string]time.Time{
+		"devnet_applier_last_success_timestamp_seconds": s.LastSuccess,
+		"devnet_applier_next_retry_timestamp_seconds":   s.NextRetry,
+	} {
+		if !t.IsZero() {
+			gauge(name, "Unix time; see the metric name.", float64(t.Unix()))
+		}
+	}
+	return b.Bytes()
+}
+
+func labelSet(kv ...string) string {
+	type pair struct{ k, v string }
+	var ps []pair
+	for i := 0; i+1 < len(kv); i += 2 {
+		ps = append(ps, pair{kv[i], kv[i+1]})
+	}
+	sort.Slice(ps, func(i, j int) bool { return ps[i].k < ps[j].k })
+	parts := make([]string, len(ps))
+	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
+	for i, p := range ps {
+		parts[i] = fmt.Sprintf(`%s="%s"`, p.k, r.Replace(p.v))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "{" + strings.Join(parts, ",") + "}"
+}
+
+// taskWriter passes Ansible's output through to the journal and records
+// each task name as it starts. It never keeps anything else of the output.
+type taskWriter struct {
+	out  *os.File
+	line []byte
+}
+
+func (w *taskWriter) Write(p []byte) (int, error) {
+	w.line = append(w.line, p...)
+	for {
+		i := bytes.IndexByte(w.line, '\n')
+		if i < 0 {
+			break
+		}
+		if name, ok := taskName(string(w.line[:i])); ok {
+			updateStatus(func(s *status) { s.Task = name })
+		}
+		w.line = w.line[i+1:]
+	}
+	// A line without a newline this long isn't a task header.
+	if len(w.line) > 4096 {
+		w.line = w.line[:0]
+	}
+	return w.out.Write(p)
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
+}
+
+// taskName reads "TASK [role : name] ****" and "RUNNING HANDLER [...]".
+func taskName(line string) (string, bool) {
+	for _, prefix := range []string{"TASK [", "RUNNING HANDLER ["} {
+		if rest, ok := strings.CutPrefix(line, prefix); ok {
+			if i := strings.LastIndex(rest, "]"); i >= 0 {
+				return rest[:i], true
+			}
+		}
+	}
+	return "", false
+}

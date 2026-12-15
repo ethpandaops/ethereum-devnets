@@ -9,7 +9,9 @@
 //	devnet-applier decrypt-secrets    decrypt the last applied secrets (devnet-secrets.service, at boot)
 //
 // It never prints a secret: Ansible's output goes to the local journal only,
-// and its own messages name files and hashes, not contents.
+// and its own messages name files and hashes, not contents. What it is doing
+// goes to /var/lib/devnet/status.json and, as metrics for node_exporter's
+// textfile collector, /var/lib/devnet/metrics/devnet_applier.prom.
 package main
 
 import (
@@ -86,6 +88,7 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	initStatus(cfg.network, cfg.node)
 
 	failures := 0
 	for {
@@ -97,6 +100,13 @@ func main() {
 			failures++
 			wait = backoff(failures)
 			log.Printf("attempt %d failed: %v; retrying in %s", failures, err, wait.Round(time.Second))
+			next := time.Now().Add(wait).UTC().Truncate(time.Second)
+			updateStatus(func(s *status) {
+				s.Phase, s.Attempt, s.NextRetry, s.Error = phaseFailed, failures, next, truncate(err.Error(), 300)
+				if errors.Is(err, errNotInRevision) {
+					s.Phase, s.Task = phaseWaiting, ""
+				}
+			})
 		} else {
 			failures = 0
 		}
@@ -152,6 +162,7 @@ func step(ctx context.Context, c *config) (time.Duration, error) {
 	raw, err := c.bucket.Get(ctx, bundle.PointerKey(c.network), 1<<20)
 	if errors.Is(err, s3.ErrNotFound) {
 		log.Printf("no pointer for %s yet", c.network)
+		updateStatus(func(s *status) { s.Phase = phaseWaiting })
 		return idle, nil
 	} else if err != nil {
 		return 0, err
@@ -172,14 +183,31 @@ func step(ctx context.Context, c *config) (time.Duration, error) {
 			st.Serial = p.Serial
 			writeState(st)
 		}
+		updateStatus(func(s *status) {
+			if s.Phase != phaseIdle || s.Desired != rev {
+				s.Phase, s.Desired, s.Applied, s.Attempt, s.Error, s.NextRetry = phaseIdle, rev, rev, 0, "", time.Time{}
+			}
+		})
 		return idle, nil
 	}
 	log.Printf("applying revision %s (pointer %d, last applied %q)", rev, p.Serial, st.Applied)
+	updateStatus(func(s *status) {
+		if s.Desired != rev {
+			// A new revision starts counting again.
+			s.Attempt = 0
+		}
+		s.Phase, s.Desired, s.Task, s.Error, s.NextRetry = phaseApplying, rev, "", "", time.Time{}
+		s.StartedAt = time.Now().UTC().Truncate(time.Second)
+	})
 	if err := apply(ctx, c, rev, st.Applied == ""); err != nil {
 		return 0, err
 	}
 	writeState(state{Serial: p.Serial, Applied: rev})
 	log.Printf("applied revision %s", rev)
+	updateStatus(func(s *status) {
+		s.Phase, s.Applied, s.Task, s.Attempt, s.Error = phaseIdle, rev, "", 0, ""
+		s.LastSuccess = time.Now().UTC().Truncate(time.Second)
+	})
 	return idle, nil
 }
 
@@ -201,7 +229,7 @@ func apply(ctx context.Context, c *config, rev string, first bool) error {
 	}
 	sf, ok := m.Nodes[c.node]
 	if !ok {
-		return fmt.Errorf("revision %s has no secrets for %s", rev, c.node)
+		return fmt.Errorf("revision %s has no secrets for %s: %w", rev, c.node, errNotInRevision)
 	}
 	pb, err := fetch(ctx, c, m.Playbook)
 	if err != nil {
@@ -239,6 +267,7 @@ func apply(ctx context.Context, c *config, rev string, first bool) error {
 	if _, err := os.Stat(rebootMarker); err == nil {
 		os.Remove(rebootMarker)
 		log.Printf("the first upgrade needs a reboot; rebooting")
+		updateStatus(func(s *status) { s.Phase, s.Task = phaseRebooting, "" })
 		if os.Getenv("DEVNET_APPLIER_NO_REBOOT") != "" {
 			return errors.New("reboot requested; DEVNET_APPLIER_NO_REBOOT is set")
 		}
@@ -515,8 +544,8 @@ func runPlaybook(ctx context.Context, node string, first bool) error {
 		"ANSIBLE_FORCE_COLOR=0",
 	)
 	// Output stays in the local journal, never shipped: a task without
-	// no_log could print a secret.
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	// no_log could print a secret. Only task names reach the status.
+	cmd.Stdout, cmd.Stderr = &taskWriter{out: os.Stdout}, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("ansible-playbook: %w", err)
 	}

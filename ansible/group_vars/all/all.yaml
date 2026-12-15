@@ -137,6 +137,9 @@ bootstrap_default_user_authorized_keys_github: >
   }}
 
 node_exporter_container_image: "{{ default_tooling_images.node_exporter }}"
+# devnet-applier writes its status as metrics to /var/lib/devnet/metrics.
+node_exporter_container_command_extra_args:
+  - --collector.textfile.directory=/rootfs/var/lib/devnet/metrics
 prometheus_container_image: "{{ default_tooling_images.prometheus }}"
 vector_container_image: "{{ default_tooling_images.vector }}"
 json_rpc_snooper_container_image: "{{ default_tooling_images.json_rpc_snooper }}"
