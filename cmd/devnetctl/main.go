@@ -41,6 +41,7 @@ import (
 const usage = `usage: devnetctl <validate|render> <network.yaml>...
        devnetctl genesis [-delay 45m] <network.yaml>
        devnetctl infra <plan|apply> [-env-file path] <network.yaml>
+       devnetctl validators split -per-node <n> <network.yaml>
        devnetctl keygen [-out dist] <network.yaml>
        devnetctl bundle [-out dist] [-signing-key path] [-revision id] <network.yaml>
        devnetctl signing-key <path>
@@ -63,6 +64,24 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Println("host/playbook.yaml: no network lookups on nodes")
+		return
+	}
+	if cmd == "validators" {
+		fs := flag.NewFlagSet("validators split", flag.ExitOnError)
+		perNode := fs.Int("per-node", 0, "validators per node")
+		if os.Args[2] != "split" {
+			fmt.Fprintln(os.Stderr, usage)
+			os.Exit(2)
+		}
+		fs.Parse(os.Args[3:])
+		if fs.NArg() != 1 {
+			fmt.Fprintln(os.Stderr, usage)
+			os.Exit(2)
+		}
+		if err := runSplit(fs.Arg(0), *perNode); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 	if cmd == "signing-key" {
