@@ -56,6 +56,7 @@ write_files:
         if ! echo "$DEVNET_APPLIER_SHA256  $tmp" | sha256sum -c --status; then rm -f "$tmp"; fail "applier checksum mismatch"; fi
         install -m 0755 "$tmp" "$bin"; rm -f "$tmp"
       fi
+      systemctl enable devnet-secrets.service
       systemctl enable --now devnet-applier.service
       mkdir -p /var/lib/devnet && touch /var/lib/devnet/bootstrapped
   - path: /etc/systemd/system/devnet-bootstrap.service
@@ -76,6 +77,24 @@ write_files:
       RestartSec=10s
       RestartSteps=10
       RestartMaxDelaySec=5min
+
+      [Install]
+      WantedBy=multi-user.target
+  # /run empties on reboot, so the secrets the applier decrypted last are
+  # decrypted again before Docker restarts containers that mount them.
+  - path: /etc/systemd/system/devnet-secrets.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Decrypt ethereum-devnets secrets into /run/devnet/secrets
+      Before=docker.service devnet-applier.service
+      ConditionPathExists=/var/lib/devnet/secrets.age
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/local/bin/devnet-applier decrypt-secrets
 
       [Install]
       WantedBy=multi-user.target

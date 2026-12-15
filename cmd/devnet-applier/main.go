@@ -1,0 +1,434 @@
+// Command devnet-applier runs on every node. It polls the network's signed
+// pointer, fetches the revision the pointer names for this node, checks it
+// against the signed manifest, decrypts the node's secrets into a tmpfs, and
+// runs the node playbook on the node itself. A failed run retries with
+// jittered exponential backoff, forever; a new revision resets the backoff.
+//
+//	devnet-applier                    run until stopped (devnet-applier.service)
+//	devnet-applier -once              one attempt, for tests; exits non-zero on failure
+//	devnet-applier decrypt-secrets    decrypt the last applied secrets (devnet-secrets.service, at boot)
+//
+// It never prints a secret: Ansible's output goes to the local journal only,
+// and its own messages name files and hashes, not contents.
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"math/rand/v2"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"filippo.io/age"
+
+	"github.com/ethpandaops/ethereum-devnets/internal/bundle"
+	"github.com/ethpandaops/ethereum-devnets/internal/nodekey"
+	"github.com/ethpandaops/ethereum-devnets/internal/s3"
+	"github.com/ethpandaops/ethereum-devnets/internal/sign"
+)
+
+// Paths on the node. The rendered inventory points at the same places
+// (render.NodeNetworkConfigDir, render.NodeValidatorKeysDir).
+const (
+	stateDir      = "/var/lib/devnet"
+	secretsDir    = "/run/devnet/secrets"
+	ageSeedFile   = "/etc/devnet/age-seed"
+	rebootMarker  = stateDir + "/reboot-requested"
+	secretsCopy   = stateDir + "/secrets.age"
+	playbookDir   = stateDir + "/playbook"
+	configDir     = stateDir + "/bundle"
+	inventoryDir  = stateDir + "/inventory"
+	stateFile     = stateDir + "/applier.json"
+	pollInterval  = 30 * time.Second
+	maxBackoff    = 30 * time.Minute
+	maxObjectSize = 512 << 20
+)
+
+type config struct {
+	network, node, signingKey string
+	bucket                    *s3.Client
+}
+
+// state is what the applier last did, kept across restarts and reboots.
+type state struct {
+	Serial  int64  `json:"serial"`
+	Applied string `json:"applied"`
+}
+
+func main() {
+	log.SetFlags(0)
+	if len(os.Args) > 1 && os.Args[1] == "decrypt-secrets" {
+		if err := decryptSecrets(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	once := flag.Bool("once", false, "make one attempt and exit")
+	flag.Parse()
+	cfg, err := load()
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+
+	failures := 0
+	for {
+		wait, err := step(ctx, cfg)
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			failures++
+			wait = backoff(failures)
+			log.Printf("attempt %d failed: %v; retrying in %s", failures, err, wait.Round(time.Second))
+		} else {
+			failures = 0
+		}
+		if *once {
+			if err != nil {
+				os.Exit(1)
+			}
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+	}
+}
+
+func load() (*config, error) {
+	get := func(k string) string { return strings.TrimSpace(os.Getenv(k)) }
+	c := &config{network: get("DEVNET_NETWORK"), node: get("DEVNET_NODE"), signingKey: get("DEVNET_SIGNING_PUBLIC_KEY")}
+	c.bucket = &s3.Client{
+		Endpoint: get("DEVNET_R2_ENDPOINT"), Bucket: get("DEVNET_BUCKET"), Region: "auto",
+		AccessKey: get("AWS_ACCESS_KEY_ID"), SecretKey: get("AWS_SECRET_ACCESS_KEY"),
+	}
+	var missing []string
+	for k, v := range map[string]string{
+		"DEVNET_NETWORK": c.network, "DEVNET_NODE": c.node, "DEVNET_SIGNING_PUBLIC_KEY": c.signingKey,
+		"DEVNET_R2_ENDPOINT": c.bucket.Endpoint, "DEVNET_BUCKET": c.bucket.Bucket,
+		"AWS_ACCESS_KEY_ID": c.bucket.AccessKey, "AWS_SECRET_ACCESS_KEY": c.bucket.SecretKey,
+	} {
+		if v == "" {
+			missing = append(missing, k)
+		}
+	}
+	if len(missing) > 0 {
+		return nil, fmt.Errorf("missing %s", strings.Join(missing, ", "))
+	}
+	return c, nil
+}
+
+// backoff is about 1, 2, 4, 8 minutes and so on up to 30, each spread by
+// ±50% so a thousand nodes that failed together don't retry together.
+func backoff(failures int) time.Duration {
+	d := time.Minute << min(failures-1, 5)
+	d = min(d, maxBackoff)
+	return d/2 + rand.N(d)
+}
+
+// step makes one attempt and says how long to wait before the next.
+func step(ctx context.Context, c *config) (time.Duration, error) {
+	idle := pollInterval/2 + rand.N(pollInterval)
+	st := readState()
+	raw, err := c.bucket.Get(ctx, bundle.PointerKey(c.network), 1<<20)
+	if errors.Is(err, s3.ErrNotFound) {
+		log.Printf("no pointer for %s yet", c.network)
+		return idle, nil
+	} else if err != nil {
+		return 0, err
+	}
+	var p bundle.Pointer
+	if err := sign.Open(c.signingKey, "pointer", raw, &p); err != nil {
+		return 0, err
+	}
+	if p.Network != c.network {
+		return 0, fmt.Errorf("pointer is for %s, not %s", p.Network, c.network)
+	}
+	if p.Serial < st.Serial {
+		return 0, fmt.Errorf("pointer serial %d is older than %d, which this node already saw", p.Serial, st.Serial)
+	}
+	rev := p.For(c.node)
+	if rev == st.Applied {
+		if p.Serial != st.Serial {
+			st.Serial = p.Serial
+			writeState(st)
+		}
+		return idle, nil
+	}
+	log.Printf("applying revision %s (pointer %d, last applied %q)", rev, p.Serial, st.Applied)
+	if err := apply(ctx, c, rev); err != nil {
+		return 0, err
+	}
+	writeState(state{Serial: p.Serial, Applied: rev})
+	log.Printf("applied revision %s", rev)
+	return idle, nil
+}
+
+func apply(ctx context.Context, c *config, rev string) error {
+	raw, err := c.bucket.Get(ctx, bundle.ManifestKey(c.network, rev), 16<<20)
+	if err != nil {
+		return err
+	}
+	var m bundle.Manifest
+	if err := sign.Open(c.signingKey, "manifest", raw, &m); err != nil {
+		return err
+	}
+	if m.Network != c.network || m.Revision != rev {
+		return fmt.Errorf("manifest is for %s revision %s, not %s revision %s", m.Network, m.Revision, c.network, rev)
+	}
+	sf, ok := m.Nodes[c.node]
+	if !ok {
+		return fmt.Errorf("revision %s has no secrets for %s", rev, c.node)
+	}
+	pb, err := fetch(ctx, c, m.Playbook)
+	if err != nil {
+		return err
+	}
+	cfg, err := fetch(ctx, c, m.Config)
+	if err != nil {
+		return err
+	}
+	sec, err := fetch(ctx, c, sf)
+	if err != nil {
+		return err
+	}
+	if err := unpack(pb, playbookDir); err != nil {
+		return err
+	}
+	if err := unpack(cfg, configDir); err != nil {
+		return err
+	}
+	if err := writeAtomic(secretsCopy, sec, 0o600); err != nil {
+		return err
+	}
+	if err := decryptSecrets(); err != nil {
+		return err
+	}
+	if err := ensureAnsible(ctx); err != nil {
+		return err
+	}
+	runErr := runPlaybook(ctx, c.node)
+	// The first run's OS upgrade stops the playbook when it needs a reboot;
+	// nothing runs on the node yet, so rebooting now disrupts nothing.
+	if _, err := os.Stat(rebootMarker); err == nil {
+		os.Remove(rebootMarker)
+		log.Printf("the first upgrade needs a reboot; rebooting")
+		if os.Getenv("DEVNET_APPLIER_NO_REBOOT") != "" {
+			return errors.New("reboot requested; DEVNET_APPLIER_NO_REBOOT is set")
+		}
+		exec.Command("systemctl", "reboot").Run()
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	return runErr
+}
+
+// fetch returns a file the manifest lists, from the local cache when it has
+// it, so an unchanged playbook isn't downloaded again.
+func fetch(ctx context.Context, c *config, f bundle.File) ([]byte, error) {
+	cache := filepath.Join(stateDir, "cache", f.SHA256)
+	if b, err := os.ReadFile(cache); err == nil && bundle.Check(f, b) == nil {
+		return b, nil
+	}
+	b, err := c.bucket.Get(ctx, f.Key, maxObjectSize)
+	if err != nil {
+		return nil, err
+	}
+	if err := bundle.Check(f, b); err != nil {
+		return nil, err
+	}
+	// Keep only what this revision uses.
+	old, _ := filepath.Glob(filepath.Join(stateDir, "cache", "*"))
+	if len(old) > 8 {
+		for _, o := range old {
+			os.Remove(o)
+		}
+	}
+	os.MkdirAll(filepath.Dir(cache), 0o700)
+	writeAtomic(cache, b, 0o600)
+	return b, nil
+}
+
+// unpack replaces dir with the tarball's contents.
+func unpack(tarball []byte, dir string) error {
+	files, err := bundle.Untar(tarball)
+	if err != nil {
+		return err
+	}
+	tmp := dir + ".new"
+	os.RemoveAll(tmp)
+	for name, b := range files {
+		p := filepath.Join(tmp, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		mode := os.FileMode(0o644)
+		if strings.HasSuffix(name, ".sh") {
+			mode = 0o755
+		}
+		if err := os.WriteFile(p, b, mode); err != nil {
+			return err
+		}
+	}
+	os.RemoveAll(dir + ".old")
+	os.Rename(dir, dir+".old")
+	if err := os.Rename(tmp, dir); err != nil {
+		return err
+	}
+	return os.RemoveAll(dir + ".old")
+}
+
+// decryptSecrets decrypts the last fetched secrets.age into the secrets
+// tmpfs: vars.yaml for the playbook, and files/<path> at <path>, where
+// containers mount them. /run empties on reboot, so devnet-secrets.service
+// runs this before Docker starts.
+func decryptSecrets() error {
+	seed, err := os.ReadFile(ageSeedFile)
+	if err != nil {
+		return err
+	}
+	id, err := nodekey.Identity(string(seed))
+	if err != nil {
+		return fmt.Errorf("%s: %w", ageSeedFile, err)
+	}
+	enc, err := os.ReadFile(secretsCopy)
+	if errors.Is(err, os.ErrNotExist) {
+		log.Printf("no secrets applied yet")
+		return nil
+	} else if err != nil {
+		return err
+	}
+	r, err := age.Decrypt(bytes.NewReader(enc), id)
+	if err != nil {
+		return fmt.Errorf("%s: %w", secretsCopy, err)
+	}
+	plain, err := io.ReadAll(r)
+	if err != nil {
+		return fmt.Errorf("%s: %w", secretsCopy, err)
+	}
+	files, err := bundle.Untar(plain)
+	if err != nil {
+		return fmt.Errorf("%s: %w", secretsCopy, err)
+	}
+	if err := os.MkdirAll(secretsDir, 0o700); err != nil {
+		return err
+	}
+	os.Chmod(secretsDir, 0o700)
+	for name, b := range files {
+		dest, mode := filepath.Join(secretsDir, "vars.yaml"), os.FileMode(0o400)
+		if name != "vars.yaml" {
+			rel, ok := strings.CutPrefix(name, "files/")
+			if !ok {
+				return fmt.Errorf("%s: unexpected %s", secretsCopy, name)
+			}
+			// Containers run as their own users and mount single files; the
+			// directory's 0700 keeps other users on the host out.
+			dest, mode = filepath.Join(secretsDir, filepath.FromSlash(rel)), 0o444
+		}
+		if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+			return err
+		}
+		if err := writeAtomic(dest, b, mode); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ensureAnsible installs Debian's ansible-core on first use. apt retries
+// each request (cloud-init sets Acquire::Retries); a failure here backs off
+// like any other.
+func ensureAnsible(ctx context.Context) error {
+	if _, err := exec.LookPath("ansible-playbook"); err == nil {
+		return nil
+	}
+	for _, args := range [][]string{{"update"}, {"install", "-y", "--no-install-recommends", "ansible-core"}} {
+		cmd := exec.CommandContext(ctx, "apt-get", args...)
+		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("apt-get %s: %w", args[0], err)
+		}
+	}
+	return nil
+}
+
+func runPlaybook(ctx context.Context, node string) error {
+	// group_vars next to a playbook apply only to that playbook's own plays,
+	// not to bootstrap_server, which it imports from the collection. Next to
+	// the inventory they apply to every play, as in template-devnets.
+	os.MkdirAll(inventoryDir, 0o755)
+	for name, target := range map[string]string{
+		"inventory.yaml": filepath.Join(configDir, "inventory.yaml"),
+		"group_vars":     filepath.Join(playbookDir, "group_vars"),
+	} {
+		link := filepath.Join(inventoryDir, name)
+		if t, err := os.Readlink(link); err != nil || t != target {
+			os.Remove(link)
+			if err := os.Symlink(target, link); err != nil {
+				return err
+			}
+		}
+	}
+	cmd := exec.CommandContext(ctx, "ansible-playbook",
+		"-i", inventoryDir,
+		"--limit", node, "--connection=local",
+		"-e", "@"+filepath.Join(secretsDir, "vars.yaml"),
+		filepath.Join(playbookDir, "playbook.yaml"))
+	cmd.Dir = playbookDir
+	cmd.Env = append(os.Environ(),
+		"ANSIBLE_CONFIG="+filepath.Join(playbookDir, "ansible.cfg"),
+		"ANSIBLE_COLLECTIONS_PATH="+filepath.Join(playbookDir, "collections"),
+		"ANSIBLE_ROLES_PATH="+filepath.Join(playbookDir, "roles"),
+		"ANSIBLE_FORCE_COLOR=0",
+	)
+	// Output stays in the local journal, never shipped: a task without
+	// no_log could print a secret.
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("ansible-playbook: %w", err)
+	}
+	return nil
+}
+
+func readState() state {
+	var st state
+	if b, err := os.ReadFile(stateFile); err == nil {
+		json.Unmarshal(b, &st)
+	}
+	return st
+}
+
+func writeState(st state) {
+	b, _ := json.Marshal(st)
+	if err := writeAtomic(stateFile, b, 0o644); err != nil {
+		log.Printf("saving state: %v", err)
+	}
+}
+
+func writeAtomic(path string, b []byte, mode os.FileMode) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, mode); err != nil {
+		return err
+	}
+	os.Chmod(tmp, mode)
+	return os.Rename(tmp, path)
+}
