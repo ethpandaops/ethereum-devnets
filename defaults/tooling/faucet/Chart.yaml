@@ -1,0 +1,9 @@
+apiVersion: v2
+name: faucet
+description: the network's PoW faucet
+type: application
+version: 0.1.0
+dependencies:
+  - name: powfaucet
+    repository: https://ethpandaops.github.io/ethereum-helm-charts
+    version: 1.3.0

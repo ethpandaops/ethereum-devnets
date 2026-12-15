@@ -68,6 +68,9 @@ func Tooling(defaults fs.FS, n *spec.Network, in ToolingInput) (map[string][]byt
 		"spamoor":        spamoorValues(in, sub),
 		"assertoor":      assertoorValues(in, sub),
 		"homepage":       homepageValues(n, in, sub),
+		"erpc":           erpcValues(in, sub),
+		"dugtrio":        dugtrioValues(n, in, sub),
+		"faucet":         faucetValues(n, in, sub),
 	}
 	out := map[string][]byte{}
 	for _, tool := range tools {
@@ -81,9 +84,18 @@ func Tooling(defaults fs.FS, n *spec.Network, in ToolingInput) (map[string][]byt
 			return nil, fmt.Errorf("%s/values.yaml: %w", dir, err)
 		}
 		v = merge(merge(v, values[tool]), in.Overrides[tool])
-		// The upgradoor chart takes its controller config as one string.
-		if u, ok := v["upgradoor"].(map[string]any); ok {
+		// The upgradoor and erpc charts take their config file as one string.
+		if u, ok := v[tool].(map[string]any); ok && (tool == "upgradoor" || tool == "erpc") {
 			if c, ok := u["config"].(map[string]any); ok {
+				// Every erpc project serves from all the nodes.
+				if tool == "erpc" {
+					projects, _ := c["projects"].([]any)
+					for _, p := range projects {
+						if p, ok := p.(map[string]any); ok {
+							p["upstreams"] = erpcUpstreams(in, sub)
+						}
+					}
+				}
 				b, err := yaml.Marshal(c)
 				if err != nil {
 					return nil, err
@@ -298,7 +310,10 @@ func assertoorValues(in ToolingInput, sub string) map[string]any {
 // homepageLinks are the tools the homepage links to when the network deploys
 // them: the theme's params.ethereum key and the link's name.
 var homepageLinks = []struct{ tool, key, name, prefix string }{
+	{"erpc", "rpcUrl", "JSON RPC", "rpc"},
+	{"dugtrio", "beaconRpcUrl", "Beacon RPC", "beacon"},
 	{"dora", "doraUrl", "Dora the Explorer", "dora"},
+	{"faucet", "faucetUrl", "Faucet", "faucet"},
 	{"assertoor", "assertoorUrl", "Assertoor", "assertoor"},
 	{"spamoor", "spamoorUrl", "Spamoor", "spamoor"},
 	{"checkpointz", "checkpointSyncUrl", "Checkpoint Sync", "checkpoint-sync"},
@@ -343,6 +358,57 @@ func homepageValues(n *spec.Network, in ToolingInput, sub string) map[string]any
 			"params":  map[string]any{"ethereum": eth, "links": links},
 		},
 	}}
+}
+
+func erpcUpstreams(in ToolingInput, sub string) []any {
+	var out []any
+	for _, h := range clients(in.Hosts) {
+		out = append(out, map[string]any{"endpoint": withAuth("rpc", h.Name, sub)})
+	}
+	return out
+}
+
+func erpcValues(in ToolingInput, sub string) map[string]any {
+	return map[string]any{"erpc": map[string]any{
+		"ingress": map[string]any{"hosts": ingressHosts("rpc." + sub)},
+		"config": map[string]any{"server": map[string]any{"aliasing": map[string]any{"rules": []any{map[string]any{
+			"matchDomain": "*", "serveProject": "main", "serveArchitecture": "evm", "serveChain": fmt.Sprint(in.ChainID),
+		}}}}},
+	}}
+}
+
+func dugtrioValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
+	var endpoints []any
+	for _, h := range clients(in.Hosts) {
+		endpoints = append(endpoints, map[string]any{"name": h.Name, "url": withAuth("bn", h.Name, sub)})
+	}
+	return map[string]any{"dugtrio": map[string]any{
+		"ingress":              map[string]any{"hosts": ingressHosts("beacon." + sub)},
+		"dugtrioFrontendTitle": "Dugtrio: " + n.Name,
+		"endpoints":            endpoints,
+	}}
+}
+
+func faucetValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
+	var rpcs []any
+	for _, h := range clients(in.Hosts) {
+		rpcs = append(rpcs, map[string]any{"name": h.Name, "url": withAuth("rpc", h.Name, sub), "priority": 5})
+	}
+	f := map[string]any{
+		"ingress":                              map[string]any{"hosts": ingressHosts("faucet." + sub)},
+		"faucetTitle":                          n.Name + " PoW Faucet",
+		"faucetPrivkey":                        privkey("secret_faucet_privkey"),
+		"faucetRpcEndpoints":                   rpcs,
+		"faucetAuthenticatoorAuthUrl":          "https://auth." + sub,
+		"faucetAuthenticatoorExpectedAudience": sub,
+	}
+	if len(rpcs) > 0 {
+		f["faucetRpcUrl"] = rpcs[0].(map[string]any)["url"]
+	}
+	if contains(n.Tooling, "dora") {
+		f["faucetExplorerLink"] = "https://dora." + sub + "/tx/{txid}"
+	}
+	return map[string]any{"powfaucet": f}
 }
 
 // merge deep-merges over into base: maps merge key by key, anything else in

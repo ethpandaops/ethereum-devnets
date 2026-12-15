@@ -1,0 +1,26 @@
+# Shared values for every network's dugtrio, from glamsterdam-devnet-8's.
+# devnetctl render adds the ingress host, the title and every node's beacon
+# endpoint. templates/deny.yaml blocks its admin paths.
+dugtrio:
+  fullnameOverride: dugtrio
+  image:
+    repository: registry-1.docker.io/ethpandaops/dugtrio
+    tag: master-latest
+    pullPolicy: Always
+  extraEnv:
+    - name: PROXY_BLOCK_FINALIZED_STATES
+      value: "true"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 200Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+  ingress:
+    enabled: true
+    className: traefik-devnets
+    annotations:
+      ethpandaops.io/exposure: "public"
+      traefik.ingress.kubernetes.io/router.middlewares: traefik-devnets-pandamenu@kubernetescrd
+  dugtrioProxyCount: 2

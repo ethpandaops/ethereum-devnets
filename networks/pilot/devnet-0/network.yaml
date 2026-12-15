@@ -26,7 +26,7 @@ validators:
   lodestar-reth-1: [850-950]
   lighthouse-geth-3: [950-1000]
 # Kubernetes tools; devnetctl render always adds config.<network>.
-tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage]
+tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet]
 # Gloas-capable releases, as glamsterdam-devnet-8 runs them. All are
 # multi-arch, for the arm64 node.
 images:

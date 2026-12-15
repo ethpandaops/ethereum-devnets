@@ -30,18 +30,27 @@ testnet-homepage:
             disableThemeToggle: true
             ethereum:
                 assertoorUrl: https://assertoor.pilot-devnet-0.ethpandaops.io
+                beaconRpcUrl: https://beacon.pilot-devnet-0.ethpandaops.io
                 chainId: "707478177"
                 chainName: pilot-devnet-0
                 checkpointSyncUrl: https://checkpoint-sync.pilot-devnet-0.ethpandaops.io
                 doraUrl: https://dora.pilot-devnet-0.ethpandaops.io
+                faucetUrl: https://faucet.pilot-devnet-0.ethpandaops.io
                 github: https://github.com/ethpandaops/ethereum-devnets/tree/master/networks/pilot/devnet-0
+                rpcUrl: https://rpc.pilot-devnet-0.ethpandaops.io
                 spamoorUrl: https://spamoor.pilot-devnet-0.ethpandaops.io
                 upgradoorUrl: https://upgradoor.pilot-devnet-0.ethpandaops.io
             links:
                 - dataLookup: github
                   name: Network config
+                - dataLookup: rpcUrl
+                  name: JSON RPC
+                - dataLookup: beaconRpcUrl
+                  name: Beacon RPC
                 - dataLookup: doraUrl
                   name: Dora the Explorer
+                - dataLookup: faucetUrl
+                  name: Faucet
                 - dataLookup: assertoorUrl
                   name: Assertoor
                 - dataLookup: spamoorUrl

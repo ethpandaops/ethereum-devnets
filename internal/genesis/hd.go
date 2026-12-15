@@ -21,6 +21,7 @@ const PremineAccounts = 21
 var ToolingAccounts = map[string]uint32{
 	"secret_spamoor_privkey":   10,
 	"secret_assertoor_privkey": 11,
+	"secret_faucet_privkey":    12,
 }
 
 // MnemonicKey is the hex private key of the mnemonic's account i, at

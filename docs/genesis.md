@@ -9,7 +9,8 @@ Every network's genesis premines the accounts below. The mnemonic accounts come 
 | 0 to 9 | Free for the team: manual transactions, contract deployments, faucets run by hand | derive from the mnemonic |
 | 10 | spamoor, which sends the network's transaction load | `kubernetes.sops.yaml` as `secret_spamoor_privkey` |
 | 11 | assertoor, which funds its test wallets | `kubernetes.sops.yaml` as `secret_assertoor_privkey` |
-| 12 to 20 | Free; claim one here before giving it to a tool | derive from the mnemonic |
+| 12 | the PoW faucet at `faucet.<network>` | `kubernetes.sops.yaml` as `secret_faucet_privkey` |
+| 13 to 20 | Free; claim one here before giving it to a tool | derive from the mnemonic |
 
 The generator premines exactly these 21 accounts (`genesis.PremineAccounts`). A tool that needs a funded key gets one of the free indexes: add it to `genesis.ToolingAccounts` in `internal/genesis/hd.go`, to `secrets.KubernetesSecrets`, and to this table, then run `devnetctl secrets init <network.yaml>`, which adds the missing key to an existing network's `kubernetes.sops.yaml`. Core ArgoCD reads that file with a classic X25519 key, so only keys the Kubernetes tooling needs go there, never the mnemonic.
 

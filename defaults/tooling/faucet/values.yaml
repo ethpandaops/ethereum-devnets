@@ -1,0 +1,55 @@
+# Shared values for every network's PoW faucet, from glamsterdam-devnet-8's.
+# devnetctl render adds the ingress host, title, RPC endpoints, explorer link,
+# login and the funded key: premined mnemonic account 12, from the network's
+# kubernetes.sops.yaml (docs/genesis.md). The hCaptcha keys come from core
+# ArgoCD's devnets.enc.yaml.
+powfaucet:
+  fullnameOverride: powfaucet
+  image:
+    repository: registry-1.docker.io/pk910/powfaucet
+    tag: v2.5.1
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 200m
+      memory: 500Mi
+    limits:
+      cpu: 400m
+      memory: 1Gi
+  ingress:
+    enabled: true
+    className: traefik-devnets
+    annotations:
+      ethpandaops.io/exposure: "public"
+      traefik.ingress.kubernetes.io/router.middlewares: traefik-devnets-pandamenu@kubernetescrd
+  httpProxyCount: 2
+
+  faucetCaptchaEnabled: true
+  faucetCaptchaSitekey: "<path:/secrets/services/services.enc.yaml#hcaptcha | jsonPath {.site_key}>"
+  faucetCaptchaSecret: "<path:/secrets/services/services.enc.yaml#hcaptcha | jsonPath {.secret_key}>"
+
+  faucetIpinfoEnabled: true
+  faucetConcurrencyByAddrOnly: false
+  faucetRecurringLimitsByAddrOnly: false
+
+  faucetRecurringLimitsAmountWei: 5000000000000000000000 # 5000 ETH
+  faucetMaxDropWei: 500000000000000000000 # 500 ETH
+  faucetPowEnabled: true
+  faucetPowRewardPerHash: 1000000000000000000 # 1 ETH
+  faucetPowDifficulty: 10
+
+  # Logged-in staff get 10x rewards; core devs one 100 ETH drop a day
+  # (authenticatoor's faucet:drop_100eth grant).
+  faucetAuthenticatoorEnabled: true
+  faucetAuthenticatoorExpectedService: "faucet"
+  faucetAuthenticatoorGrants:
+    - duration: 86400
+      limitAmount: 0
+      limitCount: 0
+      rewardFactor: 10
+    - duration: 86400
+      feature: drop_100eth
+      limitCount: 1
+      overrideMaxDrop: 100000000000000000000
+      rewardFactor: 1
+      skipModules: [pow, recurring-limits, faucet-outflow]

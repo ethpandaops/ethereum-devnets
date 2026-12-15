@@ -1,0 +1,122 @@
+# Shared values for every network's erpc, from glamsterdam-devnet-8's.
+# erpc.config is erpc's config file: devnetctl render adds
+# the chain ID alias and puts every node's RPC endpoint in each project's
+# upstreams, then writes it as the string the chart takes.
+erpc:
+  fullnameOverride: erpc
+  image:
+    repository: ghcr.io/erpc/erpc
+    tag: latest
+    pullPolicy: Always
+  resources:
+    limits:
+      cpu: 2
+      memory: 4Gi
+    requests:
+      cpu: 500m
+      memory: 1Gi
+  ingress:
+    enabled: true
+    className: traefik-devnets
+    annotations:
+      ethpandaops.io/exposure: "public"
+  config:
+    logLevel: info
+    database:
+      evmJsonRpcCache:
+        connectors:
+        - id: memory-cache
+          driver: memory
+          memory:
+            maxItems: 100000
+        policies:
+        - network: '*'
+          method: '*'
+          finality: finalized
+          empty: allow
+          connector: memory-cache
+          ttl: 0
+        - network: '*'
+          method: '*'
+          finality: unfinalized
+          empty: ignore
+          connector: memory-cache
+          ttl: 5s
+        - network: '*'
+          method: '*'
+          finality: unknown
+          empty: ignore
+          connector: memory-cache
+          ttl: 10s
+        - network: '*'
+          method: '*'
+          finality: realtime
+          empty: ignore
+          connector: memory-cache
+          ttl: 2s
+    server:
+      httpHostV4: 0.0.0.0
+      listenV6: true
+      httpHostV6: '[::]'
+      httpPort: 4000
+    metrics:
+      enabled: true
+      hostV4: 0.0.0.0
+      hostV6: '[::]'
+      port: 4001
+    projects:
+    - id: main
+      cors:
+        allowedOrigins:
+        - https://*.ethpandaops.io
+        allowedMethods:
+        - GET
+        - POST
+        - OPTIONS
+        allowedHeaders:
+        - Content-Type
+      upstreamDefaults:
+        allowMethods:
+        - eth_blockNumber
+        - eth_call
+        - eth_chainId
+        - eth_config
+        - eth_estimateGas
+        - eth_feeHistory
+        - eth_blobBaseFee
+        - eth_gasPrice
+        - eth_getBlockAccessList
+        - eth_getBlockAccessListByHash
+        - eth_getBlockAccessListByNumber
+        - eth_getBalance
+        - eth_getBlockByHash
+        - eth_getBlockByNumber
+        - eth_getBlockReceipts
+        - eth_getBlockTransactionCountByHash
+        - eth_getBlockTransactionCountByNumber
+        - eth_getCode
+        - eth_getFilterChanges
+        - eth_getLogs
+        - eth_getStorageAt
+        - eth_getTransactionByBlockHashAndIndex
+        - eth_getTransactionByBlockNumberAndIndex
+        - eth_getTransactionByHash
+        - eth_getTransactionCount
+        - eth_getTransactionReceipt
+        - eth_getProof
+        - eth_newBlockFilter
+        - eth_newPendingTransactionFilter
+        - eth_maxPriorityFeePerGas
+        - eth_sendRawTransaction
+        - eth_subscribe
+        - eth_syncing
+        - eth_uninstallFilter
+        - eth_unsubscribe
+        - net_listening
+        - net_version
+        - rpc_modules
+        - web3_clientVersion
+        - debug_getRawReceipts
+        - debug_traceBlock
+        - trace_transaction
+        - trace_block
