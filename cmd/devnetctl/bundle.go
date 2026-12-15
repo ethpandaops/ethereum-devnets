@@ -29,7 +29,7 @@ import (
 )
 
 type bundleOpts struct {
-	out, signingKey, revision string
+	out, signingKey, revision, applierDir string
 }
 
 // runBundle builds one signed revision of the network under out, laid out as
@@ -187,6 +187,20 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 	for name, b := range nodeSecrets {
 		if m.Nodes[name], err = put(prefix+"nodes/"+name+"/secrets.age", b); err != nil {
 			return err
+		}
+	}
+	// Nodes replace their applier with these builds. The keys are named by
+	// hash, so an unchanged build is not uploaded or downloaded again.
+	if o.applierDir != "" {
+		m.Applier = map[string]bundle.File{}
+		for _, arch := range []string{"amd64", "arm64"} {
+			b, err := os.ReadFile(filepath.Join(o.applierDir, "devnet-applier-linux-"+arch))
+			if err != nil {
+				return err
+			}
+			if m.Applier[arch], err = put(bundle.ApplierKey(n.Name, bundle.Hash(b), arch), b); err != nil {
+				return err
+			}
 		}
 	}
 	sealed, err := sign.Seal(key, "manifest", m)

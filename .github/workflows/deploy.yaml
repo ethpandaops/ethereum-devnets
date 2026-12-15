@@ -145,7 +145,7 @@ jobs:
             fi
             devnetctl sync pull -out "$out" "$n"
             devnetctl keygen -out "$out" "$n"
-            devnetctl bundle -out "$out" -revision "$rev" "$n"
+            devnetctl bundle -out "$out" -revision "$rev" -applier-dir "$RUNNER_TEMP/applier" "$n"
             devnetctl sync push -out "$out" "$n"
             echo "- \`$n\`: revision \`$rev\`" >> "$GITHUB_STEP_SUMMARY"
           done

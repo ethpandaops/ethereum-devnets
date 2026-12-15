@@ -26,6 +26,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -195,6 +196,9 @@ func apply(ctx context.Context, c *config, rev string, first bool) error {
 	if m.Network != c.network || m.Revision != rev {
 		return fmt.Errorf("manifest is for %s revision %s, not %s revision %s", m.Network, m.Revision, c.network, rev)
 	}
+	if err := selfUpdate(ctx, c, m.Applier[runtime.GOARCH]); err != nil {
+		return err
+	}
 	sf, ok := m.Nodes[c.node]
 	if !ok {
 		return fmt.Errorf("revision %s has no secrets for %s", rev, c.node)
@@ -243,6 +247,34 @@ func apply(ctx context.Context, c *config, rev string, first bool) error {
 		return ctx.Err()
 	}
 	return runErr
+}
+
+// selfUpdate replaces this binary with the build f names, when it differs,
+// and re-executes it, so the new applier applies the revision. With no f,
+// the revision was bundled without an applier and this one stays.
+func selfUpdate(ctx context.Context, c *config, f bundle.File) error {
+	if f.Key == "" {
+		return nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if cur, err := os.ReadFile(exe); err == nil && bundle.Hash(cur) == f.SHA256 {
+		return nil
+	}
+	b, err := c.bucket.Get(ctx, f.Key, maxObjectSize)
+	if err != nil {
+		return err
+	}
+	if err := bundle.Check(f, b); err != nil {
+		return err
+	}
+	if err := writeAtomic(exe, b, 0o755); err != nil {
+		return err
+	}
+	log.Printf("updated applier to %s; restarting", f.SHA256[:12])
+	return syscall.Exec(exe, os.Args, os.Environ())
 }
 
 // fetch returns a file the manifest lists, from the local cache when it has

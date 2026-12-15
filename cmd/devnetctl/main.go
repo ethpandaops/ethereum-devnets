@@ -49,7 +49,7 @@ const usage = `usage: devnetctl <validate|render> <network.yaml>...
        devnetctl infra <plan|apply> [-env-file path] <network.yaml>
        devnetctl validators split -per-node <n> <network.yaml>
        devnetctl keygen [-out dist] <network.yaml>
-       devnetctl bundle [-out dist] [-signing-key path] [-revision id] <network.yaml>
+       devnetctl bundle [-out dist] [-signing-key path] [-revision id] [-applier-dir dir] <network.yaml>
        devnetctl sync <pull|push> [-out dist] <network.yaml>
        devnetctl put <key> <file>
        devnetctl secrets init [-from other.sops.yaml] <network.yaml>
@@ -152,6 +152,7 @@ func main() {
 	fs.StringVar(&bo.out, "out", "dist", "bundle, keygen, sync: directory laid out like the networks bucket")
 	fs.StringVar(&bo.signingKey, "signing-key", os.Getenv("DEVNET_SIGNING_KEY_FILE"), "bundle: ML-DSA signing key file")
 	fs.StringVar(&bo.revision, "revision", "", "bundle: revision id (default: UTC time)")
+	fs.StringVar(&bo.applierDir, "applier-dir", "", "bundle: directory with devnet-applier-linux-{amd64,arm64}, which nodes update to")
 	fs.Parse(os.Args[2:])
 	paths := fs.Args()
 	if (cmd != "validate" && cmd != "render" && cmd != "genesis" && cmd != "infra-plan" && cmd != "infra-apply" && cmd != "bundle" && cmd != "keygen" && cmd != "sync-pull" && cmd != "sync-push") || len(paths) == 0 {

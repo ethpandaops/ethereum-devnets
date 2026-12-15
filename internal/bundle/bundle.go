@@ -55,7 +55,8 @@ type File struct {
 // Manifest lists every file of one revision. Nodes maps each node to its
 // secrets.age, Validators each validator node to its keys. A node's keys
 // file stays the same across revisions until its validators change, so the
-// node downloads it only then.
+// node downloads it only then. Applier maps each GOARCH to the applier build
+// nodes replace themselves with.
 type Manifest struct {
 	Network    string          `json:"network"`
 	Revision   string          `json:"revision"`
@@ -63,6 +64,12 @@ type Manifest struct {
 	Config     File            `json:"config"`
 	Nodes      map[string]File `json:"nodes"`
 	Validators map[string]File `json:"validators,omitempty"`
+	Applier    map[string]File `json:"applier,omitempty"`
+}
+
+// ApplierKey is the bucket key of an applier build, named by its hash.
+func ApplierKey(network, sha, arch string) string {
+	return network + "/applier/" + sha + "/devnet-applier-linux-" + arch
 }
 
 // ValidatorsKey is the bucket key of a node's validator keys file, named by
