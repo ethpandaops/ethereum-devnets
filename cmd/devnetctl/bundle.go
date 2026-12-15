@@ -311,12 +311,16 @@ func playbookFiles(ansibleDir string) (map[string][]byte, error) {
 
 // ansibleCfg is read by the applier's local run, which sets ANSIBLE_CONFIG.
 // Relative paths in it resolve against its own directory.
+// no_target_syslog stops every module from logging its arguments to the
+// node's journal, which would put secrets there in plain text, such as a
+// container's environment.
 const ansibleCfg = `[defaults]
 collections_path = ./collections
 roles_path = ./roles
 interpreter_python = /usr/bin/python3
 retry_files_enabled = False
 host_key_checking = False
+no_target_syslog = True
 `
 
 // addTree adds every regular file under src to files, at dst plus its path
