@@ -3,8 +3,12 @@
 package secrets
 
 import (
+	"os"
+	"path/filepath"
+
 	"bytes"
 	"encoding/json"
+	"filippo.io/age"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -64,4 +68,30 @@ func Values(v any) []string {
 		return out
 	}
 	return nil
+}
+
+// Identities are the caller's age identities, found as sops finds them:
+// SOPS_AGE_KEY in CI, else SOPS_AGE_KEY_FILE, else sops' default key file.
+func Identities() ([]age.Identity, error) {
+	if k := os.Getenv("SOPS_AGE_KEY"); k != "" {
+		return age.ParseIdentities(strings.NewReader(k))
+	}
+	p := os.Getenv("SOPS_AGE_KEY_FILE")
+	if p == "" {
+		dir, err := os.UserConfigDir()
+		if err != nil {
+			return nil, err
+		}
+		p = filepath.Join(dir, "sops", "age", "keys.txt")
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return nil, fmt.Errorf("age identity: %w; set SOPS_AGE_KEY_FILE", err)
+	}
+	defer f.Close()
+	ids, err := age.ParseIdentities(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", p, err)
+	}
+	return ids, nil
 }

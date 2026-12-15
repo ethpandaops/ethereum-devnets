@@ -41,6 +41,7 @@ import (
 const usage = `usage: devnetctl <validate|render> <network.yaml>...
        devnetctl genesis [-delay 45m] <network.yaml>
        devnetctl infra <plan|apply> [-env-file path] <network.yaml>
+       devnetctl keygen [-out dist] <network.yaml>
        devnetctl bundle [-out dist] [-signing-key path] [-revision id] <network.yaml>
        devnetctl signing-key <path>
        devnetctl check-roles <ethpandaops.general collection dir>`
@@ -83,12 +84,12 @@ func main() {
 	delay := fs.Duration("delay", 45*time.Minute, "genesis: time from now until genesis")
 	envFile := fs.String("env-file", defaultEnvFile(), "infra: credentials file, mode 0600")
 	var bo bundleOpts
-	fs.StringVar(&bo.out, "out", "dist", "bundle: directory laid out like the networks bucket")
+	fs.StringVar(&bo.out, "out", "dist", "bundle, keygen: directory laid out like the networks bucket")
 	fs.StringVar(&bo.signingKey, "signing-key", os.Getenv("DEVNET_SIGNING_KEY_FILE"), "bundle: ML-DSA signing key file")
 	fs.StringVar(&bo.revision, "revision", "", "bundle: revision id (default: UTC time)")
 	fs.Parse(os.Args[2:])
 	paths := fs.Args()
-	if (cmd != "validate" && cmd != "render" && cmd != "genesis" && cmd != "infra-plan" && cmd != "infra-apply" && cmd != "bundle") || len(paths) == 0 {
+	if (cmd != "validate" && cmd != "render" && cmd != "genesis" && cmd != "infra-plan" && cmd != "infra-apply" && cmd != "bundle" && cmd != "keygen") || len(paths) == 0 {
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
 	}
@@ -125,6 +126,8 @@ func run(cmd, path string, d *spec.Defaults, delay time.Duration, envFile string
 		return nil
 	case "genesis":
 		return runGenesis(n, d, path, dir, delay)
+	case "keygen":
+		return runKeygen(n, path, bo.out)
 	case "bundle":
 		return runBundle(n, d, path, dir, bo)
 	case "infra-plan", "infra-apply":

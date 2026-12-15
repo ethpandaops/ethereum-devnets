@@ -19,6 +19,7 @@ import (
 
 	"github.com/ethpandaops/ethereum-devnets/internal/bundle"
 	"github.com/ethpandaops/ethereum-devnets/internal/genesis"
+	"github.com/ethpandaops/ethereum-devnets/internal/keys"
 	"github.com/ethpandaops/ethereum-devnets/internal/render"
 	"github.com/ethpandaops/ethereum-devnets/internal/secrets"
 	"github.com/ethpandaops/ethereum-devnets/internal/sign"
@@ -87,6 +88,17 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 		return err
 	}
 	chainID := genesis.Derive(n.Name).ChainID
+	var validatorKeys []keys.Key
+	if n.Genesis.Validators > 0 {
+		ids, err := secrets.Identities()
+		if err != nil {
+			return err
+		}
+		dir := filepath.Join(o.out, n.Name, "keys")
+		if validatorKeys, err = keys.Load(dir, ids); err != nil {
+			return fmt.Errorf("%w; run devnetctl keygen", err)
+		}
+	}
 	nodeSecrets := map[string][]byte{}
 	for _, h := range hosts {
 		s := render.NodeSecrets(all, refs, render.NodeGroups(groups, h.Name))
@@ -101,6 +113,18 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 			return err
 		}
 		files := map[string][]byte{"vars.yaml": vars}
+		if h.ValidatorEnd > 0 {
+			layout, err := keys.Layout(h.CL, validatorKeys, h.ValidatorStart, h.ValidatorEnd)
+			if err != nil {
+				return fmt.Errorf("%s: %w", h.Name, err)
+			}
+			for name, b := range layout {
+				files["files/validator_keys/"+name] = b
+			}
+			for _, k := range validatorKeys[h.ValidatorStart:h.ValidatorEnd] {
+				leaks = append(leaks, k.Password)
+			}
+		}
 		if h.Bootnode {
 			k := genesis.BootnodeKey(bootSeed, chainID, h.Name)
 			files["files/bootnodoor.key"] = []byte(k)

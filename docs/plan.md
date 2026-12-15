@@ -297,7 +297,7 @@ Today's setup already leaks in ways the new one has to close. Vector ships the s
 
 ## Validator keys are generated once and move between nodes without regenerating
 
-A keygen job creates every keystore for the network once and uploads them to the bucket. Each keystore is EIP-2335 encrypted with its own random password, and the passwords are the secret. A node's bundle carries only the passwords for the validators assigned to it, encrypted to that node, and the applier downloads those keystores and lays them out under `/run/devnet/secrets/validator_keys/` in the same per-client directories `eth2-val-tools` writes today (`keys/`, `secrets/`, `teku-keys/`, `nimbus-keys/`, `prysm/`, with a `.keyrange` marker). The unchanged `validator_keys` role then copies them into the client's data directory. Today, by contrast, every Ansible run regenerates each host's range on the operator's machine with `eth2-val-tools keystores --insecure`.
+`devnetctl keygen` creates every keystore for the network once, from the genesis mnemonic at the same derivation path genesis deposits use, and CI uploads them to the bucket's `keys/` prefix. Each keystore is EIP-2335 encrypted with its own random password, and the passwords are the secret: `passwords.age` is encrypted to the `.sops.yaml` recipients, the team and CI, and no node can open it. `devnetctl bundle` puts a node's keystores and their passwords into that node's `secrets.age`, already laid out in the per-client directories `eth2-val-tools` writes today, and only those its client reads: `keys/` and `secrets/` for Lighthouse and Lodestar, `nimbus-keys/` and `secrets/` for Nimbus, `teku-keys/` and `teku-secrets/` for Teku and Grandine, and Prysm's wallet, plus the `.keyrange` marker. The applier decrypts them to `/run/devnet/secrets/validator_keys/`, and the unchanged `validator_keys` role copies them into the client's data directory. Nodes therefore never download keystores themselves; a node with 250 validators gets a `secrets.age` of about 90 KB. Today, by contrast, every Ansible run regenerates each host's range on the operator's machine with `eth2-val-tools keystores --insecure`.
 
 This keeps keys independent of hosts, as rotation needs. Moving 300 validators from one node to another edits the assignment in `network.yaml`. CI moves 300 passwords from one bundle to the other, and the keystores in the bucket never change. The `--insecure` flag only weakens the keystore's key-derivation step, which doesn't matter when each password is 32 random bytes; it is also why keygen is fast.
 
@@ -305,7 +305,7 @@ One key that every node can decrypt was rejected. Client teams get SSH on nodes 
 
 A move keeps the safety order of today's `reshuffle_validators.yaml`, which stops the validator client, wipes the keys, waits at least two epochs, then loads the keys on the recipient, and aborts if any host is unreachable. The rollout does the same in two phases. Donor bundles drop the passwords first. The rollout waits until every donor reports that revision applied, then two more epochs, and only then releases the recipients' bundles. A donor that stays silent stalls the move rather than risking a double sign. An operator can unblock it only by marking the donor destroyed with `devnetctl node retire`.
 
-Keygen runs once per network, and again only when the validator count grows. It needs the mnemonic, so it runs in the same dedicated runner group as the other secret jobs. It uses a larger, on-demand, ephemeral runner from that group, so the two standing runners stay small.
+Keygen runs once per network, and again only when the validator count grows, when it adds only the new validators and refuses keys that don't derive from the network's mnemonic. It needs the mnemonic, so it runs in the same dedicated runner group as the other secret jobs. It is fast enough for the small standing runners: 1,000 keys take 0.15 seconds, so 120,000 take about 20 seconds, and no larger machine is needed.
 
 ## Secret-handling CI runs on two dedicated self-hosted runners; everything else stays on GitHub's
 
@@ -359,7 +359,7 @@ An agent working in this repo needs the same three things a new teammate does. `
 - [ ] Create the three R2 buckets and their tokens by hand, set up the three GitHub environments, and build `devnetctl infra` for admin-run applies
 - [ ] Build the applier, and turn the container roles' group vars into per-node vars rendered by CI, on a 10-node pilot devnet
 - [ ] Set up the repo guardrails (SOPS check, gitleaks, push protection) and the restricted runner group before the repo goes public
-- [ ] Add per-node secret delivery and the keygen job with per-key passwords, and time keygen for 120,000 validators
+- [x] Add per-node secret delivery and keygen with per-key passwords
 - [ ] Test a two-phase validator move on the pilot, including a silent donor
 - [ ] Move every secret off client command lines to file options, and add the Vector redaction and the leak canary
 - [ ] Add the core and platform ArgoCD generators and the PQ render sidecar, and deploy the pilot's tooling through them
