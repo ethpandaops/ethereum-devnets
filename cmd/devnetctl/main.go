@@ -48,6 +48,7 @@ const usage = `usage: devnetctl <validate|render> <network.yaml>...
        devnetctl bundle [-out dist] [-signing-key path] [-revision id] <network.yaml>
        devnetctl sync <pull|push> [-out dist] <network.yaml>
        devnetctl put <key> <file>
+       devnetctl secrets init [-from other.sops.yaml] <network.yaml>
        devnetctl signing-key <path>
        devnetctl check-roles <ethpandaops.general collection dir>`
 
@@ -83,6 +84,24 @@ func main() {
 			os.Exit(2)
 		}
 		if err := runSplit(fs.Arg(0), *perNode); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if cmd == "secrets" {
+		fs := flag.NewFlagSet("secrets init", flag.ExitOnError)
+		from := fs.String("from", "", "SOPS file to copy shared service credentials from")
+		if os.Args[2] != "init" {
+			fmt.Fprintln(os.Stderr, usage)
+			os.Exit(2)
+		}
+		fs.Parse(os.Args[3:])
+		if fs.NArg() != 1 {
+			fmt.Fprintln(os.Stderr, usage)
+			os.Exit(2)
+		}
+		if err := runSecretsInit(fs.Arg(0), *from); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
