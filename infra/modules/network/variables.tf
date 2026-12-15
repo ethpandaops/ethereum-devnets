@@ -69,7 +69,7 @@ variable "hcloud_ssh_key_fingerprint" {
   default = "d6:76:2d:9c:5b:33:80:ff:0f:09:a2:10:9b:58:7e:dc"
 }
 
-# Sizes for hosts whose fleet entry sets none. Bootnodes run only bootnodoor.
+# Sizes for hosts that set none. Bootnodes run only bootnodoor.
 variable "default_sizes" {
   type = map(map(string))
   default = {

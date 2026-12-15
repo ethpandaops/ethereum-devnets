@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -20,7 +19,7 @@ import (
 )
 
 // runNew creates a network from an existing one, asking for what differs:
-// network.yaml with its fleet, images and tooling, the network's ansible/ and
+// network.yaml with its nodes, images and tooling, the network's ansible/ and
 // kubernetes/*.yaml overrides, infra/main.tf, and its three SOPS files. The
 // shared service credentials come from the source network's secrets; the
 // mnemonic, seeds and passwords only this network uses are always new. It
@@ -130,13 +129,13 @@ func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
 			return err
 		}
 		holders := 0
-		for _, fn := range n.FleetNodes() {
-			if !fn.Entry.Builder {
+		for _, nn := range n.NodeList() {
+			if !nn.Builder {
 				holders++
 			}
 		}
 		if holders == 0 {
-			return errors.New("the fleet has no node that can hold validators")
+			return errors.New("no node can hold validators; every node is a builder")
 		}
 		if err := runSplit(destPath, (validators+holders-1)/holders); err != nil {
 			return err
@@ -175,7 +174,7 @@ func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
 		return err
 	}
 
-	fmt.Printf("\n%s: created from %s. Edit its fleet, images or tooling now if they should differ.\n", destDir, src.Name)
+	fmt.Printf("\n%s: created from %s. Edit its nodes, images or tooling now if they should differ.\n", destDir, src.Name)
 	if extra, _ := filepath.Glob(filepath.Join(srcDir, "infra", "*.tf")); len(extra) > 1 {
 		fmt.Printf("Only infra/main.tf was copied; %s's other .tf files are its own.\n", src.Name)
 	}
@@ -188,62 +187,42 @@ func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
 }
 
 // newSpec is the source network.yaml with the new name, validator count and
-// forks. dropRanges removes the validators map and unassigned list, which
-// only fit the source's count.
+// forks. dropRanges removes every node's validators and the unassigned list,
+// which only fit the source's count.
 func newSpec(raw []byte, name, from string, validators int, forks map[string]int, dropRanges bool) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, err
 	}
 	root := doc.Content[0]
-	find := func(m *yaml.Node, key string) int {
-		for i := 0; i+1 < len(m.Content); i += 2 {
-			if m.Content[i].Value == key {
-				return i
-			}
-		}
-		return -1
-	}
-	set := func(m *yaml.Node, key string, v *yaml.Node) {
-		if i := find(m, key); i >= 0 {
-			m.Content[i+1] = v
-		} else {
-			m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, v)
-		}
-	}
 	// The source's opening comment describes the source.
 	doc.HeadComment, root.HeadComment = "", ""
 	if len(root.Content) > 0 {
 		root.Content[0].HeadComment = ""
 	}
 	doc.HeadComment = fmt.Sprintf("%s, created with devnetctl new from %s.", name, from)
-	set(root, "name", &yaml.Node{Kind: yaml.ScalarNode, Value: name})
-	g := find(root, "genesis")
-	if g < 0 {
+	mapSet(root, "name", &yaml.Node{Kind: yaml.ScalarNode, Value: name})
+	g := mapValue(root, "genesis")
+	if g == nil {
 		return nil, errors.New("network.yaml has no genesis")
 	}
-	set(root.Content[g+1], "validators", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: strconv.Itoa(validators)})
+	mapSet(g, "validators", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: strconv.Itoa(validators)})
 	fm := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
 	for _, f := range genesis.Forks {
 		if e, ok := forks[f.Name]; ok {
 			fm.Content = append(fm.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: f.Name}, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: strconv.Itoa(e)})
 		}
 	}
-	set(root.Content[g+1], "forks", fm)
+	mapSet(g, "forks", fm)
 	if dropRanges {
-		for _, k := range []string{"validators", "unassigned"} {
-			if i := find(root, k); i >= 0 {
-				root.Content = append(root.Content[:i], root.Content[i+2:]...)
+		mapDelete(root, "unassigned")
+		if nodes := mapValue(root, "nodes"); nodes != nil {
+			for i := 1; i < len(nodes.Content); i += 2 {
+				mapDelete(nodes.Content[i], "validators")
 			}
 		}
 	}
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-	if err := enc.Encode(&doc); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
+	return encodeYAML(&doc)
 }
 
 func formatForks(forks map[string]int) string {

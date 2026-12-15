@@ -133,7 +133,7 @@
     - role: ethpandaops.general.ethereum_node
     - role: ethpandaops.general.brakebear
 
-# ePBS builders: fleet entries with builder: true. They run the clients like
+# ePBS builders: buildoor-* nodes. They run the clients like
 # any node, without validators, plus buildoor.
 - name: Run the builders
   hosts: buildoor

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 
@@ -10,10 +9,10 @@ import (
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
 
-// runSplit writes a validators map into network.yaml that gives fleet nodes
-// perNode validators each, in fleet order, until genesis.validators are all
-// assigned. It runs once, when creating a network; after that the map is
-// edited by hand, so it refuses to replace one.
+// runSplit gives nodes perNode validators each, in name order, until
+// genesis.validators are all assigned, writing each node's validators into
+// network.yaml. It runs once, when creating a network; after that ranges are
+// edited by hand, so it refuses when any node holds some.
 func runSplit(path string, perNode int) error {
 	if perNode < 1 {
 		return fmt.Errorf("-per-node must be at least 1")
@@ -26,17 +25,19 @@ func runSplit(path string, perNode int) error {
 	if err != nil {
 		return err
 	}
-	if n.Validators != nil {
-		return fmt.Errorf("%s: already has a validators map; edit it by hand", path)
+	for _, nn := range n.NodeList() {
+		if len(nn.Validators) > 0 {
+			return fmt.Errorf("%s: nodes.%s already holds validators; edit them by hand", path, nn.Name)
+		}
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return err
 	}
-	m := &yaml.Node{Kind: yaml.MappingNode}
-	next, total, holders := 0, n.Genesis.Validators, 0
-	for _, fn := range n.FleetNodes() {
-		if fn.Entry.Builder {
+	nodes := mapValue(doc.Content[0], "nodes")
+	next, total, holders, given := 0, n.Genesis.Validators, 0, 0
+	for _, nn := range n.NodeList() {
+		if nn.Builder {
 			continue
 		}
 		holders++
@@ -45,24 +46,19 @@ func runSplit(path string, perNode int) error {
 		}
 		r := spec.Range{Start: next, End: min(next+perNode, total)}
 		next = r.End
-		m.Content = append(m.Content,
-			&yaml.Node{Kind: yaml.ScalarNode, Value: fn.Name},
-			&yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle, Content: []*yaml.Node{{Kind: yaml.ScalarNode, Value: r.String()}}})
+		given++
+		mapSet(mapValue(nodes, nn.Name), "validators", &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle, Content: []*yaml.Node{{Kind: yaml.ScalarNode, Value: r.String()}}})
 	}
 	if next < total {
 		return fmt.Errorf("%d nodes at %d each hold %d of %d validators; raise -per-node or add nodes", holders, perNode, next, total)
 	}
-	root := doc.Content[0]
-	root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: "validators"}, m)
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-	if err := enc.Encode(&doc); err != nil {
+	out, err := encodeYAML(&doc)
+	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile(path, out, 0o644); err != nil {
 		return err
 	}
-	fmt.Printf("%s: %d validators over %d nodes\n", path, total, len(m.Content)/2)
+	fmt.Printf("%s: %d validators over %d nodes\n", path, total, given)
 	return nil
 }

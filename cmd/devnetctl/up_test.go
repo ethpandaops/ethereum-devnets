@@ -30,10 +30,9 @@ name: pilot-devnet-0
 genesis:
   validators: 1000
   forks: { electra: 0, fulu: 0, gloas: 1 }
-fleet:
-  - { clients: lighthouse-geth, count: 2, cloud: hetzner }
-validators:
-  lighthouse-geth-1: [0-1000]
+nodes:
+  lighthouse-geth-1: { cloud: hetzner, validators: [0-1000] }
+  lighthouse-geth-2: { cloud: hetzner }
 unassigned: []
 `
 	for _, drop := range []bool{false, true} {
@@ -47,17 +46,16 @@ unassigned: []
 				Validators int
 				Forks      map[string]int
 			}
-			Validators map[string][]string
-			Fleet      []any
+			Nodes map[string]struct{ Validators []string }
 		}
 		if err := yaml.Unmarshal(raw, &got); err != nil {
 			t.Fatal(err)
 		}
-		if got.Name != "bogota-devnet-4" || got.Genesis.Validators != 300 || len(got.Genesis.Forks) != 2 || got.Genesis.Forks["gloas"] != 2 || len(got.Fleet) != 1 {
+		if got.Name != "bogota-devnet-4" || got.Genesis.Validators != 300 || len(got.Genesis.Forks) != 2 || got.Genesis.Forks["gloas"] != 2 || len(got.Nodes) != 2 {
 			t.Errorf("drop=%v: got %+v", drop, got)
 		}
-		if (got.Validators == nil) != drop {
-			t.Errorf("drop=%v: validators map %v", drop, got.Validators)
+		if (got.Nodes["lighthouse-geth-1"].Validators == nil) != drop {
+			t.Errorf("drop=%v: lighthouse-geth-1 validators %v", drop, got.Nodes["lighthouse-geth-1"].Validators)
 		}
 		if strings.Contains(string(raw), "The pilot") {
 			t.Errorf("drop=%v: kept the source's opening comment", drop)

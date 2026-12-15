@@ -24,12 +24,12 @@ genesis:
   validators: 120000
   forks: { fulu: 0, gloas: 0 }
 bootnodes: { count: 4, regions: [ams3, nyc1, sgp1, fra1] }
-fleet:
-  - { clients: lighthouse-geth, count: 200, cloud: hetzner }
-  - { clients: prysm-nethermind, count: 800, cloud: digitalocean }
-validators:                       # half-open ranges, several per node allowed
-  lighthouse-geth-1: [0-300]
-  lighthouse-geth-2: [300-600, 119000-119500]
+node_defaults: { cloud: hetzner }
+nodes:                            # every node by name; devnetctl nodes add/remove
+  lighthouse-geth-1: { validators: [0-300] }    # half-open ranges
+  lighthouse-geth-2: { validators: [300-600, 119000-119500] }
+  prysm-nethermind-1: { cloud: digitalocean, validators: [600-750] }
+  buildoor-lighthouse-geth-1: { builder_index: 0 }
   # ...
 unassigned:                       # every gap must be listed here
   - { range: 119500-120000, reason: external, holder: client-team-x, note: handed over 2026-12-01 }
@@ -37,9 +37,11 @@ images: { geth: ethereum/client-go:v1.16.2 }   # overrides defaults/images.yaml
 tooling: [dora, checkpointz, spamoor, assertoor]
 ```
 
-`devnetctl validate` rejects a validator held by two nodes, an `external` range that a node also holds, a range past the genesis count, a node the fleet doesn't define, and any gap not listed in `unassigned`. Each unassigned range is either `offline` or `external`, and an external one names its holder, so a handover to a third party stays on record. `allow_duplicate_validators: true` turns off the duplicate and external-overlap checks for networks that test double signing on purpose. A node holding 128 or more validators runs as a supernode unless its fleet entry says otherwise. `devnetctl validators split -per-node N` writes a first map for a new network, which you then edit by hand.
+`devnetctl validate` rejects a validator held by two nodes, an `external` range that a node also holds, a range past the genesis count, and any gap not listed in `unassigned`. Each unassigned range is either `offline` or `external`, and an external one names its holder, so a handover to a third party stays on record. `allow_duplicate_validators: true` turns off the duplicate and external-overlap checks for networks that test double signing on purpose. A node holding 128 or more validators runs as a supernode unless it sets `supernode`. `devnetctl validators split -per-node N` gives a new network's nodes their first ranges, which you then edit by hand.
 
-ePBS builders are fleet entries with `builder: true`. Their nodes are named `buildoor-<clients>-<n>`, run the clients without validators plus buildoor, and get builder indexes 0, 1, and so on in fleet order, which pick each builder's key from `secret_buildoor_builder_mnemonic`. `devnetctl genesis` premines the buildoor wallet, which pays the builder deposits, and `validate` rejects validators on a builder.
+Nodes are listed by name, never counted, so adding or removing one never renames another. `devnetctl nodes add [-count n] [-cloud c] [-builder] <cl>-<el> <network>` numbers new nodes past every name still in `network.yaml` or `config/infra.json`, and `devnetctl nodes remove <name>... <network>` refuses a node that still holds validators. `<network>` is the network's name, such as `pilot-devnet-0`, or its path.
+
+ePBS builders are nodes named `buildoor-<cl>-<el>-<n>`. They run the clients without validators plus buildoor, and each sets a unique `builder_index`, which picks its key from `secret_buildoor_builder_mnemonic`; `nodes add -builder` picks the next free one. `devnetctl genesis` premines the buildoor wallet, which pays the builder deposits, and `validate` rejects validators on a builder.
 
 The repository holds specs, shared defaults, and the code that turns them into running nodes. People edit `network.yaml`, `defaults/`, and `ansible/`. A network can override the shared `ansible/group_vars` with its own `ansible/group_vars/` and `ansible/host_vars/`, which win on that network's nodes only; `devnetctl validate` rejects overrides of rendered values, such as validator ranges, and of secrets. Everything under `config/` and `kubernetes/` is generated and committed so reviewers see it change. Each network has a small OpenTofu root module in `infra/` that calls the shared module with its rendered hosts and keeps its own state key. Resources only one network needs go in extra `.tf` files beside it, and later networks pin the shared module to a release tag such as `infra-v1`, so a module change never reaches a running network until someone bumps its ref. The pilot points at the module in the same checkout until `infra-v1` is cut.
 

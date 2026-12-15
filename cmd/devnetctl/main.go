@@ -57,6 +57,8 @@ const usage = `usage: devnetctl new [-env-file path] [-delay 45m]
        devnetctl <validate|render> <network.yaml>...
        devnetctl genesis [-delay 45m] <network.yaml>
        devnetctl infra <plan|apply> [-env-file path] <network.yaml>
+       devnetctl nodes add [-count n] [-cloud c] [-builder] <cl>-<el> <network>
+       devnetctl nodes remove <name>... <network>
        devnetctl validators split -per-node <n> <network.yaml>
        devnetctl keygen [-out dist] <network.yaml>
        devnetctl bundle [-out dist] [-signing-key path] [-revision id] [-applier-dir dir] <network.yaml>
@@ -114,6 +116,17 @@ func main() {
 			os.Exit(2)
 		}
 		if err := runSplit(fs.Arg(0), *perNode); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if cmd == "nodes" {
+		d, err := spec.LoadDefaults()
+		if err == nil {
+			err = runNodes(os.Args[2:], d)
+		}
+		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -407,8 +420,8 @@ func runGenesis(n *spec.Network, d *spec.Defaults, path, dir string, delay time.
 		// Builders deposit their keys from the buildoor wallet, so it
 		// starts funded, like the faucet's accounts.
 		premine := map[string]string{}
-		for _, f := range n.Fleet {
-			if !f.Builder {
+		for _, nn := range n.NodeList() {
+			if !nn.Builder {
 				continue
 			}
 			w, err := secrets.Require(all, secretsPath, "secret_buildoor_wallet_privkey")

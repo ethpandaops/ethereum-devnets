@@ -54,31 +54,10 @@ type Unassigned struct {
 	Note   string `yaml:"note"`
 }
 
-// FleetNode is one node the fleet expands to, in order.
-type FleetNode struct {
-	Name  string
-	Entry FleetEntry
-}
-
-// FleetNodes names every fleet node. Several entries may share a client
-// pair; their nodes number on from where the previous entry stopped, like
-// Terraform's start_index.
-func (n *Network) FleetNodes() []FleetNode {
-	next := map[string]int{}
-	var out []FleetNode
-	for _, f := range n.Fleet {
-		for i := 0; i < f.Count; i++ {
-			next[f.Group()]++
-			out = append(out, FleetNode{Name: fmt.Sprintf("%s-%d", f.Group(), next[f.Group()]), Entry: f})
-		}
-	}
-	return out
-}
-
 // NodeRanges are the validator ranges node runs, sorted, as checked by Load.
 func (n *Network) NodeRanges(node string) []Range {
 	var out []Range
-	for _, s := range n.Validators[node] {
+	for _, s := range n.Nodes[node].Validators {
 		if r, err := ParseRange(s); err == nil {
 			out = append(out, r)
 		}
@@ -91,12 +70,6 @@ func (n *Network) NodeRanges(node string) []Range {
 // node or in one unassigned entry. Two nodes holding one key double sign, so
 // an overlap fails unless allow_duplicate_validators says it's on purpose.
 func (n *Network) checkValidators(add func(string, ...any)) {
-	nodes := map[string]bool{}
-	builders := map[string]bool{}
-	for _, fn := range n.FleetNodes() {
-		nodes[fn.Name] = true
-		builders[fn.Name] = fn.Entry.Builder
-	}
 	var all []owned
 	total := n.Genesis.Validators
 	use := func(where, s string, ours bool) {
@@ -111,22 +84,13 @@ func (n *Network) checkValidators(add func(string, ...any)) {
 		}
 		all = append(all, owned{r, where, ours})
 	}
-	names := make([]string, 0, len(n.Validators))
-	for name := range n.Validators {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		if !nodes[name] {
-			add("validators.%s: no such node in the fleet", name)
+	for _, nn := range n.NodeList() {
+		if nn.Builder && len(nn.Validators) > 0 {
+			add("nodes.%s: builder nodes hold no validators", nn.Name)
 			continue
 		}
-		if builders[name] {
-			add("validators.%s: builder nodes hold no validators", name)
-			continue
-		}
-		for _, s := range n.Validators[name] {
-			use("validators."+name, s, true)
+		for _, s := range nn.Validators {
+			use("nodes."+nn.Name, s, true)
 		}
 	}
 	for i, u := range n.Unassigned {

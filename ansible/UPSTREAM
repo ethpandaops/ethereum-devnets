@@ -14,14 +14,14 @@ inventory. prysm_wallet_pass.txt sits in each node's key directory.
 The disabled ACME companion's env no longer names secret_zerossl: nodes get
 only the secrets their group_vars use, and that line would have sent the
 ZeroSSL key to every node. Only the DNS host's wildcard_cert_issuer needs it.
-Hosts have validator ranges, several per node, from network.yaml's
-validators map instead of one validator_start/validator_end pair. Render sets
+Hosts have validator ranges, several per node, from each node's
+validators in network.yaml instead of one validator_start/validator_end pair. Render sets
 validator_keys_expected_range ("100-200,300-400") and
 ethereum_node_cl_validator_enabled per host. ethereum_genesis_validator_keyranges
 and the inventory web segments still read validator_start; nodes run neither.
 mev_boost.yaml is gone, as on glamsterdam-devnet-8: it pointed every
-consensus node at a mev-relay-1 host no network has. Builders are fleet
-entries with builder: true instead; render puts them in the buildoor group
+consensus node at a mev-relay-1 host no network has. Builders are
+buildoor-* nodes instead; render puts them in the buildoor group
 (under consensus_node, with ansible_group_priority 100, so buildoor.yaml's
 client flags win) and sets builder_index. buildoor.yaml passes the builder
 mnemonic and wallet key in the environment, not on the command line, and adds

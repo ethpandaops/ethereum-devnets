@@ -34,8 +34,8 @@ type Host struct {
 	Keyrange string `yaml:"validators,omitempty" json:"validators,omitempty"`
 }
 
-// Hosts expands bootnodes, then the fleet in order, with each node's
-// validator ranges from the validators map.
+// Hosts expands bootnodes, then every node sorted by group and number, with
+// its validator ranges.
 func Hosts(n *spec.Network, d *spec.Defaults) []Host {
 	var hosts []Host
 	for i := 0; i < n.Bootnodes.Count; i++ {
@@ -51,37 +51,31 @@ func Hosts(n *spec.Network, d *spec.Defaults) []Host {
 			Supernode: true,
 		})
 	}
-	builders := 0
-	for _, fn := range n.FleetNodes() {
-		f := fn.Entry
-		regions := f.Regions
+	for _, nn := range n.NodeList() {
+		regions := nn.Regions
 		if regions == nil {
-			regions = d.Regions[f.Cloud]
+			regions = d.Regions[nn.Cloud]
 		}
-		ranges := n.NodeRanges(fn.Name)
+		ranges := n.NodeRanges(nn.Name)
 		supernode := spec.Count(ranges) >= 128
-		if f.Supernode != nil {
-			supernode = *f.Supernode
+		if nn.Supernode != nil {
+			supernode = *nn.Supernode
 		}
-		h := Host{
-			Name:       fn.Name,
-			Group:      f.Group(),
-			Cloud:      f.Cloud,
-			Region:     pickRegion(fn.Name, regions),
-			Arch:       f.Arch,
-			Size:       f.Size,
-			CL:         f.CL(),
-			EL:         f.EL(),
-			Supernode:  supernode,
-			Validators: ranges,
-			Keyrange:   spec.Ranges(ranges),
-		}
-		if f.Builder {
-			i := builders
-			h.Builder, h.BuilderIndex = true, &i
-			builders++
-		}
-		hosts = append(hosts, h)
+		hosts = append(hosts, Host{
+			Name:         nn.Name,
+			Group:        nn.Group,
+			Cloud:        nn.Cloud,
+			Region:       pickRegion(nn.Name, regions),
+			Arch:         nn.Arch,
+			Size:         nn.Size,
+			CL:           nn.CL,
+			EL:           nn.EL,
+			Supernode:    supernode,
+			Builder:      nn.Builder,
+			BuilderIndex: nn.BuilderIndex,
+			Validators:   ranges,
+			Keyrange:     spec.Ranges(ranges),
+		})
 	}
 	return hosts
 }

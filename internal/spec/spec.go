@@ -9,7 +9,10 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -26,15 +29,18 @@ var (
 )
 
 type Network struct {
-	Name      string            `yaml:"name"`
-	Genesis   Genesis           `yaml:"genesis"`
-	Bootnodes Bootnodes         `yaml:"bootnodes"`
-	Fleet     []FleetEntry      `yaml:"fleet"`
-	Images    map[string]string `yaml:"images"`
-	Tooling   []string          `yaml:"tooling"`
-	// Validators lists each node's validator ranges, "start-end".
-	Validators map[string][]string `yaml:"validators"`
-	Unassigned []Unassigned        `yaml:"unassigned"`
+	Name      string    `yaml:"name"`
+	Genesis   Genesis   `yaml:"genesis"`
+	Bootnodes Bootnodes `yaml:"bootnodes"`
+	// NodeDefaults fill in what a node leaves out.
+	NodeDefaults NodeDefaults `yaml:"node_defaults"`
+	// Nodes are keyed by name, <cl>-<el>-<n> or buildoor-<cl>-<el>-<n>.
+	// Names are written down, so adding or removing a node never renames
+	// another.
+	Nodes      map[string]Node   `yaml:"nodes"`
+	Images     map[string]string `yaml:"images"`
+	Tooling    []string          `yaml:"tooling"`
+	Unassigned []Unassigned      `yaml:"unassigned"`
 	// AllowDuplicateValidators lets ranges overlap, for testing double
 	// signing on purpose.
 	AllowDuplicateValidators bool `yaml:"allow_duplicate_validators"`
@@ -52,30 +58,70 @@ type Bootnodes struct {
 	Size    string   `yaml:"size"`
 }
 
-type FleetEntry struct {
-	Clients   string `yaml:"clients"`
-	Count     int    `yaml:"count"`
-	Cloud     string `yaml:"cloud"`
-	Supernode *bool  `yaml:"supernode"`
-	// Builder runs buildoor next to the clients, as an ePBS builder.
-	Builder bool     `yaml:"builder"`
+type NodeDefaults struct {
+	Cloud   string   `yaml:"cloud"`
 	Regions []string `yaml:"regions"`
 	Arch    string   `yaml:"arch"`
 	Size    string   `yaml:"size"`
 }
 
-// Group is the inventory group of the entry's nodes and the prefix of their
-// names: the client pair, or buildoor-<pair> for builders.
-func (f FleetEntry) Group() string {
-	if f.Builder {
-		return "buildoor-" + f.Clients
-	}
-	return f.Clients
+type Node struct {
+	Cloud string `yaml:"cloud"`
+	// Validators are the node's validator ranges, "start-end".
+	Validators []string `yaml:"validators"`
+	// BuilderIndex picks a buildoor-* node's builder key from
+	// secret_buildoor_builder_mnemonic. It is set by hand, so it never
+	// changes under a running builder.
+	BuilderIndex *int     `yaml:"builder_index"`
+	Supernode    *bool    `yaml:"supernode"`
+	Regions      []string `yaml:"regions"`
+	Arch         string   `yaml:"arch"`
+	Size         string   `yaml:"size"`
 }
 
-// CL and EL split Clients into its consensus and execution client.
-func (f FleetEntry) CL() string { cl, _, _ := strings.Cut(f.Clients, "-"); return cl }
-func (f FleetEntry) EL() string { _, el, _ := strings.Cut(f.Clients, "-"); return el }
+// NamedNode is a node with what its name says: its inventory group, which
+// is the name without the number, its clients, and whether it builds.
+type NamedNode struct {
+	Name string
+	Node
+	Group   string
+	CL, EL  string
+	Number  int
+	Builder bool
+}
+
+var nodeName = regexp.MustCompile(`^((buildoor-)?([a-z0-9_]+)-([a-z0-9_]+))-([0-9]+)$`)
+
+// ParseNodeName splits <cl>-<el>-<n> or buildoor-<cl>-<el>-<n>.
+func ParseNodeName(name string) (NamedNode, bool) {
+	m := nodeName.FindStringSubmatch(name)
+	if m == nil {
+		return NamedNode{}, false
+	}
+	num, _ := strconv.Atoi(m[5])
+	return NamedNode{Name: name, Group: m[1], Builder: m[2] != "", CL: m[3], EL: m[4], Number: num}, true
+}
+
+// NodeList is every node, sorted by group and then number, so
+// lighthouse-geth-10 follows lighthouse-geth-9.
+func (n *Network) NodeList() []NamedNode {
+	var out []NamedNode
+	for name, node := range n.Nodes {
+		nn, _ := ParseNodeName(name)
+		nn.Name, nn.Node = name, node
+		out = append(out, nn)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Group != out[j].Group {
+			return out[i].Group < out[j].Group
+		}
+		if out[i].Number != out[j].Number {
+			return out[i].Number < out[j].Number
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
+}
 
 // Images is defaults/images.yaml.
 type Images struct {
@@ -86,7 +132,7 @@ type Images struct {
 // Defaults are the repository-wide inputs to validation and rendering.
 type Defaults struct {
 	Images Images
-	// Regions per cloud, used when a fleet entry sets none.
+	// Regions per cloud, used when a node sets none.
 	Regions map[string][]string
 }
 
@@ -160,10 +206,23 @@ func Parse(path string, raw []byte) (*Network, error) {
 	if n.Bootnodes.Cloud == "" {
 		n.Bootnodes.Cloud = "digitalocean"
 	}
-	for i := range n.Fleet {
-		if n.Fleet[i].Arch == "" {
-			n.Fleet[i].Arch = "amd64"
+	if n.NodeDefaults.Arch == "" {
+		n.NodeDefaults.Arch = "amd64"
+	}
+	for name, node := range n.Nodes {
+		if node.Cloud == "" {
+			node.Cloud = n.NodeDefaults.Cloud
 		}
+		if node.Regions == nil {
+			node.Regions = n.NodeDefaults.Regions
+		}
+		if node.Arch == "" {
+			node.Arch = n.NodeDefaults.Arch
+		}
+		if node.Size == "" {
+			node.Size = n.NodeDefaults.Size
+		}
+		n.Nodes[name] = node
 	}
 	return &n, nil
 }
@@ -196,20 +255,35 @@ func (n *Network) check(path string, d *Defaults) []string {
 		add("name %q does not match its directory; want %q", n.Name, want)
 	}
 
-	for i, f := range n.Fleet {
-		if !slices.Contains(ConsensusClients, f.CL()) {
-			add("fleet[%d]: %q is not a consensus client (%s)", i, f.CL(), strings.Join(ConsensusClients, ", "))
+	builderIndexes := map[int]string{}
+	for _, nn := range n.NodeList() {
+		where := "nodes." + nn.Name
+		if !slices.Contains(ConsensusClients, nn.CL) {
+			add("%s: %q is not a consensus client (%s)", where, nn.CL, strings.Join(ConsensusClients, ", "))
 		}
-		if !slices.Contains(ExecutionClients, f.EL()) {
-			add("fleet[%d]: %q is not an execution client (%s)", i, f.EL(), strings.Join(ExecutionClients, ", "))
+		if !slices.Contains(ExecutionClients, nn.EL) {
+			add("%s: %q is not an execution client (%s)", where, nn.EL, strings.Join(ExecutionClients, ", "))
 		}
-		for _, c := range []string{f.CL(), f.EL()} {
+		for _, c := range []string{nn.CL, nn.EL} {
 			if n.Images[c] == "" && d.Images.Clients[c] == "" {
-				add("fleet[%d]: %s has no default image; set images.%s", i, c, c)
+				add("%s: %s has no default image; set images.%s", where, c, c)
 			}
 		}
-		if f.Regions == nil && len(d.Regions[f.Cloud]) == 0 {
-			add("fleet[%d]: %s has no default regions; set regions", i, f.Cloud)
+		switch {
+		case nn.Cloud == "":
+			add("%s: no cloud; set cloud or node_defaults.cloud", where)
+		case nn.Regions == nil && len(d.Regions[nn.Cloud]) == 0:
+			add("%s: %s has no default regions; set regions", where, nn.Cloud)
+		}
+		switch {
+		case nn.Builder && nn.BuilderIndex == nil:
+			add("%s: builders need a builder_index; devnetctl nodes add picks a free one", where)
+		case nn.Builder && builderIndexes[*nn.BuilderIndex] != "":
+			add("%s: builder_index %d is also %s's", where, *nn.BuilderIndex, builderIndexes[*nn.BuilderIndex])
+		case nn.Builder:
+			builderIndexes[*nn.BuilderIndex] = nn.Name
+		case nn.BuilderIndex != nil:
+			add("%s: only buildoor-* nodes take a builder_index", where)
 		}
 	}
 	n.checkValidators(add)

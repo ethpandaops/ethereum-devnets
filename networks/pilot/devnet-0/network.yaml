@@ -4,32 +4,29 @@
 name: pilot-devnet-0
 genesis:
   validators: 1000
-  forks: { electra: 0, fulu: 0, gloas: 1 }
-bootnodes: { count: 2, regions: [ams3, nyc1] }
-fleet:
-  - { clients: lighthouse-geth, count: 2, cloud: digitalocean }
-  - { clients: prysm-nethermind, count: 1, cloud: hetzner }
-  - { clients: teku-besu, count: 1, cloud: hetzner }
-  - { clients: lodestar-reth, count: 1, cloud: hetzner, arch: arm64, regions: [fsn1] }
-  - { clients: lighthouse-geth, count: 1, cloud: hetzner }
+  forks: {electra: 0, fulu: 0, gloas: 1}
+bootnodes: {count: 2, regions: [ams3, nyc1]}
+node_defaults: {cloud: hetzner}
+# Every node by name. Adding or removing one never renames another; use
+# devnetctl nodes add/remove. Validator ranges are half-open: 0-250 is
+# validators 0 to 249. Every genesis validator is on exactly one node or in
+# unassigned.
+nodes:
+  lighthouse-geth-1: {cloud: digitalocean, validators: [0-250]}
+  lighthouse-geth-2: {cloud: digitalocean, validators: [250-500]}
+  lighthouse-geth-3: {validators: [950-1000]}
+  prysm-nethermind-1: {validators: [500-700]}
+  teku-besu-1: {validators: [700-850]}
+  lodestar-reth-1: {arch: arm64, regions: [fsn1], validators: [850-950]}
   # One node per client the pilot didn't run yet. They hold no validators
   # until ranges move to them.
-  - { clients: grandine-erigon, count: 1, cloud: hetzner }
-  - { clients: nimbus-ethrex, count: 1, cloud: hetzner }
-  - { clients: prysm-nimbusel, count: 1, cloud: hetzner }
-  # ePBS builders (buildoor-lighthouse-geth-1, buildoor-teku-nethermind-1),
-  # builder indexes 0 and 1. They hold no validators.
-  - { clients: lighthouse-geth, count: 1, cloud: digitalocean, builder: true }
-  - { clients: teku-nethermind, count: 1, cloud: hetzner, builder: true }
-# Half-open ranges: 0-250 is validators 0 to 249. Every genesis validator is
-# on exactly one node or in unassigned.
-validators:
-  lighthouse-geth-1: [0-250]
-  lighthouse-geth-2: [250-500]
-  prysm-nethermind-1: [500-700]
-  teku-besu-1: [700-850]
-  lodestar-reth-1: [850-950]
-  lighthouse-geth-3: [950-1000]
+  grandine-erigon-1: {}
+  nimbus-ethrex-1: {}
+  prysm-nimbusel-1: {}
+  # ePBS builders. builder_index picks each one's key from
+  # secret_buildoor_builder_mnemonic. They hold no validators.
+  buildoor-lighthouse-geth-1: {cloud: digitalocean, builder_index: 0}
+  buildoor-teku-nethermind-1: {builder_index: 1}
 # Kubernetes tools; devnetctl render always adds config.<network>.
 tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, buildoor, forkmon, forky, tracoor, syncoor]
 # Gloas-capable releases, as glamsterdam-devnet-8 runs them. All are

@@ -77,10 +77,10 @@ go run ./cmd/devnetctl new
 
 It asks which network to start from (the newest by default), the family and
 name (the next free `devnet-N` by default), the genesis validator count and
-the forks. It copies the source's fleet, images, tooling, `ansible/` and
+the forks. It copies the source's nodes, images, tooling, `ansible/` and
 `kubernetes/*.yaml` overrides and `infra/main.tf`, and its shared service
 credentials. The mnemonic, seeds and passwords only this network uses are
-always new. Edit the new `network.yaml` if the fleet should differ, then let
+always new. Edit the new `network.yaml` if the nodes should differ, then let
 `new` run `up`, or run it yourself.
 
 Every change after that, such as adding hosts or changing images, is: edit
@@ -90,6 +90,18 @@ Every change after that, such as adding hosts or changing images, is: edit
 go run ./cmd/devnetctl up networks/<family>/<name>/network.yaml
 git push
 ```
+
+Add and remove hosts with `nodes`, which picks names that never clash with a
+running host; the network is its name or its path:
+
+```bash
+go run ./cmd/devnetctl nodes add -count 2 -cloud digitalocean lighthouse-geth pilot-devnet-0
+go run ./cmd/devnetctl nodes add -builder teku-nethermind pilot-devnet-0
+go run ./cmd/devnetctl nodes remove nimbus-ethrex-1 pilot-devnet-0
+```
+
+Removing a node that still holds validators fails; move its ranges to another
+node or to `unassigned` first.
 
 `up` checks for `tofu`, `sops`, `git`, Docker (only before genesis) and that
 your age key opens the network's secrets before it changes anything. Then it
