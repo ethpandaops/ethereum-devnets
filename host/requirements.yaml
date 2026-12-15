@@ -1,5 +1,5 @@
 # Roles and collections the node playbook runs, pinned as in template-devnets.
-# ethpandaops.general tracks master here; requirements.lock pins the commit
+# ethpandaops.general tracks master here; requirements.lock.yaml pins the commit
 # each revision uses.
 roles:
   - name: gantsign.oh-my-zsh

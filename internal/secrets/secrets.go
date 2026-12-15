@@ -12,7 +12,7 @@ import (
 
 // Load decrypts path with sops, which finds the caller's age identity
 // (SOPS_AGE_KEY_FILE locally, SOPS_AGE_KEY in CI).
-func Load(path string) (map[string]string, error) {
+func Load(path string) (map[string]any, error) {
 	var stdout, stderr bytes.Buffer
 	cmd := exec.Command("sops", "decrypt", "--output-type", "json", path)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -23,26 +23,45 @@ func Load(path string) (map[string]string, error) {
 	if err := json.Unmarshal(stdout.Bytes(), &raw); err != nil {
 		return nil, fmt.Errorf("%s: not a map of secrets", path)
 	}
-	out := map[string]string{}
-	for k, v := range raw {
-		if s, ok := v.(string); ok {
-			out[k] = s
-		}
-	}
-	return out, nil
+	delete(raw, "sops")
+	return raw, nil
 }
 
-// Require returns the named values, or an error naming every missing one.
-func Require(all map[string]string, path string, names ...string) ([]string, error) {
+// Require returns the named string values, or an error naming every one
+// that is missing or not a string.
+func Require(all map[string]any, path string, names ...string) ([]string, error) {
 	var vals, missing []string
 	for _, n := range names {
-		if all[n] == "" {
+		v, _ := all[n].(string)
+		if v == "" {
 			missing = append(missing, n)
 		}
-		vals = append(vals, all[n])
+		vals = append(vals, v)
 	}
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("%s: missing %s", path, strings.Join(missing, ", "))
 	}
 	return vals, nil
+}
+
+// Values lists every string inside v, such as a secret's fields, so callers
+// can check that none of them leaks into a file.
+func Values(v any) []string {
+	switch x := v.(type) {
+	case string:
+		return []string{x}
+	case []any:
+		var out []string
+		for _, e := range x {
+			out = append(out, Values(e)...)
+		}
+		return out
+	case map[string]any:
+		var out []string
+		for _, e := range x {
+			out = append(out, Values(e)...)
+		}
+		return out
+	}
+	return nil
 }

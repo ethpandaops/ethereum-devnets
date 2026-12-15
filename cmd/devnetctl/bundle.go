@@ -1,0 +1,325 @@
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"filippo.io/age"
+	"gopkg.in/yaml.v3"
+
+	"github.com/ethpandaops/ethereum-devnets/internal/bundle"
+	"github.com/ethpandaops/ethereum-devnets/internal/genesis"
+	"github.com/ethpandaops/ethereum-devnets/internal/render"
+	"github.com/ethpandaops/ethereum-devnets/internal/secrets"
+	"github.com/ethpandaops/ethereum-devnets/internal/sign"
+	"github.com/ethpandaops/ethereum-devnets/internal/spec"
+	"github.com/ethpandaops/ethereum-devnets/internal/upgradoor"
+)
+
+type bundleOpts struct {
+	out, signingKey, revision string
+}
+
+// runBundle builds one signed revision of the network under out, laid out as
+// in the networks bucket, and a pointer that moves every node to it. CI
+// uploads the revision first and the pointer last.
+func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts) error {
+	if o.signingKey == "" {
+		return errors.New("bundle needs -signing-key or DEVNET_SIGNING_KEY_FILE")
+	}
+	key, err := sign.LoadKey(o.signingKey)
+	if err != nil {
+		return err
+	}
+	inv, in, missing, err := buildInventory(n, d, path, dir)
+	if err != nil {
+		return err
+	}
+	if missing != "" {
+		return fmt.Errorf("%s: %s", path, missing)
+	}
+	secretsPath := filepath.Join(filepath.Dir(path), "secrets.sops.yaml")
+	all, err := secrets.Load(secretsPath)
+	if err != nil {
+		return err
+	}
+	vals, err := secrets.Require(all, secretsPath, "secret_bootnodoor_seed", "secret_upgradoor_seed")
+	if err != nil {
+		return err
+	}
+	bootSeed, upSeed := vals[0], []byte(vals[1])
+
+	root := repoRoot(path)
+	host := filepath.Join(root, "host")
+	playbook, err := playbookFiles(host)
+	if err != nil {
+		return err
+	}
+	invYAML, err := yaml.Marshal(inv)
+	if err != nil {
+		return err
+	}
+	config := map[string][]byte{"inventory.yaml": append([]byte(fmt.Sprintf(header, "bundle")), invYAML...)}
+	if err := addTree(config, filepath.Join(dir, "network-config"), "network-config"); err != nil {
+		return fmt.Errorf("%w; run devnetctl genesis", err)
+	}
+
+	// Inputs check the leak guard: every secret, and what CI derives from them.
+	leaks := secrets.Values(all)
+	hosts := render.Hosts(n, d)
+	groups := render.Groups(hosts)
+	names := make([]string, 0, len(all))
+	for k := range all {
+		names = append(names, k)
+	}
+	refs, err := render.SecretRefs(filepath.Join(host, "inventory", "group_vars"), filepath.Join(host, "playbook.yaml"), names)
+	if err != nil {
+		return err
+	}
+	chainID := genesis.Derive(n.Name).ChainID
+	nodeSecrets := map[string][]byte{}
+	for _, h := range hosts {
+		s := render.NodeSecrets(all, refs, render.NodeGroups(groups, h.Name))
+		hk, hc, err := upgradoor.Host(upSeed, n.Name, h.Name)
+		if err != nil {
+			return fmt.Errorf("%s: secret_upgradoor_seed: %w", secretsPath, err)
+		}
+		s["upgradoor_agent_host_key"], s["upgradoor_agent_host_cert"] = hk, hc
+		leaks = append(leaks, hk)
+		vars, err := yaml.Marshal(unsafeNode(s))
+		if err != nil {
+			return err
+		}
+		files := map[string][]byte{"vars.yaml": vars}
+		if h.Bootnode {
+			k := genesis.BootnodeKey(bootSeed, chainID, h.Name)
+			files["files/bootnodoor.key"] = []byte(k)
+			leaks = append(leaks, k)
+		}
+		plain, err := bundle.Tar(files)
+		if err != nil {
+			return err
+		}
+		r, err := age.ParseHybridRecipient(in.Hosts[h.Name].AgePublicKey)
+		if err != nil {
+			return fmt.Errorf("infra.json: %s: age_public_key: %w", h.Name, err)
+		}
+		var enc bytes.Buffer
+		w, err := age.Encrypt(&enc, r)
+		if err != nil {
+			return err
+		}
+		w.Write(plain)
+		if err := w.Close(); err != nil {
+			return err
+		}
+		nodeSecrets[h.Name] = enc.Bytes()
+	}
+	// Everything outside secrets.age is readable by every node, so none of it
+	// may hold a secret. Short values, such as a registry username, would
+	// match by chance, so only values of 16 characters or more count.
+	for name, b := range config {
+		for _, v := range leaks {
+			if len(v) >= 16 && bytes.Contains(b, []byte(v)) {
+				return fmt.Errorf("refusing to publish: %s in config.tar.gz contains a secret value", name)
+			}
+		}
+	}
+
+	rev := o.revision
+	if rev == "" {
+		rev = time.Now().UTC().Format("20060102T150405Z")
+	}
+	prefix := bundle.Prefix(n.Name, rev)
+	if _, err := os.Stat(filepath.Join(o.out, prefix)); err == nil {
+		return fmt.Errorf("%s: revision exists", filepath.Join(o.out, prefix))
+	}
+	m := bundle.Manifest{Network: n.Name, Revision: rev, Nodes: map[string]bundle.File{}}
+	put := func(key string, b []byte) (bundle.File, error) {
+		p := filepath.Join(o.out, key)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return bundle.File{}, err
+		}
+		return bundle.File{Key: key, SHA256: bundle.Hash(b)}, os.WriteFile(p, b, 0o644)
+	}
+	pb, err := bundle.Tar(playbook)
+	if err != nil {
+		return err
+	}
+	if m.Playbook, err = put(prefix+"playbook.tar.gz", pb); err != nil {
+		return err
+	}
+	cfg, err := bundle.Tar(config)
+	if err != nil {
+		return err
+	}
+	if m.Config, err = put(prefix+"config.tar.gz", cfg); err != nil {
+		return err
+	}
+	for name, b := range nodeSecrets {
+		if m.Nodes[name], err = put(prefix+"nodes/"+name+"/secrets.age", b); err != nil {
+			return err
+		}
+	}
+	sealed, err := sign.Seal(key, "manifest", m)
+	if err != nil {
+		return err
+	}
+	if _, err := put(bundle.ManifestKey(n.Name, rev), sealed); err != nil {
+		return err
+	}
+	ptr, err := sign.Seal(key, "pointer", bundle.Pointer{Network: n.Name, Serial: time.Now().Unix(), Revision: rev})
+	if err != nil {
+		return err
+	}
+	if _, err := put(bundle.PointerKey(n.Name), ptr); err != nil {
+		return err
+	}
+	fmt.Printf("%s: revision %s, %d nodes, playbook %s, config %s\n", filepath.Join(o.out, n.Name), rev, len(nodeSecrets), m.Playbook.SHA256[:12], m.Config.SHA256[:12])
+	return nil
+}
+
+// playbookFiles are the node playbook, its group_vars, an ansible.cfg, and
+// the roles and collections requirements.lock.yaml pins, installed here so
+// nodes never reach Galaxy or GitHub. The playbook must pass check-roles
+// against exactly the collection it ships with.
+func playbookFiles(host string) (map[string][]byte, error) {
+	work, err := os.MkdirTemp("", "devnetctl-bundle-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(work)
+	lock := filepath.Join(host, "requirements.lock.yaml")
+	for _, args := range [][]string{
+		{"collection", "install", "-r", lock, "-p", filepath.Join(work, "collections")},
+		{"role", "install", "-r", lock, "-p", filepath.Join(work, "roles")},
+	} {
+		cmd := exec.Command("ansible-galaxy", args...)
+		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
+		if err := cmd.Run(); err != nil {
+			return nil, fmt.Errorf("ansible-galaxy %s: %w", strings.Join(args[:2], " "), err)
+		}
+	}
+	coll := filepath.Join(work, "collections", "ansible_collections", "ethpandaops", "general")
+	if err := render.CheckRoles(filepath.Join(host, "playbook.yaml"), coll); err != nil {
+		return nil, err
+	}
+	files := map[string][]byte{"ansible.cfg": []byte(ansibleCfg)}
+	raw, err := os.ReadFile(filepath.Join(host, "playbook.yaml"))
+	if err != nil {
+		return nil, err
+	}
+	files["playbook.yaml"] = raw
+	for src, dst := range map[string]string{
+		filepath.Join(host, "inventory", "group_vars"): "group_vars",
+		filepath.Join(work, "collections"):             "collections",
+		filepath.Join(work, "roles"):                   "roles",
+	} {
+		if err := addTree(files, src, dst); err != nil {
+			return nil, err
+		}
+	}
+	return files, nil
+}
+
+// ansibleCfg is read by the applier's local run, which sets ANSIBLE_CONFIG.
+// Relative paths in it resolve against its own directory.
+const ansibleCfg = `[defaults]
+collections_path = ./collections
+roles_path = ./roles
+interpreter_python = /usr/bin/python3
+retry_files_enabled = False
+host_key_checking = False
+`
+
+// addTree adds every regular file under src to files, at dst plus its path
+// relative to src. Symlinks to files are followed; caches, VCS dirs, the
+// collections' test suites, and Galaxy's install stamps are left out.
+func addTree(files map[string][]byte, src, dst string) error {
+	return filepath.WalkDir(src, func(p string, e fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if e.IsDir() {
+			if e.Name() == "__pycache__" || e.Name() == ".git" || e.Name() == "tests" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		st, err := os.Stat(p)
+		// Galaxy stamps each role with its install time, which would change
+		// the tarball's hash on every build.
+		if err != nil || !st.Mode().IsRegular() || e.Name() == ".galaxy_install_info" {
+			return nil
+		}
+		rel, _ := filepath.Rel(src, p)
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		files[filepath.ToSlash(filepath.Join(dst, rel))] = b
+		return nil
+	})
+}
+
+// unsafeNode encodes v as YAML with every string tagged !unsafe, so a
+// password that happens to contain {{ is never templated.
+func unsafeNode(v any) *yaml.Node {
+	switch x := v.(type) {
+	case string:
+		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!unsafe", Value: x}
+	case map[string]any:
+		n := &yaml.Node{Kind: yaml.MappingNode}
+		keys := make([]string, 0, len(x))
+		for k := range x {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: k}, unsafeNode(x[k]))
+		}
+		return n
+	case []any:
+		n := &yaml.Node{Kind: yaml.SequenceNode}
+		for _, e := range x {
+			n.Content = append(n.Content, unsafeNode(e))
+		}
+		return n
+	}
+	var n yaml.Node
+	n.Encode(v)
+	return &n
+}
+
+// runSigningKey creates a signing key at path unless one is there, and prints
+// its public key, which nodes pin through signing_public_key.
+func runSigningKey(path string) error {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		seed := make([]byte, 32)
+		rand.Read(seed)
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(f, hex.EncodeToString(seed))
+		if err := f.Close(); err != nil {
+			return err
+		}
+	}
+	k, err := sign.LoadKey(path)
+	if err != nil {
+		return err
+	}
+	fmt.Println(sign.PublicKey(k))
+	return nil
+}

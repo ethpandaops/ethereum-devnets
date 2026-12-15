@@ -11,3 +11,6 @@ fork version suffix come from devnetctl render.
 Validator key sources read from validator_keys_local_dir, which render points
 at the node's decrypted secrets, instead of files/validator_keys next to the
 inventory. prysm_wallet_pass.txt sits in each node's key directory.
+The disabled ACME companion's env no longer names secret_zerossl: nodes get
+only the secrets their group_vars use, and that line would have sent the
+ZeroSSL key to every node. Only the DNS host's wildcard_cert_issuer needs it.

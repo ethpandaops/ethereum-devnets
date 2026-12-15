@@ -41,6 +41,8 @@ import (
 const usage = `usage: devnetctl <validate|render> <network.yaml>...
        devnetctl genesis [-delay 45m] <network.yaml>
        devnetctl infra <plan|apply> [-env-file path] <network.yaml>
+       devnetctl bundle [-out dist] [-signing-key path] [-revision id] <network.yaml>
+       devnetctl signing-key <path>
        devnetctl check-roles <ethpandaops.general collection dir>`
 
 // coredevsURL is coredevs_api_url in host/inventory/group_vars/all/all.yaml.
@@ -62,6 +64,13 @@ func main() {
 		fmt.Println("host/playbook.yaml: no network lookups on nodes")
 		return
 	}
+	if cmd == "signing-key" {
+		if err := runSigningKey(os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if cmd == "infra" {
 		if len(os.Args) < 4 || (os.Args[2] != "plan" && os.Args[2] != "apply") {
 			fmt.Fprintln(os.Stderr, usage)
@@ -73,9 +82,13 @@ func main() {
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
 	delay := fs.Duration("delay", 45*time.Minute, "genesis: time from now until genesis")
 	envFile := fs.String("env-file", defaultEnvFile(), "infra: credentials file, mode 0600")
+	var bo bundleOpts
+	fs.StringVar(&bo.out, "out", "dist", "bundle: directory laid out like the networks bucket")
+	fs.StringVar(&bo.signingKey, "signing-key", os.Getenv("DEVNET_SIGNING_KEY_FILE"), "bundle: ML-DSA signing key file")
+	fs.StringVar(&bo.revision, "revision", "", "bundle: revision id (default: UTC time)")
 	fs.Parse(os.Args[2:])
 	paths := fs.Args()
-	if (cmd != "validate" && cmd != "render" && cmd != "genesis" && cmd != "infra-plan" && cmd != "infra-apply") || len(paths) == 0 {
+	if (cmd != "validate" && cmd != "render" && cmd != "genesis" && cmd != "infra-plan" && cmd != "infra-apply" && cmd != "bundle") || len(paths) == 0 {
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
 	}
@@ -86,7 +99,7 @@ func main() {
 	}
 	failed := false
 	for _, path := range paths {
-		if err := run(cmd, path, d, *delay, *envFile); err != nil {
+		if err := run(cmd, path, d, *delay, *envFile, bo); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			failed = true
 		}
@@ -96,7 +109,7 @@ func main() {
 	}
 }
 
-func run(cmd, path string, d *spec.Defaults, delay time.Duration, envFile string) error {
+func run(cmd, path string, d *spec.Defaults, delay time.Duration, envFile string, bo bundleOpts) error {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -112,6 +125,8 @@ func run(cmd, path string, d *spec.Defaults, delay time.Duration, envFile string
 		return nil
 	case "genesis":
 		return runGenesis(n, d, path, dir, delay)
+	case "bundle":
+		return runBundle(n, d, path, dir, bo)
 	case "infra-plan", "infra-apply":
 		if err := writeYAML(filepath.Join(dir, "hosts.yaml"), "render", map[string]any{"network": n.Name, "hosts": render.Hosts(n, d)}); err != nil {
 			return err
@@ -127,54 +142,69 @@ func runRender(n *spec.Network, d *spec.Defaults, path, dir string) error {
 		return err
 	}
 	fmt.Printf("%s: %d hosts\n", filepath.Join(dir, "hosts.yaml"), len(hosts))
-
-	in, err := render.LoadInfra(filepath.Join(dir, "infra.json"))
-	if os.IsNotExist(err) {
-		fmt.Printf("%s: no infra.json yet, skipping inventory\n", path)
-		return nil
-	} else if err != nil {
-		return err
-	}
-	var bn struct {
-		Bootnodes []genesis.Bootnode `yaml:"bootnodes"`
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, "bootnodes.yaml"))
-	if os.IsNotExist(err) {
-		fmt.Printf("%s: no bootnodes.yaml yet, skipping inventory; run devnetctl genesis\n", path)
-		return nil
-	} else if err != nil {
-		return err
-	}
-	if err := yaml.Unmarshal(raw, &bn); err != nil {
-		return fmt.Errorf("%s: %w", filepath.Join(dir, "bootnodes.yaml"), err)
-	}
-	var up struct {
-		SignerPublicKey string `yaml:"signer_public_key"`
-	}
-	raw, err = os.ReadFile(filepath.Join(dir, "upgradoor.yaml"))
-	if os.IsNotExist(err) {
-		fmt.Printf("%s: no upgradoor.yaml yet, skipping inventory; run devnetctl genesis\n", path)
-		return nil
-	} else if err != nil {
-		return err
-	}
-	if err := yaml.Unmarshal(raw, &up); err != nil || up.SignerPublicKey == "" {
-		return fmt.Errorf("%s: no signer_public_key", filepath.Join(dir, "upgradoor.yaml"))
-	}
-	root := filepath.Join(filepath.Dir(path), "..", "..", "..")
-	gv, err := render.LoadGroupVars(filepath.Join(root, "host", "inventory", "group_vars"))
+	inv, _, missing, err := buildInventory(n, d, path, dir)
 	if err != nil {
 		return err
 	}
-	inv, err := render.Inventory(n, d, hosts, in, bn.Bootnodes, up.SignerPublicKey, gv, render.HTTPSources(coredevsURL))
-	if err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+	if missing != "" {
+		fmt.Printf("%s: %s, skipping inventory\n", path, missing)
+		return nil
 	}
 	if err := writeYAML(filepath.Join(dir, "inventory.yaml"), "render", inv); err != nil {
 		return err
 	}
 	fmt.Printf("%s: %d hosts\n", filepath.Join(dir, "inventory.yaml"), len(hosts))
 	return nil
+}
+
+// buildInventory renders the network's Ansible inventory. When an input from
+// an earlier step is missing, it returns a message naming the step to run.
+func buildInventory(n *spec.Network, d *spec.Defaults, path, dir string) (map[string]any, *render.Infra, string, error) {
+	hosts := render.Hosts(n, d)
+	in, err := render.LoadInfra(filepath.Join(dir, "infra.json"))
+	if os.IsNotExist(err) {
+		return nil, nil, "no infra.json yet; run devnetctl infra apply", nil
+	} else if err != nil {
+		return nil, nil, "", err
+	}
+	var bn struct {
+		Bootnodes []genesis.Bootnode `yaml:"bootnodes"`
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "bootnodes.yaml"))
+	if os.IsNotExist(err) {
+		return nil, nil, "no bootnodes.yaml yet; run devnetctl genesis", nil
+	} else if err != nil {
+		return nil, nil, "", err
+	}
+	if err := yaml.Unmarshal(raw, &bn); err != nil {
+		return nil, nil, "", fmt.Errorf("%s: %w", filepath.Join(dir, "bootnodes.yaml"), err)
+	}
+	var up struct {
+		SignerPublicKey string `yaml:"signer_public_key"`
+	}
+	raw, err = os.ReadFile(filepath.Join(dir, "upgradoor.yaml"))
+	if os.IsNotExist(err) {
+		return nil, nil, "no upgradoor.yaml yet; run devnetctl genesis", nil
+	} else if err != nil {
+		return nil, nil, "", err
+	}
+	if err := yaml.Unmarshal(raw, &up); err != nil || up.SignerPublicKey == "" {
+		return nil, nil, "", fmt.Errorf("%s: no signer_public_key", filepath.Join(dir, "upgradoor.yaml"))
+	}
+	gv, err := render.LoadGroupVars(filepath.Join(repoRoot(path), "host", "inventory", "group_vars"))
+	if err != nil {
+		return nil, nil, "", err
+	}
+	inv, err := render.Inventory(n, d, hosts, in, bn.Bootnodes, up.SignerPublicKey, gv, render.HTTPSources(coredevsURL))
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("%s: %w", path, err)
+	}
+	return inv, in, "", nil
+}
+
+// repoRoot is the repository root for networks/<family>/<name>/network.yaml.
+func repoRoot(path string) string {
+	return filepath.Join(filepath.Dir(path), "..", "..", "..")
 }
 
 func runGenesis(n *spec.Network, d *spec.Defaults, path, dir string, delay time.Duration) error {
