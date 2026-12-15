@@ -6,6 +6,7 @@
 //	<network>/revisions/<rev>/playbook.tar.gz      playbook, group_vars, vendored collections
 //	<network>/revisions/<rev>/config.tar.gz        inventory and genesis files, the same for every node
 //	<network>/revisions/<rev>/nodes/<node>/secrets.age
+//	<network>/validators/<sha>.age                 one node's validator keys, shared by revisions
 //
 // Only the pointer and the manifest are signed; every other file is checked
 // against the SHA-256 the manifest lists for it. Nothing outside secrets.age
@@ -52,13 +53,22 @@ type File struct {
 }
 
 // Manifest lists every file of one revision. Nodes maps each node to its
-// secrets.age.
+// secrets.age, Validators each validator node to its keys. A node's keys
+// file stays the same across revisions until its validators change, so the
+// node downloads it only then.
 type Manifest struct {
-	Network  string          `json:"network"`
-	Revision string          `json:"revision"`
-	Playbook File            `json:"playbook"`
-	Config   File            `json:"config"`
-	Nodes    map[string]File `json:"nodes"`
+	Network    string          `json:"network"`
+	Revision   string          `json:"revision"`
+	Playbook   File            `json:"playbook"`
+	Config     File            `json:"config"`
+	Nodes      map[string]File `json:"nodes"`
+	Validators map[string]File `json:"validators,omitempty"`
+}
+
+// ValidatorsKey is the bucket key of a node's validator keys file, named by
+// the hash of everything that decides its content.
+func ValidatorsKey(network, sha string) string {
+	return network + "/validators/" + sha + ".age"
 }
 
 // Prefix is a revision's key prefix in the bucket.

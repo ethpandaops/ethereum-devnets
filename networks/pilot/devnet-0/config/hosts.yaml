@@ -22,7 +22,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validator_end: 250
+      validators: 0-250
     - name: lighthouse-geth-2
       group: lighthouse-geth
       cloud: digitalocean
@@ -31,8 +31,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validator_start: 250
-      validator_end: 500
+      validators: 250-500
     - name: prysm-nethermind-1
       group: prysm-nethermind
       cloud: hetzner
@@ -41,8 +40,7 @@ hosts:
       cl: prysm
       el: nethermind
       supernode: true
-      validator_start: 500
-      validator_end: 700
+      validators: 500-700
     - name: teku-besu-1
       group: teku-besu
       cloud: hetzner
@@ -51,8 +49,7 @@ hosts:
       cl: teku
       el: besu
       supernode: true
-      validator_start: 700
-      validator_end: 850
+      validators: 700-850
     - name: lodestar-reth-1
       group: lodestar-reth
       cloud: hetzner
@@ -61,8 +58,7 @@ hosts:
       cl: lodestar
       el: reth
       supernode: false
-      validator_start: 850
-      validator_end: 950
+      validators: 850-950
     - name: lighthouse-geth-3
       group: lighthouse-geth
       cloud: hetzner
@@ -71,6 +67,5 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: false
-      validator_start: 950
-      validator_end: 1000
+      validators: 950-1000
 network: pilot-devnet-0

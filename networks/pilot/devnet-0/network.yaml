@@ -5,8 +5,17 @@ genesis:
   forks: { electra: 0, fulu: 0 }
 bootnodes: { count: 2, regions: [ams3, nyc1] }
 fleet:
-  - { clients: lighthouse-geth, count: 2, cloud: digitalocean, validators: 250 }
-  - { clients: prysm-nethermind, count: 1, cloud: hetzner, validators: 200 }
-  - { clients: teku-besu, count: 1, cloud: hetzner, validators: 150 }
-  - { clients: lodestar-reth, count: 1, cloud: hetzner, arch: arm64, validators: 100, regions: [fsn1] }
-  - { clients: lighthouse-geth, count: 1, cloud: hetzner, validators: 50 }
+  - { clients: lighthouse-geth, count: 2, cloud: digitalocean }
+  - { clients: prysm-nethermind, count: 1, cloud: hetzner }
+  - { clients: teku-besu, count: 1, cloud: hetzner }
+  - { clients: lodestar-reth, count: 1, cloud: hetzner, arch: arm64, regions: [fsn1] }
+  - { clients: lighthouse-geth, count: 1, cloud: hetzner }
+# Half-open ranges: 0-250 is validators 0 to 249. Every genesis validator is
+# on exactly one node or in unassigned.
+validators:
+  lighthouse-geth-1: [0-250]
+  lighthouse-geth-2: [250-500]
+  prysm-nethermind-1: [500-700]
+  teku-besu-1: [700-850]
+  lodestar-reth-1: [850-950]
+  lighthouse-geth-3: [950-1000]

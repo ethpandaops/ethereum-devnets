@@ -34,6 +34,8 @@ import (
 	blsu "github.com/protolambda/bls12-381-util"
 	keystorev4 "github.com/protolambda/go-keystorev4"
 	"github.com/tyler-smith/go-bip39"
+
+	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
 
 // Key is one validator's keystore and the password that opens it.
@@ -206,16 +208,28 @@ func Load(dir string, ids []age.Identity) ([]Key, error) {
 	return keys, nil
 }
 
+// Select returns the keys in ranges, in order.
+func Select(keys []Key, ranges []spec.Range) ([]Key, error) {
+	var sel []Key
+	for _, r := range ranges {
+		if r.Start < 0 || r.End > len(keys) || r.Start >= r.End {
+			return nil, fmt.Errorf("validators %s: only %d keys generated; run devnetctl keygen", r, len(keys))
+		}
+		sel = append(sel, keys[r.Start:r.End]...)
+	}
+	return sel, nil
+}
+
 // Layout returns the files the cl client's validator_keys_sync_files read,
-// relative to validator_keys_local_dir, for validators [start, end): the
+// relative to validator_keys_local_dir, for the validators in ranges: the
 // directories eth2-val-tools writes, only those this client uses, and the
 // .keyrange marker the validator_keys role compares.
-func Layout(cl string, keys []Key, start, end int) (map[string][]byte, error) {
-	if start < 0 || end > len(keys) || start >= end {
-		return nil, fmt.Errorf("validators %d-%d: only %d keys generated; run devnetctl keygen", start, end, len(keys))
+func Layout(cl string, keys []Key, ranges []spec.Range) (map[string][]byte, error) {
+	sel, err := Select(keys, ranges)
+	if err != nil {
+		return nil, err
 	}
-	sel := keys[start:end]
-	files := map[string][]byte{".keyrange": []byte(fmt.Sprintf("%d-%d", start, end))}
+	files := map[string][]byte{".keyrange": []byte(spec.Ranges(ranges))}
 	for _, k := range sel {
 		switch cl {
 		case "lighthouse", "lodestar":

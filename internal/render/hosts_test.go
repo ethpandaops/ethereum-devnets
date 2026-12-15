@@ -27,30 +27,35 @@ func TestPickRegionMatchesTerraform(t *testing.T) {
 	}
 }
 
-// A client pair split over two fleet entries keeps numbering, and validator
-// ranges run on across entries without gaps.
+// A client pair split over two fleet entries keeps numbering, each node gets
+// its ranges from the map sorted, and the supernode default follows the
+// number of validators the map gives a node.
 func TestHostsNumberingAndRanges(t *testing.T) {
 	d, _ := spec.LoadDefaults()
 	tr := true
 	n := &spec.Network{
 		Bootnodes: spec.Bootnodes{Count: 1, Cloud: "digitalocean", Regions: []string{"ams3"}},
 		Fleet: []spec.FleetEntry{
-			{Clients: "lighthouse-geth", Count: 2, Cloud: "digitalocean", Validators: 100, Arch: "amd64"},
+			{Clients: "lighthouse-geth", Count: 2, Cloud: "digitalocean", Arch: "amd64"},
 			{Clients: "prysm-reth", Count: 1, Cloud: "hetzner", Arch: "amd64"},
-			{Clients: "lighthouse-geth", Count: 1, Cloud: "hetzner", Validators: 200, Arch: "amd64", Supernode: &tr},
+			{Clients: "lighthouse-geth", Count: 1, Cloud: "hetzner", Arch: "amd64", Supernode: &tr},
+		},
+		Validators: map[string][]string{
+			"lighthouse-geth-1": {"300-400", "0-100"},
+			"lighthouse-geth-2": {"100-130"},
+			"lighthouse-geth-3": {"130-140"},
 		},
 	}
 	type want struct {
-		name       string
-		start, end int
-		super      bool
+		name, ranges string
+		super        bool
 	}
 	wants := []want{
-		{"bootnode-1", 0, 0, true},
-		{"lighthouse-geth-1", 0, 100, false},
-		{"lighthouse-geth-2", 100, 200, false},
-		{"prysm-reth-1", 0, 0, false},
-		{"lighthouse-geth-3", 200, 400, true},
+		{"bootnode-1", "", true},
+		{"lighthouse-geth-1", "0-100,300-400", true},
+		{"lighthouse-geth-2", "100-130", false},
+		{"prysm-reth-1", "", false},
+		{"lighthouse-geth-3", "130-140", true},
 	}
 	hosts := Hosts(n, d)
 	if len(hosts) != len(wants) {
@@ -58,9 +63,9 @@ func TestHostsNumberingAndRanges(t *testing.T) {
 	}
 	for i, w := range wants {
 		h := hosts[i]
-		if h.Name != w.name || h.ValidatorStart != w.start || h.ValidatorEnd != w.end || h.Supernode != w.super {
-			t.Errorf("host %d = %s [%d,%d) super=%v, want %s [%d,%d) super=%v",
-				i, h.Name, h.ValidatorStart, h.ValidatorEnd, h.Supernode, w.name, w.start, w.end, w.super)
+		if h.Name != w.name || h.Keyrange != w.ranges || h.Supernode != w.super {
+			t.Errorf("host %d = %s %q super=%v, want %s %q super=%v",
+				i, h.Name, h.Keyrange, h.Supernode, w.name, w.ranges, w.super)
 		}
 	}
 }

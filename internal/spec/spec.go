@@ -31,6 +31,12 @@ type Network struct {
 	Fleet     []FleetEntry      `yaml:"fleet"`
 	Images    map[string]string `yaml:"images"`
 	Tooling   []string          `yaml:"tooling"`
+	// Validators lists each node's validator ranges, "start-end".
+	Validators map[string][]string `yaml:"validators"`
+	Unassigned []Unassigned        `yaml:"unassigned"`
+	// AllowDuplicateValidators lets ranges overlap, for testing double
+	// signing on purpose.
+	AllowDuplicateValidators bool `yaml:"allow_duplicate_validators"`
 }
 
 type Genesis struct {
@@ -46,14 +52,13 @@ type Bootnodes struct {
 }
 
 type FleetEntry struct {
-	Clients    string   `yaml:"clients"`
-	Count      int      `yaml:"count"`
-	Cloud      string   `yaml:"cloud"`
-	Validators int      `yaml:"validators"`
-	Supernode  *bool    `yaml:"supernode"`
-	Regions    []string `yaml:"regions"`
-	Arch       string   `yaml:"arch"`
-	Size       string   `yaml:"size"`
+	Clients   string   `yaml:"clients"`
+	Count     int      `yaml:"count"`
+	Cloud     string   `yaml:"cloud"`
+	Supernode *bool    `yaml:"supernode"`
+	Regions   []string `yaml:"regions"`
+	Arch      string   `yaml:"arch"`
+	Size      string   `yaml:"size"`
 }
 
 // CL and EL split Clients into its consensus and execution client.
@@ -106,6 +111,19 @@ var compiledSchema = func() *jsonschema.Schema {
 // Load reads, schema-checks and rule-checks the network.yaml at path. Every
 // problem found is returned together, one per line.
 func Load(path string, raw []byte, d *Defaults) (*Network, error) {
+	n, err := Parse(path, raw)
+	if err != nil {
+		return nil, err
+	}
+	if problems := n.check(path, d); len(problems) > 0 {
+		return nil, fmt.Errorf("%s:\n  %s", path, strings.Join(problems, "\n  "))
+	}
+	return n, nil
+}
+
+// Parse reads and schema-checks network.yaml without the rule checks, for
+// tools that fill in what the rules need, such as validators split.
+func Parse(path string, raw []byte) (*Network, error) {
 	var doc any
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
@@ -135,9 +153,6 @@ func Load(path string, raw []byte, d *Defaults) (*Network, error) {
 			n.Fleet[i].Arch = "amd64"
 		}
 	}
-	if problems := n.check(path, d); len(problems) > 0 {
-		return nil, fmt.Errorf("%s:\n  %s", path, strings.Join(problems, "\n  "))
-	}
 	return &n, nil
 }
 
@@ -151,9 +166,7 @@ func (n *Network) check(path string, d *Defaults) []string {
 		add("name %q does not match its directory; want %q", n.Name, want)
 	}
 
-	total := 0
 	for i, f := range n.Fleet {
-		total += f.Count * f.Validators
 		if !slices.Contains(ConsensusClients, f.CL()) {
 			add("fleet[%d]: %q is not a consensus client (%s)", i, f.CL(), strings.Join(ConsensusClients, ", "))
 		}
@@ -169,9 +182,7 @@ func (n *Network) check(path string, d *Defaults) []string {
 			add("fleet[%d]: %s has no default regions; set regions", i, f.Cloud)
 		}
 	}
-	if total != n.Genesis.Validators {
-		add("fleet assigns %d validators but genesis.validators is %d", total, n.Genesis.Validators)
-	}
+	n.checkValidators(add)
 	for name := range n.Images {
 		if _, ok := d.Images.Clients[name]; ok {
 			continue

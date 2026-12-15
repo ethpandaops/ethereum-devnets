@@ -106,9 +106,11 @@ func HostVars(h Host, in InfraHost) map[string]any {
 		"arch":                               h.Arch,
 		"ethereum_node_cl_supernode_enabled": h.Supernode,
 	}
-	if h.ValidatorEnd > 0 {
-		v["validator_start"] = h.ValidatorStart
-		v["validator_end"] = h.ValidatorEnd
+	// The validator_keys role writes and compares this marker; it reads
+	// validator_start and validator_end only to build it.
+	v["ethereum_node_cl_validator_enabled"] = len(h.Validators) > 0
+	if len(h.Validators) > 0 {
+		v["validator_keys_expected_range"] = h.Keyrange
 	}
 	return v
 }

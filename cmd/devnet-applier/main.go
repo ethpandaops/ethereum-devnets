@@ -49,6 +49,8 @@ const (
 	playbookDir   = stateDir + "/playbook"
 	configDir     = stateDir + "/bundle"
 	inventoryDir  = stateDir + "/inventory"
+	validatorsDir = stateDir + "/validator_keys"
+	validatorsSHA = stateDir + "/validator_keys.sha256"
 	stateFile     = stateDir + "/applier.json"
 	pollInterval  = 30 * time.Second
 	maxBackoff    = 30 * time.Minute
@@ -219,6 +221,9 @@ func apply(ctx context.Context, c *config, rev string) error {
 	if err := decryptSecrets(); err != nil {
 		return err
 	}
+	if err := applyValidators(ctx, c, m.Validators[c.node]); err != nil {
+		return err
+	}
 	if err := ensureAnsible(ctx); err != nil {
 		return err
 	}
@@ -264,6 +269,74 @@ func fetch(ctx context.Context, c *config, f bundle.File) ([]byte, error) {
 	return b, nil
 }
 
+// applyValidators makes validatorsDir hold the keys f names, downloading and
+// decrypting them only when they changed since the last revision; with no
+// f, the node runs no validators and the directory goes. The keys bypass the
+// cache: they are large and change only when validators move.
+func applyValidators(ctx context.Context, c *config, f bundle.File) error {
+	if f.Key == "" {
+		os.Remove(validatorsSHA)
+		return os.RemoveAll(validatorsDir)
+	}
+	if b, err := os.ReadFile(validatorsSHA); err == nil && strings.TrimSpace(string(b)) == f.SHA256 {
+		if _, err := os.Stat(validatorsDir); err == nil {
+			return nil
+		}
+	}
+	enc, err := c.bucket.Get(ctx, f.Key, maxObjectSize)
+	if err != nil {
+		return err
+	}
+	if err := bundle.Check(f, enc); err != nil {
+		return err
+	}
+	files, err := decryptTar(enc)
+	if err != nil {
+		return fmt.Errorf("%s: %w", f.Key, err)
+	}
+	tmp := validatorsDir + ".new"
+	os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
+		return err
+	}
+	for name, b := range files {
+		p := filepath.Join(tmp, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, b, 0o600); err != nil {
+			return err
+		}
+	}
+	os.RemoveAll(validatorsDir)
+	if err := os.Rename(tmp, validatorsDir); err != nil {
+		return err
+	}
+	log.Printf("validator keys: %d files from %s", len(files), f.Key)
+	return writeAtomic(validatorsSHA, []byte(f.SHA256+"\n"), 0o600)
+}
+
+// decryptTar decrypts a tarball encrypted to this node's age key.
+func decryptTar(enc []byte) (map[string][]byte, error) {
+	seed, err := os.ReadFile(ageSeedFile)
+	if err != nil {
+		return nil, err
+	}
+	id, err := nodekey.Identity(string(seed))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", ageSeedFile, err)
+	}
+	r, err := age.Decrypt(bytes.NewReader(enc), id)
+	if err != nil {
+		return nil, err
+	}
+	plain, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	return bundle.Untar(plain)
+}
+
 // unpack replaces dir with the tarball's contents.
 func unpack(tarball []byte, dir string) error {
 	files, err := bundle.Untar(tarball)
@@ -298,14 +371,6 @@ func unpack(tarball []byte, dir string) error {
 // containers mount them. /run empties on reboot, so devnet-secrets.service
 // runs this before Docker starts.
 func decryptSecrets() error {
-	seed, err := os.ReadFile(ageSeedFile)
-	if err != nil {
-		return err
-	}
-	id, err := nodekey.Identity(string(seed))
-	if err != nil {
-		return fmt.Errorf("%s: %w", ageSeedFile, err)
-	}
 	enc, err := os.ReadFile(secretsCopy)
 	if errors.Is(err, os.ErrNotExist) {
 		log.Printf("no secrets applied yet")
@@ -313,15 +378,7 @@ func decryptSecrets() error {
 	} else if err != nil {
 		return err
 	}
-	r, err := age.Decrypt(bytes.NewReader(enc), id)
-	if err != nil {
-		return fmt.Errorf("%s: %w", secretsCopy, err)
-	}
-	plain, err := io.ReadAll(r)
-	if err != nil {
-		return fmt.Errorf("%s: %w", secretsCopy, err)
-	}
-	files, err := bundle.Untar(plain)
+	files, err := decryptTar(enc)
 	if err != nil {
 		return fmt.Errorf("%s: %w", secretsCopy, err)
 	}

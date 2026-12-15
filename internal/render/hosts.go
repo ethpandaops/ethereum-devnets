@@ -24,14 +24,14 @@ type Host struct {
 	CL        string `yaml:"cl,omitempty" json:"cl,omitempty"`
 	EL        string `yaml:"el,omitempty" json:"el,omitempty"`
 	Supernode bool   `yaml:"supernode" json:"supernode"`
-	// ValidatorStart and ValidatorEnd form the half-open range
-	// [start, end); both are 0 for hosts without validators.
-	ValidatorStart int `yaml:"validator_start,omitempty" json:"validator_start,omitempty"`
-	ValidatorEnd   int `yaml:"validator_end,omitempty" json:"validator_end,omitempty"`
+	// Validators are the node's validator ranges from network.yaml, sorted.
+	Validators []spec.Range `yaml:"-" json:"-"`
+	// Keyrange is Validators as the .keyrange marker writes them.
+	Keyrange string `yaml:"validators,omitempty" json:"validators,omitempty"`
 }
 
-// Hosts expands bootnodes, then the fleet in order. Validator ranges are
-// assigned contiguously in fleet order, starting at 0.
+// Hosts expands bootnodes, then the fleet in order, with each node's
+// validator ranges from the validators map.
 func Hosts(n *spec.Network, d *spec.Defaults) []Host {
 	var hosts []Host
 	for i := 0; i < n.Bootnodes.Count; i++ {
@@ -47,41 +47,30 @@ func Hosts(n *spec.Network, d *spec.Defaults) []Host {
 			Supernode: true,
 		})
 	}
-
-	// Several fleet entries may share a client pair; their hosts number on
-	// from where the previous entry stopped, like Terraform's start_index.
-	next := map[string]int{}
-	validator := 0
-	for _, f := range n.Fleet {
+	for _, fn := range n.FleetNodes() {
+		f := fn.Entry
 		regions := f.Regions
 		if regions == nil {
 			regions = d.Regions[f.Cloud]
 		}
-		supernode := f.Validators >= 128
+		ranges := n.NodeRanges(fn.Name)
+		supernode := spec.Count(ranges) >= 128
 		if f.Supernode != nil {
 			supernode = *f.Supernode
 		}
-		for i := 0; i < f.Count; i++ {
-			next[f.Clients]++
-			name := fmt.Sprintf("%s-%d", f.Clients, next[f.Clients])
-			h := Host{
-				Name:      name,
-				Group:     f.Clients,
-				Cloud:     f.Cloud,
-				Region:    pickRegion(name, regions),
-				Arch:      f.Arch,
-				Size:      f.Size,
-				CL:        f.CL(),
-				EL:        f.EL(),
-				Supernode: supernode,
-			}
-			if f.Validators > 0 {
-				h.ValidatorStart = validator
-				validator += f.Validators
-				h.ValidatorEnd = validator
-			}
-			hosts = append(hosts, h)
-		}
+		hosts = append(hosts, Host{
+			Name:       fn.Name,
+			Group:      f.Clients,
+			Cloud:      f.Cloud,
+			Region:     pickRegion(fn.Name, regions),
+			Arch:       f.Arch,
+			Size:       f.Size,
+			CL:         f.CL(),
+			EL:         f.EL(),
+			Supernode:  supernode,
+			Validators: ranges,
+			Keyrange:   spec.Ranges(ranges),
+		})
 	}
 	return hosts
 }

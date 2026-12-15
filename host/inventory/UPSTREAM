@@ -14,3 +14,8 @@ inventory. prysm_wallet_pass.txt sits in each node's key directory.
 The disabled ACME companion's env no longer names secret_zerossl: nodes get
 only the secrets their group_vars use, and that line would have sent the
 ZeroSSL key to every node. Only the DNS host's wildcard_cert_issuer needs it.
+Hosts have validator ranges, several per node, from network.yaml's
+validators map instead of one validator_start/validator_end pair. Render sets
+validator_keys_expected_range ("100-200,300-400") and
+ethereum_node_cl_validator_enabled per host. ethereum_genesis_validator_keyranges
+and the inventory web segments still read validator_start; nodes run neither.

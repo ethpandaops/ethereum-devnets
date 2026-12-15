@@ -21,7 +21,10 @@ import (
 // on the node itself, against the bundle.
 const (
 	NodeNetworkConfigDir = "/var/lib/devnet/bundle/network-config/"
-	NodeValidatorKeysDir = "/run/devnet/secrets/validator_keys"
+	// Validator keys go to disk, root-only: clients read them from their
+	// data directories anyway, and 50,000 small files would hold about
+	// 400 MB of a tmpfs.
+	NodeValidatorKeysDir = "/var/lib/devnet/validator_keys"
 )
 
 var (

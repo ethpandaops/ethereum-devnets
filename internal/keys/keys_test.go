@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"filippo.io/age"
+	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 	keystorev4 "github.com/protolambda/go-keystorev4"
 )
 
@@ -51,7 +52,7 @@ func TestGenerateMatchesGenesisKeys(t *testing.T) {
 func TestLayout(t *testing.T) {
 	seed, _ := Seed(mnemonic)
 	keys, _ := Generate(seed, 0, 6)
-	files, err := Layout("teku", keys, 3, 5)
+	files, err := Layout("teku", keys, rs("3-5"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,13 +62,17 @@ func TestLayout(t *testing.T) {
 	if string(files["teku-secrets/"+want[0]+".txt"]) != keys[3].Password || files["teku-keys/"+want[1]+".json"] == nil {
 		t.Errorf("teku files don't name validators 3 and 4: %v", names(files))
 	}
-	lh, _ := Layout("lighthouse", keys, 3, 4)
+	two, _ := Layout("lighthouse", keys, rs("0-1", "3-4"))
+	if string(two[".keyrange"]) != "0-1,3-4" || two["keys/"+want[0]+"/voting-keystore.json"] == nil || len(two) != 5 {
+		t.Errorf("lighthouse layout for two ranges: %v", names(two))
+	}
+	lh, _ := Layout("lighthouse", keys, rs("3-4"))
 	if lh["keys/"+want[0]+"/voting-keystore.json"] == nil || string(lh["secrets/"+want[0]]) != keys[3].Password {
 		t.Errorf("lighthouse layout: %v", names(lh))
 	}
 
 	// Prysm's wallet holds the selected keys and opens with its password file.
-	p, err := Layout("prysm", keys, 3, 6)
+	p, err := Layout("prysm", keys, rs("3-4", "5-6", "4-5"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,11 +86,12 @@ func TestLayout(t *testing.T) {
 		PublicKeys [][]byte `json:"public_keys"`
 	}
 	json.Unmarshal(plain, &store)
-	if len(store.PublicKeys) != 3 || "0x"+hex.EncodeToString(store.PublicKeys[2]) != want[2] {
+	// Three ranges, out of order, still give exactly validators 3, 4 and 5.
+	if len(store.PublicKeys) != 3 || "0x"+hex.EncodeToString(store.PublicKeys[1]) != want[2] || "0x"+hex.EncodeToString(store.PublicKeys[2]) != want[1] {
 		t.Errorf("prysm wallet keys: %d", len(store.PublicKeys))
 	}
 
-	if _, err := Layout("lighthouse", keys, 5, 7); err == nil {
+	if _, err := Layout("lighthouse", keys, rs("0-2", "5-7")); err == nil {
 		t.Error("laid out validators that were never generated")
 	}
 }
@@ -114,5 +120,14 @@ func names(m map[string][]byte) []string {
 		out = append(out, strings.ReplaceAll(k, want[0], "V3"))
 	}
 	slices.Sort(out)
+	return out
+}
+
+func rs(ranges ...string) []spec.Range {
+	var out []spec.Range
+	for _, r := range ranges {
+		x, _ := spec.ParseRange(r)
+		out = append(out, x)
+	}
 	return out
 }

@@ -18,7 +18,7 @@
       "required": ["validators"],
       "properties": {
         "validators": {
-          "description": "Validators in the genesis state. Must equal the sum of validators over the fleet.",
+          "description": "Validators in the genesis state. Each one is on exactly one node in validators or in one unassigned entry.",
           "type": "integer",
           "minimum": 1
         },
@@ -48,7 +48,7 @@
       }
     },
     "fleet": {
-      "description": "Groups of identical nodes. Validator ranges are assigned in this order.",
+      "description": "Groups of identical nodes, named <clients>-<n> in this order. Validators are assigned in validators, not here.",
       "type": "array",
       "minItems": 1,
       "items": {
@@ -63,13 +63,8 @@
           },
           "count": { "type": "integer", "minimum": 1 },
           "cloud": { "$ref": "#/$defs/cloud" },
-          "validators": {
-            "description": "Validators per node. 0 or absent for nodes without validators.",
-            "type": "integer",
-            "minimum": 0
-          },
           "supernode": {
-            "description": "Defaults to true when a node has 128 or more validators, as in today's Terraform.",
+            "description": "Defaults to true when a node has 128 or more validators in validators, as in today's Terraform.",
             "type": "boolean"
           },
           "regions": { "$ref": "#/$defs/regions" },
@@ -77,6 +72,36 @@
           "size": { "$ref": "#/$defs/size" }
         }
       }
+    },
+    "validators": {
+      "description": "Validator ranges per fleet node, half-open: 100-200 is validators 100 to 199. A node may hold several ranges; [] holds none. Every genesis validator must be on exactly one node or in unassigned.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9_]+-[a-z0-9_]+-[0-9]+$" },
+      "additionalProperties": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/range" }
+      }
+    },
+    "unassigned": {
+      "description": "Genesis validators no node of ours runs: offline to simulate missing validators, or external, run by someone else. An external range can't be on a node; mark it offline once the holder has stopped it.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["range", "reason"],
+        "properties": {
+          "range": { "$ref": "#/$defs/range" },
+          "reason": { "enum": ["offline", "external"] },
+          "holder": { "description": "Who runs these keys, for external ranges.", "type": "string", "minLength": 1 },
+          "note": { "type": "string" }
+        },
+        "if": { "properties": { "reason": { "const": "external" } } },
+        "then": { "required": ["holder"] }
+      }
+    },
+    "allow_duplicate_validators": {
+      "description": "Let validator ranges overlap, so two nodes sign with the same keys. Only for testing slashing on purpose.",
+      "type": "boolean"
     },
     "images": {
       "description": "Overrides for defaults/images.yaml, keyed by client or tool name.",
@@ -98,6 +123,11 @@
   },
   "$defs": {
     "cloud": { "enum": ["digitalocean", "hetzner"] },
+    "range": {
+      "description": "start-end, half-open.",
+      "type": "string",
+      "pattern": "^[0-9]+-[0-9]+$"
+    },
     "regions": {
       "description": "Regions to spread nodes over. Absent: the cloud's default regions.",
       "type": "array",

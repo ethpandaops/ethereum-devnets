@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -100,6 +101,7 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 		}
 	}
 	nodeSecrets := map[string][]byte{}
+	validatorFiles := map[string]bundle.File{}
 	for _, h := range hosts {
 		s := render.NodeSecrets(all, refs, render.NodeGroups(groups, h.Name))
 		hk, hc, err := upgradoor.Host(upSeed, n.Name, h.Name)
@@ -113,41 +115,23 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 			return err
 		}
 		files := map[string][]byte{"vars.yaml": vars}
-		if h.ValidatorEnd > 0 {
-			layout, err := keys.Layout(h.CL, validatorKeys, h.ValidatorStart, h.ValidatorEnd)
+		if len(h.Validators) > 0 {
+			f, err := validatorsFile(o.out, n.Name, h, in.Hosts[h.Name].AgePublicKey, validatorKeys)
 			if err != nil {
 				return fmt.Errorf("%s: %w", h.Name, err)
 			}
-			for name, b := range layout {
-				files["files/validator_keys/"+name] = b
-			}
-			for _, k := range validatorKeys[h.ValidatorStart:h.ValidatorEnd] {
-				leaks = append(leaks, k.Password)
-			}
+			validatorFiles[h.Name] = f
 		}
 		if h.Bootnode {
 			k := genesis.BootnodeKey(bootSeed, chainID, h.Name)
 			files["files/bootnodoor.key"] = []byte(k)
 			leaks = append(leaks, k)
 		}
-		plain, err := bundle.Tar(files)
+		enc, err := encryptTar(files, in.Hosts[h.Name].AgePublicKey)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", h.Name, err)
 		}
-		r, err := age.ParseHybridRecipient(in.Hosts[h.Name].AgePublicKey)
-		if err != nil {
-			return fmt.Errorf("infra.json: %s: age_public_key: %w", h.Name, err)
-		}
-		var enc bytes.Buffer
-		w, err := age.Encrypt(&enc, r)
-		if err != nil {
-			return err
-		}
-		w.Write(plain)
-		if err := w.Close(); err != nil {
-			return err
-		}
-		nodeSecrets[h.Name] = enc.Bytes()
+		nodeSecrets[h.Name] = enc
 	}
 	// Everything outside secrets.age is readable by every node, so none of it
 	// may hold a secret. Short values, such as a registry username, would
@@ -168,7 +152,7 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 	if _, err := os.Stat(filepath.Join(o.out, prefix)); err == nil {
 		return fmt.Errorf("%s: revision exists", filepath.Join(o.out, prefix))
 	}
-	m := bundle.Manifest{Network: n.Name, Revision: rev, Nodes: map[string]bundle.File{}}
+	m := bundle.Manifest{Network: n.Name, Revision: rev, Nodes: map[string]bundle.File{}, Validators: validatorFiles}
 	put := func(key string, b []byte) (bundle.File, error) {
 		p := filepath.Join(o.out, key)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -211,6 +195,65 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 	}
 	fmt.Printf("%s: revision %s, %d nodes, playbook %s, config %s\n", filepath.Join(o.out, n.Name), rev, len(nodeSecrets), m.Playbook.SHA256[:12], m.Config.SHA256[:12])
 	return nil
+}
+
+// validatorsFile writes the node's validator keys, laid out for its client
+// and encrypted to it, to <out>/<network>/validators/<sha>.age, unless that
+// file is already there: sha covers everything that decides the content, so
+// an unchanged node keeps its file and doesn't download its keys again. CI
+// syncs the bucket's validators/ prefix into out before bundling.
+func validatorsFile(out, network string, h render.Host, agePub string, all []keys.Key) (bundle.File, error) {
+	sel, err := keys.Select(all, h.Validators)
+	if err != nil {
+		return bundle.File{}, err
+	}
+	id := sha256.New()
+	fmt.Fprintf(id, "validators-v1\n%s\n%s\n%s\n", agePub, h.CL, h.Keyrange)
+	for _, k := range sel {
+		fmt.Fprintln(id, k.Pubkey)
+	}
+	key := bundle.ValidatorsKey(network, hex.EncodeToString(id.Sum(nil)))
+	p := filepath.Join(out, key)
+	if b, err := os.ReadFile(p); err == nil {
+		return bundle.File{Key: key, SHA256: bundle.Hash(b)}, nil
+	}
+	layout, err := keys.Layout(h.CL, all, h.Validators)
+	if err != nil {
+		return bundle.File{}, err
+	}
+	enc, err := encryptTar(layout, agePub)
+	if err != nil {
+		return bundle.File{}, err
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return bundle.File{}, err
+	}
+	if err := os.WriteFile(p, enc, 0o644); err != nil {
+		return bundle.File{}, err
+	}
+	return bundle.File{Key: key, SHA256: bundle.Hash(enc)}, nil
+}
+
+// encryptTar packs files and encrypts them to one node's age public key.
+func encryptTar(files map[string][]byte, agePub string) ([]byte, error) {
+	plain, err := bundle.Tar(files)
+	if err != nil {
+		return nil, err
+	}
+	r, err := age.ParseHybridRecipient(agePub)
+	if err != nil {
+		return nil, fmt.Errorf("infra.json: age_public_key: %w", err)
+	}
+	var enc bytes.Buffer
+	w, err := age.Encrypt(&enc, r)
+	if err != nil {
+		return nil, err
+	}
+	w.Write(plain)
+	if err := w.Close(); err != nil {
+		return nil, err
+	}
+	return enc.Bytes(), nil
 }
 
 // playbookFiles are the node playbook, its group_vars, an ansible.cfg, and

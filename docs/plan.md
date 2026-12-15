@@ -15,7 +15,7 @@ A launch flows through these steps:
 
 ## One spec per devnet; everything else is generated
 
-A devnet's spec states intent, not per-host detail. You say how many nodes of each client pair you want and how many validators each gets, and CI assigns validator ranges, so nobody hand-edits `validator_start`/`validator_end` anymore.
+A devnet's spec states intent, not per-host detail. You say how many nodes of each client pair you want, and list which validators each node runs. Nothing assigns validators by default: every range is written down, so the spec shows exactly where each key lives.
 
 ```yaml
 # networks/bogota/devnet-3/network.yaml
@@ -25,11 +25,19 @@ genesis:
   forks: { fulu: 0, gloas: 0 }
 bootnodes: { count: 4, regions: [ams3, nyc1, sgp1, fra1] }
 fleet:
-  - { clients: lighthouse-geth, count: 200, cloud: hetzner, validators: 300, supernode: true }
-  - { clients: prysm-nethermind, count: 800, cloud: digitalocean, validators: 1 }
+  - { clients: lighthouse-geth, count: 200, cloud: hetzner }
+  - { clients: prysm-nethermind, count: 800, cloud: digitalocean }
+validators:                       # half-open ranges, several per node allowed
+  lighthouse-geth-1: [0-300]
+  lighthouse-geth-2: [300-600, 119000-119500]
+  # ...
+unassigned:                       # every gap must be listed here
+  - { range: 119500-120000, reason: external, holder: client-team-x, note: handed over 2026-12-01 }
 images: { geth: ethereum/client-go:v1.16.2 }   # overrides defaults/images.yaml
 tooling: [dora, checkpointz, spamoor, assertoor]
 ```
+
+`devnetctl validate` rejects a validator held by two nodes, an `external` range that a node also holds, a range past the genesis count, a node the fleet doesn't define, and any gap not listed in `unassigned`. Each unassigned range is either `offline` or `external`, and an external one names its holder, so a handover to a third party stays on record. `allow_duplicate_validators: true` turns off the duplicate and external-overlap checks for networks that test double signing on purpose. A node holding 128 or more validators runs as a supernode unless its fleet entry says otherwise. `devnetctl validators split -per-node N` writes a first map for a new network, which you then edit by hand.
 
 The repository holds specs, shared defaults, and the code that turns them into running nodes. People edit `network.yaml`, `defaults/`, and `host/`; everything under `config/` and `kubernetes/` is generated and committed so reviewers see it change. Each network has a small OpenTofu root module in `infra/` that calls the shared module with its rendered hosts and keeps its own state key. Resources only one network needs go in extra `.tf` files beside it, and later networks pin the shared module to a release tag such as `infra-v1`, so a module change never reaches a running network until someone bumps its ref. The pilot points at the module in the same checkout until `infra-v1` is cut.
 
@@ -103,6 +111,7 @@ ethereum-devnets-networks/bogota-devnet-3/
 │   ├── config.tar.gz             inventory of every host and genesis files, the same for every node
 │   └── nodes/<node>/
 │       └── secrets.age           this node's secrets, upgradoor host key and certificate, bootnode key; encrypted to this node only
+├── validators/<sha256>.age       one node's keystores and passwords, laid out for its client; encrypted to that node only
 └── keys/
     ├── keystores/<pubkey>.json   EIP-2335, each with its own password
     └── passwords.age             encrypted to CI and team only; nodes can't read it
@@ -276,11 +285,11 @@ Today every secret in `all.sops.yaml` is decrypted on the operator's laptop, and
 
 Several keys sit in the SOPS file but nothing in devnet-8 reads them: `secret_ethstats`, `goomy_private_key`, `tysm_secret_key`, `tysm_secret_access_key`, `tempo_grpc_url`, and the bootnode file's `cl_bootnode_privkey`. The schema maps each tool to the secrets it needs, so a new devnet carries only the secrets for tools its spec enables.
 
-Delivery works in four steps. CI decrypts the network's `secrets.sops.yaml` and derives what it can: bootnode keys and upgradoor certificates. Validator keys work differently, as the next section explains. It then picks only the secrets each node's tools need and encrypts them to that node's age public key as `secrets.age` in its bundle. The applier decrypts them into `/run/devnet/secrets/`, a tmpfs with files mode 0400. Containers mount single secret files read-only, and the local Ansible run reads a vars file from the same place. A tmpfs empties on reboot, so a `devnet-secrets.service` unit, ordered before `docker.service`, decrypts the bundle again at boot; containers that Docker restarts on its own then find their secret files where they left them. Validator keys are the exception: clients read keystores from their data directories, so the `validator_keys` role copies them from the tmpfs onto disk, as it does today. They stay EIP-2335 encrypted there, but the passwords sit next to them, so a root shell on a node can read that node's validators, which the next section accepts.
+Delivery works in four steps. CI decrypts the network's `secrets.sops.yaml` and derives what it can: bootnode keys and upgradoor certificates. Validator keys work differently, as the next section explains. It then picks only the secrets each node's tools need and encrypts them to that node's age public key as `secrets.age` in its bundle. The applier decrypts them into `/run/devnet/secrets/`, a tmpfs with files mode 0400. Containers mount single secret files read-only, and the local Ansible run reads a vars file from the same place. A tmpfs empties on reboot, so a `devnet-secrets.service` unit, ordered before `docker.service`, decrypts the bundle again at boot; containers that Docker restarts on its own then find their secret files where they left them. Validator keys are the exception: they come in their own `validators.age` and go to disk, because clients read keystores from their data directories anyway and 50,000 keys would fill a tmpfs. They stay EIP-2335 encrypted there, but the passwords sit next to them, so a root shell on a node can read that node's validators, which the next section accepts.
 
 SOPS moves from PGP to post-quantum age keys, with recipients for the team and for CI. Hybrid ML-KEM-768 + X25519 keys (`age1pq1…`) are built into age since 1.3.0 and are its default since 1.4.0, released 1 December 2026, which now warns on classical keys. SOPS reads and writes them since 3.12.1. The applier and `devnetctl` use `filippo.io/age` 1.3 or later, so every `secrets.age` and `passwords.age` is post-quantum too, and CI fails on any SOPS file with a recipient that isn't `age1pq1…`. The cost is size: each PQ recipient adds about 4.8 KB to a SOPS file, and a PQ public key is about 2,000 characters. ArgoCD is the one place that can't read these files today, which the ArgoCD section below handles. An agent can edit a secrets file's structure without ever seeing plaintext.
 
-Nodes never get a SOPS key and can't read `secrets.sops.yaml`. SOPS is only how the repo stores secrets. Each node instead has a plain age keypair: OpenTofu generates it when it creates the node, passes the private key through cloud-init user data, and outputs the public key for CI. For each node, CI collects that node's secrets and validator passwords into one small file and encrypts it once to the node's public key. That file is `secrets.age` in the node's bundle. Rotating a secret is a SOPS edit, after which CI re-encrypts the bundles of the nodes that use it. A replaced node gets a new keypair, and its old bundle becomes useless.
+Nodes never get a SOPS key and can't read `secrets.sops.yaml`. SOPS is only how the repo stores secrets. Each node instead has a plain age keypair: OpenTofu generates it when it creates the node, passes the private key through cloud-init user data, and outputs the public key for CI. For each node, CI collects that node's secrets into one small file and encrypts it once to the node's public key. That file is `secrets.age` in the node's bundle; its validator keys go in a separate `validators.age`, encrypted the same way. Rotating a secret is a SOPS edit, after which CI re-encrypts the bundles of the nodes that use it. A replaced node gets a new keypair, and its old bundle becomes useless.
 
 Per-node encryption is the boundary that matters, because client teams log in as the `devops` user, which has passwordless sudo, so anyone with SSH on a node is root there and can read that node's secrets. The cost is that node private keys sit in Tofu state and in user data. OpenTofu's built-in state encryption covers the state. User data stays readable from the cloud metadata endpoint for the life of the machine, so the host playbook blocks `169.254.169.254` from Docker networks, which keeps containers from reading the key. For devnets I think that trade is fine. The stricter option is for nodes to generate their own key and register it with a one-time token, which adds a registration service.
 
@@ -297,15 +306,19 @@ Today's setup already leaks in ways the new one has to close. Vector ships the s
 
 ## Validator keys are generated once and move between nodes without regenerating
 
-`devnetctl keygen` creates every keystore for the network once, from the genesis mnemonic at the same derivation path genesis deposits use, and CI uploads them to the bucket's `keys/` prefix. Each keystore is EIP-2335 encrypted with its own random password, and the passwords are the secret: `passwords.age` is encrypted to the `.sops.yaml` recipients, the team and CI, and no node can open it. `devnetctl bundle` puts a node's keystores and their passwords into that node's `secrets.age`, already laid out in the per-client directories `eth2-val-tools` writes today, and only those its client reads: `keys/` and `secrets/` for Lighthouse and Lodestar, `nimbus-keys/` and `secrets/` for Nimbus, `teku-keys/` and `teku-secrets/` for Teku and Grandine, and Prysm's wallet, plus the `.keyrange` marker. The applier decrypts them to `/run/devnet/secrets/validator_keys/`, and the unchanged `validator_keys` role copies them into the client's data directory. Nodes therefore never download keystores themselves; a node with 250 validators gets a `secrets.age` of about 90 KB. Today, by contrast, every Ansible run regenerates each host's range on the operator's machine with `eth2-val-tools keystores --insecure`.
+`devnetctl keygen` creates every keystore for the network once, from the genesis mnemonic at the same derivation path genesis deposits use, and CI uploads them to the bucket's `keys/` prefix. Each keystore is EIP-2335 encrypted with its own random password, and the passwords are the secret: `passwords.age` is encrypted to the `.sops.yaml` recipients, the team and CI, and no node can open it. `devnetctl bundle` puts a node's keystores and their passwords into a `validators.age` for that node, already laid out in the per-client directories `eth2-val-tools` writes today, and only those its client reads: `keys/` and `secrets/` for Lighthouse and Lodestar, `nimbus-keys/` and `secrets/` for Nimbus, `teku-keys/` and `teku-secrets/` for Teku and Grandine, and Prysm's wallet, plus a `.keyrange` marker such as `0-300,119000-119500`. Today, by contrast, every Ansible run regenerates each host's range on the operator's machine with `eth2-val-tools keystores --insecure`.
 
-This keeps keys independent of hosts, as rotation needs. Moving 300 validators from one node to another edits the assignment in `network.yaml`. CI moves 300 passwords from one bundle to the other, and the keystores in the bucket never change. The `--insecure` flag only weakens the keystore's key-derivation step, which doesn't matter when each password is 32 random bytes; it is also why keygen is fast.
+The file is named by a hash of its inputs: the format version, the node's age key, its client, its ranges, and the keys. A revision that changes no assignment reuses every file, so bundling only re-encrypts what moved, and CI syncs the bucket's `validators/` prefix down before bundling. The applier downloads the file only when its hash differs from the one it last applied, decrypts it to `/var/lib/devnet/validator_keys/` (directory 0700, files 0600), and removes that directory when the node no longer holds validators. The unchanged `validator_keys` role then copies the keys into the client's data directory. Nodes never download keystores themselves.
+
+Large nodes stay cheap. On a test network with one 50,000-key Lighthouse node, keygen for 51,000 keys took 5.6 seconds and 226 MB of memory. That node's `validators.age` is 16.5 MB and its `secrets.age` 8 KB; a node with 250 validators gets about 85 KB. On a Debian 13 node, the decrypt peaks at 138 MB of memory and takes under a second for 100,001 files (391 MB on disk), and the `validator_keys` role copies them into the client's data directory in 10 seconds with the right marker.
+
+This keeps keys independent of hosts, as rotation needs. Moving 300 validators from one node to another edits the two nodes' ranges in `network.yaml`. CI rebuilds those two nodes' `validators.age`, and the keystores in the bucket never change. The `--insecure` flag only weakens the keystore's key-derivation step, which doesn't matter when each password is 32 random bytes; it is also why keygen is fast.
 
 One key that every node can decrypt was rejected. Client teams get SSH on nodes through the coredevs registry, so anyone with a shell on any node could decrypt all 120,000 keys and run them elsewhere. That double-signs and slashes validators on a network we need to keep healthy. Per-key passwords cost one extra file per validator and use a format every client already reads.
 
-A move keeps the safety order of today's `reshuffle_validators.yaml`, which stops the validator client, wipes the keys, waits at least two epochs, then loads the keys on the recipient, and aborts if any host is unreachable. The rollout does the same in two phases. Donor bundles drop the passwords first. The rollout waits until every donor reports that revision applied, then two more epochs, and only then releases the recipients' bundles. A donor that stays silent stalls the move rather than risking a double sign. An operator can unblock it only by marking the donor destroyed with `devnetctl node retire`.
+A move keeps the safety order of today's `reshuffle_validators.yaml`, which stops the validator client, wipes the keys, waits at least two epochs, then loads the keys on the recipient, and aborts if any host is unreachable. The rollout does the same in two phases, built after the CI workflow. Donor bundles drop the keys first. The rollout waits until every donor reports that revision applied, then two more epochs, and only then releases the recipients' bundles. A donor that stays silent stalls the move rather than risking a double sign. An operator can unblock it only by marking the donor destroyed with `devnetctl node retire`.
 
-Keygen runs once per network, and again only when the validator count grows, when it adds only the new validators and refuses keys that don't derive from the network's mnemonic. It needs the mnemonic, so it runs in the same dedicated runner group as the other secret jobs. It is fast enough for the small standing runners: 1,000 keys take 0.15 seconds, so 120,000 take about 20 seconds, and no larger machine is needed.
+Keygen runs once per network, and again only when the validator count grows, when it adds only the new validators and refuses keys that don't derive from the network's mnemonic. It needs the mnemonic, so it runs in the same dedicated runner group as the other secret jobs. It is fast enough for the small standing runners: 51,000 keys take 5.6 seconds, so 120,000 take about 15 seconds, and no larger machine is needed.
 
 ## Secret-handling CI runs on two dedicated self-hosted runners; everything else stays on GitHub's
 
@@ -360,6 +373,7 @@ An agent working in this repo needs the same three things a new teammate does. `
 - [ ] Build the applier, and turn the container roles' group vars into per-node vars rendered by CI, on a 10-node pilot devnet
 - [ ] Set up the repo guardrails (SOPS check, gitleaks, push protection) and the restricted runner group before the repo goes public
 - [x] Add per-node secret delivery and keygen with per-key passwords
+- [x] List validator ranges explicitly per node, validate them, and ship each node's keys as its own `validators.age`, checked with a 50,000-key node
 - [ ] Test a two-phase validator move on the pilot, including a silent donor
 - [ ] Move every secret off client command lines to file options, and add the Vector redaction and the leak canary
 - [ ] Add the core and platform ArgoCD generators and the PQ render sidecar, and deploy the pilot's tooling through them
