@@ -11,6 +11,7 @@ import (
 	"filippo.io/age"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -29,6 +30,42 @@ func Load(path string) (map[string]any, error) {
 	}
 	delete(raw, "sops")
 	return raw, nil
+}
+
+// IngressSecrets are the only keys of a network's ingress.sops.yaml: the
+// passwords its nodes send to the shared Loki and VictoriaMetrics. Platform
+// reads that file too, to create the network's ingress users, so nothing
+// else may go in it, and these may go nowhere else.
+var IngressSecrets = []string{"secret_loki", "secret_prometheus_remote_write"}
+
+// LoadNetwork decrypts the network's secrets.sops.yaml in dir and, when it
+// exists, its ingress.sops.yaml, and merges them.
+func LoadNetwork(dir string) (map[string]any, error) {
+	path := filepath.Join(dir, "secrets.sops.yaml")
+	all, err := Load(path)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range IngressSecrets {
+		if _, ok := all[k]; ok {
+			return nil, fmt.Errorf("%s: %s belongs in ingress.sops.yaml", path, k)
+		}
+	}
+	ingressPath := filepath.Join(dir, "ingress.sops.yaml")
+	if _, err := os.Stat(ingressPath); os.IsNotExist(err) {
+		return all, nil
+	}
+	ingress, err := Load(ingressPath)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range ingress {
+		if !slices.Contains(IngressSecrets, k) {
+			return nil, fmt.Errorf("%s: %s doesn't belong here; platform can read this file", ingressPath, k)
+		}
+		all[k] = v
+	}
+	return all, nil
 }
 
 // Require returns the named string values, or an error naming every one

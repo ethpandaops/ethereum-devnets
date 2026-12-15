@@ -51,7 +51,7 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 		return fmt.Errorf("%s: %s", path, missing)
 	}
 	secretsPath := filepath.Join(filepath.Dir(path), "secrets.sops.yaml")
-	all, err := secrets.Load(secretsPath)
+	all, err := secrets.LoadNetwork(filepath.Dir(path))
 	if err != nil {
 		return err
 	}
