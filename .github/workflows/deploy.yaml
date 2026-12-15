@@ -45,6 +45,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # The runners keep their Go caches on disk between jobs. Restoring
+          # GitHub's cache over them fails on the read-only module files, and
+          # the secret runners shouldn't unpack shared cache tarballs anyway.
+          cache: false
 
       - name: Build
         run: |
