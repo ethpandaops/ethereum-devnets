@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -50,10 +51,36 @@ func renderTooling(n *spec.Network, hosts []render.Host, path, dir string) error
 	if err != nil {
 		return err
 	}
-	files, err := render.Tooling(devnets.Tooling, n, render.ToolingInput{
+	in := render.ToolingInput{
 		Hosts: hosts, ChainID: genesis.Derive(n.Name).ChainID, SignerPublicKey: signer,
 		RepoPath: filepath.ToSlash(rel), Overrides: overrides,
-	})
+	}
+	// forky needs the chain's timing, which genesis fixes.
+	if slices.Contains(n.Tooling, "forky") {
+		var c struct {
+			Preset      string `yaml:"PRESET_BASE"`
+			MinGenesis  uint64 `yaml:"MIN_GENESIS_TIME"`
+			Delay       uint64 `yaml:"GENESIS_DELAY"`
+			SlotMS      uint64 `yaml:"SLOT_DURATION_MS"`
+			SlotSeconds uint64 `yaml:"SECONDS_PER_SLOT"`
+		}
+		p := filepath.Join(dir, "network-config", "config.yaml")
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return fmt.Errorf("forky: %w; run devnetctl genesis", err)
+		}
+		if err := yaml.Unmarshal(raw, &c); err != nil {
+			return fmt.Errorf("%s: %w", p, err)
+		}
+		in.GenesisTime, in.SecondsPerSlot, in.SlotsPerEpoch = c.MinGenesis+c.Delay, c.SlotSeconds, 32
+		if c.SlotMS > 0 {
+			in.SecondsPerSlot = c.SlotMS / 1000
+		}
+		if c.Preset == "minimal" {
+			in.SlotsPerEpoch = 8
+		}
+	}
+	files, err := render.Tooling(devnets.Tooling, n, in)
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}

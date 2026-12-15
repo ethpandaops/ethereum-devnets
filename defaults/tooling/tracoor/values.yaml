@@ -1,0 +1,83 @@
+# Shared values for every network's tracoor, from glamsterdam-devnet-8's.
+# devnetctl render adds the ingress host, the store path <network>/tracoor,
+# where the network's genesis config sits in this repo (shown in the UI's
+# setup commands), the latest fork for zcli, and an agent per node. The
+# Postgres and R2 credentials are shared ones from core ArgoCD's
+# devnets.enc.yaml.
+tracoor-single:
+  fullnameOverride: tracoor
+  image:
+    repository: ethpandaops/tracoor
+    tag: 0.1.2-debian
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 1000m
+      memory: 4Gi
+    limits:
+      cpu: 2000m
+      memory: 8Gi
+  ingress:
+    http:
+      enabled: true
+      className: traefik-devnets
+      annotations:
+        ethpandaops.io/exposure: public
+        traefik.ingress.kubernetes.io/router.middlewares: traefik-devnets-pandamenu@kubernetescrd
+  postgresql:
+    enabled: true
+    fullnameOverride: tracoor-postgresql
+    image:
+      registry: docker.io
+      repository: bitnamilegacy/postgresql
+      tag: 16.4.0-debian-12-r2
+    auth:
+      username: <path:/secrets/services/services.enc.yaml#tracoor | jsonPath {.postgres.devnets.username}>
+      password: <path:/secrets/services/services.enc.yaml#tracoor | jsonPath {.postgres.devnets.password}>
+    primary:
+      persistence:
+        enabled: true
+        size: 20Gi
+      resources:
+        requests:
+          cpu: 1000m
+          memory: 2Gi
+        limits:
+          cpu: 2000m
+          memory: 4Gi
+  config:
+    shared:
+      metricsAddr: :9091
+      logging: debug
+      indexer:
+        address: localhost:8081
+      store:
+        type: s3
+        config:
+          region: us-east-1
+          endpoint: https://<path:/secrets/services/services.enc.yaml#cloudflare | jsonPath {.account_ids.ethdevops}>.r2.cloudflarestorage.com/ethpandaops-devnet-dumpster
+          prefer_urls: true
+          access_key: <path:/secrets/services/services.enc.yaml#cloudflare | jsonPath {.r2.devnets.access_key_id}>
+          access_secret: <path:/secrets/services/services.enc.yaml#cloudflare | jsonPath {.r2.devnets.secret_access_key}>
+    server:
+      addr: :8081
+      gatewayAddr: :8080
+      pprofAddr: :6060
+      preStopSleepSeconds: 1
+      ntpServer: time.google.com
+      persistence: {}
+      services:
+        indexer:
+          retention:
+            beaconStates: 100h
+            executionBlockTraces: 100h
+            beaconBlocks: 100h
+            executionPayloadEnvelopes: 100h
+      ethereum:
+        tools:
+          ncli:
+            repository: registry-1.docker.io/status-im/nimbus-eth2
+            branch: unstable
+          lcli:
+            repository: registry-1.docker.io/ethpandaops/lighthouse
+            branch: unstable

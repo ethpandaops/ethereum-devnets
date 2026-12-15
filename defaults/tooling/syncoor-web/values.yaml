@@ -1,0 +1,30 @@
+# Shared values for every network's syncoor-web, from glamsterdam-devnet-8's.
+# network.yaml's syncoor entry deploys it. devnetctl render adds the ingress host and the UI's config, which lists the result
+# directories syncoor runs write for the network.
+syncoor-web:
+  fullnameOverride: syncoor-web
+  controllers:
+    main:
+      containers:
+        main:
+          image:
+            repository: ghcr.io/ethpandaops/syncoor-web
+            tag: master
+            pullPolicy: Always
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+  configMaps:
+    config:
+      enabled: true
+  ingress:
+    main:
+      className: traefik-devnets
+      enabled: true
+      annotations:
+        ethpandaops.io/exposure: public
+        traefik.ingress.kubernetes.io/router.middlewares: traefik-devnets-pandamenu@kubernetescrd

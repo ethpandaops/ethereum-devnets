@@ -1,0 +1,22 @@
+# Shared values for every network's buildoor overview, from
+# glamsterdam-devnet-8's. devnetctl render adds the ingress host and each
+# builder's API, at api-<host>.srv.<network>.
+buildoor-overview:
+  fullnameOverride: buildoor-overview
+  image:
+    repository: registry-1.docker.io/ethpandaops/buildoor
+    tag: main-latest
+    pullPolicy: Always
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+  ingress:
+    enabled: true
+    className: traefik-devnets
+    annotations:
+      ethpandaops.io/exposure: public
+      traefik.ingress.kubernetes.io/router.middlewares: traefik-devnets-pandamenu@kubernetescrd

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: forkmon
+description: forkmon, which shows whether the nodes agree on the head
+type: application
+version: 0.1.0
+dependencies:
+  - name: forkmon
+    repository: https://ethpandaops.github.io/ethereum-helm-charts
+    version: 0.1.5

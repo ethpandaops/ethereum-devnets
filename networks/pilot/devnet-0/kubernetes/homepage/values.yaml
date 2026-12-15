@@ -36,9 +36,11 @@ testnet-homepage:
                 checkpointSyncUrl: https://checkpoint-sync.pilot-devnet-0.ethpandaops.io
                 doraUrl: https://dora.pilot-devnet-0.ethpandaops.io
                 faucetUrl: https://faucet.pilot-devnet-0.ethpandaops.io
+                forkmonUrl: https://forkmon.pilot-devnet-0.ethpandaops.io
                 github: https://github.com/ethpandaops/ethereum-devnets/tree/master/networks/pilot/devnet-0
                 rpcUrl: https://rpc.pilot-devnet-0.ethpandaops.io
                 spamoorUrl: https://spamoor.pilot-devnet-0.ethpandaops.io
+                syncoorUrl: https://syncoor.pilot-devnet-0.ethpandaops.io
                 upgradoorUrl: https://upgradoor.pilot-devnet-0.ethpandaops.io
             links:
                 - dataLookup: github
@@ -59,6 +61,10 @@ testnet-homepage:
                   name: Checkpoint Sync
                 - dataLookup: upgradoorUrl
                   name: Upgradoor
+                - dataLookup: syncoorUrl
+                  name: Syncoor
+                - dataLookup: forkmonUrl
+                  name: Forkmon
             logo:
                 enabled: false
                 url: https://i.imgur.com/M0gEdpw.png

@@ -1,0 +1,31 @@
+# Shared values for every network's syncoor-server, from glamsterdam-devnet-8's.
+# network.yaml's syncoor entry deploys it. devnetctl render adds the ingress host and the API's auth token (syncoor + the nodes' shared login).
+syncoor-server:
+  fullnameOverride: syncoor-server
+  controllers:
+    main:
+      containers:
+        main:
+          image:
+            repository: ghcr.io/ethpandaops/syncoor
+            tag: master
+            pullPolicy: Always
+          envFrom:
+          - secretRef:
+              identifier: secretenv
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 400m
+              memory: 512Mi
+  secrets:
+    secretenv:
+      enabled: true
+  ingress:
+    main:
+      className: traefik-devnets
+      annotations:
+        ethpandaops.io/exposure: public
+      enabled: true

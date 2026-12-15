@@ -168,6 +168,24 @@ func Parse(path string, raw []byte) (*Network, error) {
 	return &n, nil
 }
 
+// toolCharts are the tools that deploy as several charts, each its own
+// ArgoCD app: syncoor's two app-template charts can't share one release.
+var toolCharts = map[string][]string{"syncoor": {"syncoor-server", "syncoor-web"}}
+
+// Charts are the charts devnetctl render writes under kubernetes/: config,
+// always, and each tool's charts, in tooling order.
+func (n *Network) Charts() []string {
+	out := []string{"config"}
+	for _, t := range n.Tooling {
+		if c, ok := toolCharts[t]; ok {
+			out = append(out, c...)
+		} else {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 func (n *Network) check(path string, d *Defaults) []string {
 	var problems []string
 	add := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
@@ -198,12 +216,12 @@ func (n *Network) check(path string, d *Defaults) []string {
 	// Core ArgoCD names each tool's app services-<family>-<name>-<tool>
 	// (ethPandaOps core-cluster/terraform/argocd.tf) and renders it as the
 	// Helm release of that name, which Helm caps at 53 characters.
-	for _, t := range append([]string{"config"}, n.Tooling...) {
+	for _, t := range n.Charts() {
 		if app := "services-" + n.Name + "-" + t; len(app) > 53 {
 			add("tooling: ArgoCD app %s is %d characters, over Helm's 53; shorten the network name", app, len(app))
 		}
 	}
-	for _, t := range n.Tooling {
+	for _, t := range n.Charts() {
 		if _, err := fs.Stat(devnets.Tooling, "defaults/tooling/"+t+"/values.yaml"); err != nil {
 			add("tooling: devnetctl can't render %s yet; it has no defaults/tooling/%s", t, t)
 		}

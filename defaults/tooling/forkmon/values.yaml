@@ -1,0 +1,30 @@
+# Shared values for every network's forkmon, from glamsterdam-devnet-8's.
+# devnetctl render adds the ingress host, the network name and every node's
+# RPC endpoint. config is a template the chart fills in; templates/
+# debug-deny.yaml blocks /debug.
+forkmon:
+  fullnameOverride: forkmon
+  image:
+    repository: registry-1.docker.io/skylenet/nodemonitor
+    tag: darkmode
+    pullPolicy: IfNotPresent
+  ingress:
+    enabled: true
+    className: traefik-devnets
+    annotations:
+      ethpandaops.io/exposure: public
+      traefik.ingress.kubernetes.io/router.middlewares: traefik-devnets-pandamenu@kubernetescrd
+  config: |
+    # How often to reload data from the nodes
+    reload_interval = "10s"
+    # If specified, a http server will serve static content here
+    server_address = "0.0.0.0:{{ .Values.httpPort}}"
+    # Shown in the document title, if specified
+    chain_name="{{ .Values.network }}"
+    # Local or non third party connection require rpc kind
+    {{- range .Values.endpoints }}
+    [[clients]]
+      url  = {{ .addr | quote }}
+      name = {{ .name | quote }}
+      kind = "rpc"
+    {{- end }}

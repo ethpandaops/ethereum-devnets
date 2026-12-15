@@ -42,6 +42,9 @@ type ToolingInput struct {
 	// RepoPath is the network's directory in the repository, such as
 	// networks/pilot/devnet-0.
 	RepoPath string
+	// GenesisTime, SecondsPerSlot and SlotsPerEpoch come from the network's
+	// genesis config.yaml; forky needs them.
+	GenesisTime, SecondsPerSlot, SlotsPerEpoch uint64
 	// Overrides are the network's kubernetes/<tool>.yaml, merged last.
 	Overrides map[string]map[string]any
 }
@@ -53,12 +56,13 @@ type ToolingInput struct {
 // devnets.enc.yaml; nothing here reads a secret.
 func Tooling(defaults fs.FS, n *spec.Network, in ToolingInput) (map[string][]byte, error) {
 	sub := n.Name + "." + Domain
-	tools := append([]string{"config"}, n.Tooling...)
+	tools := n.Charts()
 	for name := range in.Overrides {
 		if !contains(tools, name) {
-			return nil, fmt.Errorf("kubernetes/%s.yaml: %s is not in tooling", name, name)
+			return nil, fmt.Errorf("kubernetes/%s.yaml: %s is not a chart of a listed tool", name, name)
 		}
 	}
+	syncoor := syncoorValues(n, sub)
 	values := map[string]map[string]any{
 		"config":         configValues(n, in, sub),
 		"dora":           doraValues(n, in, sub),
@@ -72,6 +76,12 @@ func Tooling(defaults fs.FS, n *spec.Network, in ToolingInput) (map[string][]byt
 		"dugtrio":        dugtrioValues(n, in, sub),
 		"faucet":         faucetValues(n, in, sub),
 		"faucet-agents":  faucetAgentsValues(n, in, sub),
+		"buildoor":       buildoorValues(in, sub),
+		"forkmon":        forkmonValues(n, in, sub),
+		"forky":          forkyValues(n, in, sub),
+		"tracoor":        tracoorValues(n, in, sub),
+		"syncoor-server": {"syncoor-server": syncoor["syncoor-server"]},
+		"syncoor-web":    {"syncoor-web": syncoor["syncoor-web"]},
 	}
 	out := map[string][]byte{}
 	for _, tool := range tools {
@@ -319,6 +329,8 @@ var homepageLinks = []struct{ tool, key, name, prefix string }{
 	{"spamoor", "spamoorUrl", "Spamoor", "spamoor"},
 	{"checkpointz", "checkpointSyncUrl", "Checkpoint Sync", "checkpoint-sync"},
 	{"upgradoor", "upgradoorUrl", "Upgradoor", "upgradoor"},
+	{"syncoor", "syncoorUrl", "Syncoor", "syncoor"},
+	{"forkmon", "forkmonUrl", "Forkmon", "forkmon"},
 }
 
 func homepageValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
@@ -428,6 +440,124 @@ func faucetAgentsValues(n *spec.Network, in ToolingInput, sub string) map[string
 		"faucetExplorerLink": f["faucetExplorerLink"],
 		"extraEnv":           []any{map[string]any{"name": "FAUCET_ETH_REST_WALLET_KEY", "value": privkey("secret_faucet_agents_rest_privkey")}},
 	}}
+}
+
+func buildoorValues(in ToolingInput, sub string) map[string]any {
+	var apis []any
+	for _, h := range clients(in.Hosts) {
+		if h.Builder {
+			apis = append(apis, "https://api-"+h.Name+".srv."+sub)
+		}
+	}
+	return map[string]any{"buildoor-overview": map[string]any{
+		"ingress": map[string]any{"hosts": ingressHosts("buildoor." + sub)},
+		"hosts":   apis,
+	}}
+}
+
+func forkmonValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
+	var endpoints []any
+	for _, h := range clients(in.Hosts) {
+		endpoints = append(endpoints, map[string]any{"name": h.Name, "addr": withAuth("rpc", h.Name, sub)})
+	}
+	return map[string]any{"forkmon": map[string]any{
+		"ingress":   map[string]any{"hosts": ingressHosts("forkmon." + sub)},
+		"network":   n.Name,
+		"endpoints": endpoints,
+	}}
+}
+
+func forkyValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
+	var sources []any
+	for _, h := range clients(in.Hosts) {
+		sources = append(sources, map[string]any{"name": h.Name, "type": "beacon_node", "config": map[string]any{
+			"address": withAuth("bn", h.Name, sub), "polling_interval": fmt.Sprintf("%ds", in.SecondsPerSlot),
+		}})
+	}
+	return map[string]any{"forky": map[string]any{
+		"ingress": map[string]any{"hosts": ingressHosts("forky." + sub)},
+		"config": map[string]any{"forky": map[string]any{
+			"store": map[string]any{"config": map[string]any{"key_prefix": n.Name + "/forky"}},
+			"ethereum": map[string]any{"network": map[string]any{"name": n.Name, "spec": map[string]any{
+				"seconds_per_slot": in.SecondsPerSlot, "slots_per_epoch": in.SlotsPerEpoch, "genesis_time": in.GenesisTime,
+			}}},
+			"sources": sources,
+		}},
+	}}
+}
+
+// latestFork is the last fork network.yaml schedules, such as gloas.
+func latestFork(n *spec.Network) string {
+	last := ""
+	for _, f := range genesis.Forks {
+		if _, ok := n.Genesis.Forks[f.Name]; ok {
+			last = f.Name
+		}
+	}
+	return last
+}
+
+func tracoorValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
+	var agents []any
+	for _, h := range clients(in.Hosts) {
+		agents = append(agents, map[string]any{"name": h.Name, "ethereum": map[string]any{
+			"overrideNetworkName": n.Name,
+			"beacon":              map[string]any{"nodeAddress": withAuth("bn", h.Name, sub)},
+			"execution": map[string]any{
+				"nodeAddress": withAuth("rpc", h.Name, sub), "traceDisableMemory": true, "traceDisableStack": true, "traceDisableStorage": true,
+			},
+		}})
+	}
+	return map[string]any{"tracoor-single": map[string]any{
+		"ingress": map[string]any{"http": map[string]any{"hosts": ingressHosts("tracoor." + sub)}},
+		"config": map[string]any{
+			"shared": map[string]any{"store": map[string]any{"config": map[string]any{"bucket_name": n.Name + "/tracoor"}}},
+			"server": map[string]any{"ethereum": map[string]any{
+				"config": map[string]any{"repository": "ethpandaops/ethereum-devnets", "branch": "master", "path": in.RepoPath + "/config/network-config"},
+				"tools":  map[string]any{"zcli": map[string]any{"fork": latestFork(n)}},
+			}},
+			"agents": agents,
+		},
+	}}
+}
+
+// syncoorHosts is an app-template ingress host routed to the main service.
+func syncoorHosts(host string) []any {
+	return []any{map[string]any{"host": host, "paths": []any{map[string]any{
+		"path": "/", "pathType": "Prefix", "service": map[string]any{"identifier": "main", "port": "http"},
+	}}}}
+}
+
+// syncoorRuns are the result directories syncoor runs write per network, as
+// on glamsterdam-devnet-8: the suffix and how the UI labels it.
+var syncoorRuns = []struct{ name, label, suffix string }{
+	{"cl-full-checkpoint-sync", "CL Fullnode + CL Checkpoint Sync", ""},
+	{"cl-super-checkpoint-sync", "CL Supernode + CL Checkpoint Sync", "-clsupernode"},
+	{"cl-full-genesis-sync", "CL Fullnode + CL Genesis Sync", "-clcheckpointsyncdisabled"},
+	{"cl-super-genesis-sync", "CL Supernode + CL Genesis Sync", "-clsupernode-clcheckpointsyncdisabled"},
+}
+
+func syncoorValues(n *spec.Network, sub string) map[string]any {
+	var dirs []any
+	for _, r := range syncoorRuns {
+		dirs = append(dirs, map[string]any{"name": r.name, "displayName": r.label, "url": "https://syncoor-data.ethpandaops.io/devnets/" + n.Name + r.suffix})
+	}
+	cfg, _ := json.MarshalIndent(map[string]any{
+		"directories":         dirs,
+		"syncoorApiEndpoints": []any{map[string]any{"name": "Syncoor", "url": "https://syncoor-api." + sub}},
+	}, "", "  ")
+	return map[string]any{
+		"syncoor-server": map[string]any{
+			"secrets": map[string]any{"secretenv": map[string]any{"stringData": map[string]any{
+				"AUTH_TOKEN": "syncoor" + auth("name") + ":" + auth("password"),
+			}}},
+			"ingress": map[string]any{"main": map[string]any{"hosts": syncoorHosts("syncoor-api." + sub)}},
+		},
+		"syncoor-web": map[string]any{
+			"configMaps": map[string]any{"config": map[string]any{"data": map[string]any{"config.json": string(cfg) + "\n"}}},
+			"ingress":    map[string]any{"main": map[string]any{"hosts": syncoorHosts("syncoor." + sub)}},
+		},
+	}
 }
 
 // merge deep-merges over into base: maps merge key by key, anything else in
