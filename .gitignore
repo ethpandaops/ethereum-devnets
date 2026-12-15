@@ -3,3 +3,5 @@
 *.tfstate.*
 *.tfplan
 /dist/
+# Plaintext the VS Code SOPS extension writes next to an open secrets file.
+.decrypted~*
