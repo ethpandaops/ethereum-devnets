@@ -58,7 +58,7 @@ ethereum-devnets/
 ├── defaults/
 │   ├── images.yaml             default image per client and tool
 │   ├── clients/                vars per client role, like today's group_vars/geth.yaml
-│   ├── tooling/                one file per tool: its containers, files, and secret names
+│   ├── tooling/                one chart per Kubernetes tool: Chart.yaml, vendored dependency, shared values
 │   └── secrets.yaml            which tool needs which secret
 ├── ansible/                    node playbook: OS play and container play, from ethpandaops.general
 │   ├── playbook.yaml
@@ -74,7 +74,7 @@ ethereum-devnets/
 │       ├── infra/main.tf       thin root module: backend, state encryption, shared module ref
 │       ├── secrets.sops.yaml   encrypted to team and CI only
 │       ├── config/             generated: config.yaml, genesis.json, bootnodes, file hashes
-│       ├── kubernetes/         generated tooling values for ArgoCD
+│       ├── kubernetes/         generated charts for ArgoCD, one per tool; <tool>.yaml overrides
 │       └── reports/            launch notes and incident write-ups (today's md/)
 ├── .agents/skills/             create a devnet, bump a client, debug peering
 └── .github/workflows/
@@ -355,9 +355,9 @@ Two ArgoCD setups discover devnet repos by name today, and both expect the old l
 `ethereum-devnets` matches the name pattern, but nothing else fits: its class would be "ethereum", its charts sit under `networks/<family>/<name>/kubernetes/`, and it has no `ansible/` directory. The changes:
 
 - **Core:** add the repo to `discoveryExclude` in `shared/devnets.yaml`, and add a second ApplicationSet that reads `networks/*/*/kubernetes/*/Chart.yaml` and deploys to a namespace named after the network, such as `bogota-devnet-3`. The `devnets` project needs no change: its `sourceRepos` glob already covers the repo, and its namespace patterns (`*-devnet-*`, `*-sepsf-*`, `*-msf-*`, `*-pbt-*`, `*-hsf-*`) are also the names traefik-devnets serves.
-- **Core:** add a render sidecar for this repo only, with its own PQ age key. It runs `sops` 3.12.1 or later, then `helm template`. The current plugin is argocd-vault-plugin v1.18.1, its latest release (June 2024), which bundles SOPS 3.7.3 and age 1.0.0 and can't decrypt PQ files. A separate sidecar leaves the live repos on the plugin they use now.
+- **Core:** render with the existing `argocd-vault-plugin-helm-devnets` sidecar. Its argocd-vault-plugin bundles SOPS 3.7.3 and can't parse PQ keys, so the one secret the charts need, the nodes' shared nginx login, sits in each network's `kubernetes.sops.yaml`, which also lists that sidecar's classic X25519 key, the same exception as `ingress.sops.yaml`. A PQ render sidecar can replace it once the charts need more secrets.
 - **Platform:** add the repo to `excludeRepositories`, and add a generator that reads `networks/*/*/kubernetes/config/values.yaml`, plus a rendered `config/images.yaml` where the archive pair reads today's `ansible/inventories/<dir>/group_vars/all/images.yaml`. ClickHouse grants still need each family's database prefix added by hand, as they do now.
-- **This repo:** chart secrets live in `networks/<family>/<name>/kubernetes/secrets.sops.yaml`, encrypted to the new sidecar's key, in place of today's per-repo `kubernetes/secrets.sops.yaml`.
+- **This repo:** `devnetctl render` writes `networks/<family>/<name>/kubernetes/<tool>/` for `config` and every tool in `network.yaml`'s `tooling:`, from `defaults/tooling/<tool>/` (chart, vendored dependency, shared values) plus what it derives from the spec: hosts, endpoints, URLs and the upgradoor signer key. A network's `kubernetes/<tool>.yaml` overrides those values. Shared service credentials stay `<path:...>` references into core's `devnets.enc.yaml`. `config.<network>` proxies to the public bucket, where the deploy job's `devnetctl publish` puts the genesis files, bootnode lists and `validator-ranges.json`.
 
 The existing ApplicationSets keep serving glamsterdam and the other live repos unchanged; the exclusions only stop them from misreading the new repo.
 

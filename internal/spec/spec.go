@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -194,6 +195,11 @@ func (n *Network) check(path string, d *Defaults) []string {
 		}
 	}
 	n.checkValidators(add)
+	for _, t := range n.Tooling {
+		if _, err := fs.Stat(devnets.Tooling, "defaults/tooling/"+t+"/values.yaml"); err != nil {
+			add("tooling: devnetctl can't render %s yet; it has no defaults/tooling/%s", t, t)
+		}
+	}
 	for name := range n.Images {
 		if _, ok := d.Images.Clients[name]; ok {
 			continue

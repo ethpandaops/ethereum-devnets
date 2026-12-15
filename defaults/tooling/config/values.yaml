@@ -1,0 +1,6 @@
+# Shared values for every network's config chart. devnetctl render adds
+# network, chainId, domain and config.files, which proxy to the files the
+# deploy job publishes under <network>/ in the public bucket.
+ingressClassName: traefik-devnets
+config:
+  enabled: true

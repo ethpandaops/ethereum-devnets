@@ -150,6 +150,23 @@ jobs:
             echo "- \`$n\`: revision \`$rev\`" >> "$GITHUB_STEP_SUMMARY"
           done
 
+      # What config.<network> serves: genesis files, bootnode lists and
+      # validator ranges. None of it is secret.
+      - name: Publish network files
+        if: steps.pick.outputs.networks != ''
+        env:
+          NETWORKS: ${{ steps.pick.outputs.networks }}
+          DEVNET_BUCKET: ethereum-devnets-public
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_PUBLIC_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_PUBLIC_SECRET_ACCESS_KEY }}
+        run: |
+          set -eu
+          for n in $NETWORKS; do
+            if [ -d "$(dirname "$n")/config/network-config" ]; then
+              devnetctl publish "$n"
+            fi
+          done
+
       - name: Remove secrets
         if: always()
         run: rm -rf "$RUNNER_TEMP/secrets" "$RUNNER_TEMP/dist"

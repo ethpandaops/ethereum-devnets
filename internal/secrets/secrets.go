@@ -38,32 +38,52 @@ func Load(path string) (map[string]any, error) {
 // else may go in it, and these may go nowhere else.
 var IngressSecrets = []string{"secret_loki", "secret_prometheus_remote_write"}
 
-// LoadNetwork decrypts the network's secrets.sops.yaml in dir and, when it
-// exists, its ingress.sops.yaml, and merges them.
+// KubernetesSecrets are the only keys of a network's kubernetes.sops.yaml:
+// the nodes' shared nginx login, which the network's Kubernetes tooling
+// also uses to reach their beacon and RPC endpoints. Core ArgoCD's devnet
+// plugin reads that file, so nothing else may go in it.
+var KubernetesSecrets = []string{"secret_nginx_shared_basic_auth"}
+
+// sharedFiles are the files besides secrets.sops.yaml that another system
+// also decrypts, with the only keys each may hold.
+var sharedFiles = []struct {
+	name, reader string
+	keys         []string
+}{
+	{"ingress.sops.yaml", "platform", IngressSecrets},
+	{"kubernetes.sops.yaml", "core ArgoCD", KubernetesSecrets},
+}
+
+// LoadNetwork decrypts the network's secrets.sops.yaml in dir and, when they
+// exist, its ingress.sops.yaml and kubernetes.sops.yaml, and merges them.
 func LoadNetwork(dir string) (map[string]any, error) {
 	path := filepath.Join(dir, "secrets.sops.yaml")
 	all, err := Load(path)
 	if err != nil {
 		return nil, err
 	}
-	for _, k := range IngressSecrets {
-		if _, ok := all[k]; ok {
-			return nil, fmt.Errorf("%s: %s belongs in ingress.sops.yaml", path, k)
+	for _, f := range sharedFiles {
+		for _, k := range f.keys {
+			if _, ok := all[k]; ok {
+				return nil, fmt.Errorf("%s: %s belongs in %s", path, k, f.name)
+			}
 		}
 	}
-	ingressPath := filepath.Join(dir, "ingress.sops.yaml")
-	if _, err := os.Stat(ingressPath); os.IsNotExist(err) {
-		return all, nil
-	}
-	ingress, err := Load(ingressPath)
-	if err != nil {
-		return nil, err
-	}
-	for k, v := range ingress {
-		if !slices.Contains(IngressSecrets, k) {
-			return nil, fmt.Errorf("%s: %s doesn't belong here; platform can read this file", ingressPath, k)
+	for _, f := range sharedFiles {
+		p := filepath.Join(dir, f.name)
+		if _, err := os.Stat(p); os.IsNotExist(err) {
+			continue
 		}
-		all[k] = v
+		vals, err := Load(p)
+		if err != nil {
+			return nil, err
+		}
+		for k, v := range vals {
+			if !slices.Contains(f.keys, k) {
+				return nil, fmt.Errorf("%s: %s doesn't belong here; %s can read this file", p, k, f.reader)
+			}
+			all[k] = v
+		}
 	}
 	return all, nil
 }

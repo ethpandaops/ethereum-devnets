@@ -1,0 +1,72 @@
+# Shared values for every network's upgradoor controller, from
+# glamsterdam-devnet-8's. upgradoor.config is the controller's config file;
+# devnetctl render adds the network's name, URLs, beacon endpoints and signer
+# public key to it, then writes it as the string the chart takes.
+#
+# The controller seed is the one every devnet shares: agents pin its public
+# key through the upgradoor_agent role's default.
+upgradoor:
+  fullnameOverride: upgradoor
+  image:
+    repository: ghcr.io/ethpandaops/upgradoor
+    tag: master-latest
+    pullPolicy: Always
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  controllerSeed: "<path:/secrets/services/services.enc.yaml#upgradoor | jsonPath {.controller_seed}>"
+  registry:
+    auth: >-
+      {"auths": {"https://index.docker.io/v1/": {"username": "<path:/secrets/services/services.enc.yaml#upgradoor | jsonPath {.dockerhub_user}>",
+      "password": "<path:/secrets/services/services.enc.yaml#upgradoor | jsonPath {.dockerhub_token}>"}}}
+
+  # File paths are the chart's mounts.
+  config:
+    server:
+      listen: ":8080"
+      trustForwardedHeaders: true
+    agents:
+      controllerSeedFile: /etc/upgradoor/controller-seed/seed
+    ui:
+      # The UI includes the menu itself; its Content-Security-Policy admits the menu's data.
+      script: https://pandamenu.ethpandaops.io/panda-menu-1.0.1.js
+      scriptIntegrity: sha384-icGX6g6CzB0tqlhDc6Su4c6IPVbcbUvfM3xjbbFYsYBwuZR79WkmOxDhGEPfmyn2
+      origins:
+        - https://ethpandaops-platform-production-cartographoor.ams3.digitaloceanspaces.com
+      pprof: false
+    images:
+      registryAuthFile: /etc/upgradoor/registry-auth/config.json
+    store:
+      dataDir: /data
+      auditRetention: "0s"
+      sshLoginRetention: "0s"
+    deployWindow: "24h"
+    settingDefaults:
+      actionPolicies:
+        security-upgrades: auto
+      hostStaleAfter: 10m
+      leaseTtl: 1h
+      maxIndependentPercent: 25
+      maxLeasedPercent: 10
+      maxUnavailablePercent: 10
+      minParticipationPercent: 90
+      policyImage: auto
+      policyKinds: {}
+      policyPackages: auto
+      policyReboot: auto
+      readinessTimeout: 1h
+
+  persistence:
+    enabled: true
+    size: 1Gi
+
+  ingress:
+    enabled: true
+    className: traefik-devnets
+    annotations:
+      ethpandaops.io/exposure: "public"

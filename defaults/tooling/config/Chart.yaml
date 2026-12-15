@@ -1,0 +1,5 @@
+apiVersion: v2
+name: config
+description: config.<network>, which serves the network's genesis files and validator ranges from the public bucket
+type: application
+version: 0.1.0

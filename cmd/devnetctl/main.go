@@ -51,6 +51,7 @@ const usage = `usage: devnetctl <validate|render> <network.yaml>...
        devnetctl keygen [-out dist] <network.yaml>
        devnetctl bundle [-out dist] [-signing-key path] [-revision id] [-applier-dir dir] <network.yaml>
        devnetctl sync <pull|push> [-out dist] <network.yaml>
+       devnetctl publish <network.yaml>
        devnetctl put <key> <file>
        devnetctl secrets init [-from other.sops.yaml] <network.yaml>
        devnetctl signing-key <path>
@@ -155,7 +156,7 @@ func main() {
 	fs.StringVar(&bo.applierDir, "applier-dir", "", "bundle: directory with devnet-applier-linux-{amd64,arm64}, which nodes update to")
 	fs.Parse(os.Args[2:])
 	paths := fs.Args()
-	if (cmd != "validate" && cmd != "render" && cmd != "genesis" && cmd != "infra-plan" && cmd != "infra-apply" && cmd != "bundle" && cmd != "keygen" && cmd != "sync-pull" && cmd != "sync-push") || len(paths) == 0 {
+	if (cmd != "validate" && cmd != "render" && cmd != "genesis" && cmd != "infra-plan" && cmd != "infra-apply" && cmd != "bundle" && cmd != "keygen" && cmd != "sync-pull" && cmd != "sync-push" && cmd != "publish") || len(paths) == 0 {
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
 	}
@@ -208,6 +209,8 @@ func run(cmd, path string, d *spec.Defaults, delay time.Duration, envFile string
 		return runSyncPush(context.Background(), c, n, bo.out)
 	case "bundle":
 		return runBundle(n, d, path, dir, bo)
+	case "publish":
+		return runPublish(context.Background(), n, d, dir)
 	case "infra-plan", "infra-apply":
 		if err := writeYAML(filepath.Join(dir, "hosts.yaml"), "render", map[string]any{"network": n.Name, "hosts": render.Hosts(n, d)}); err != nil {
 			return err
@@ -235,7 +238,7 @@ func runRender(n *spec.Network, d *spec.Defaults, path, dir string) error {
 		return err
 	}
 	fmt.Printf("%s: %d hosts\n", filepath.Join(dir, "inventory.yaml"), len(hosts))
-	return nil
+	return renderTooling(n, hosts, path, dir)
 }
 
 // buildInventory renders the network's Ansible inventory. When an input from
@@ -260,23 +263,15 @@ func buildInventory(n *spec.Network, d *spec.Defaults, path, dir string) (map[st
 	if err := yaml.Unmarshal(raw, &bn); err != nil {
 		return nil, nil, "", fmt.Errorf("%s: %w", filepath.Join(dir, "bootnodes.yaml"), err)
 	}
-	var up struct {
-		SignerPublicKey string `yaml:"signer_public_key"`
-	}
-	raw, err = os.ReadFile(filepath.Join(dir, "upgradoor.yaml"))
-	if os.IsNotExist(err) {
-		return nil, nil, "no upgradoor.yaml yet; run devnetctl genesis", nil
-	} else if err != nil {
-		return nil, nil, "", err
-	}
-	if err := yaml.Unmarshal(raw, &up); err != nil || up.SignerPublicKey == "" {
-		return nil, nil, "", fmt.Errorf("%s: no signer_public_key", filepath.Join(dir, "upgradoor.yaml"))
+	signer, missing, err := readSigner(dir)
+	if missing != "" || err != nil {
+		return nil, nil, missing, err
 	}
 	gv, err := loadGroupVars(path)
 	if err != nil {
 		return nil, nil, "", err
 	}
-	inv, err := render.Inventory(n, d, hosts, in, bn.Bootnodes, up.SignerPublicKey, gv, render.HTTPSources(coredevsURL))
+	inv, err := render.Inventory(n, d, hosts, in, bn.Bootnodes, signer, gv, render.HTTPSources(coredevsURL))
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("%s: %w", path, err)
 	}
@@ -284,6 +279,25 @@ func buildInventory(n *spec.Network, d *spec.Defaults, path, dir string) (map[st
 		return nil, nil, "", err
 	}
 	return inv, in, "", nil
+}
+
+// readSigner reads the upgradoor signer public key genesis wrote to
+// config/upgradoor.yaml.
+func readSigner(dir string) (signer, missing string, err error) {
+	var up struct {
+		SignerPublicKey string `yaml:"signer_public_key"`
+	}
+	p := filepath.Join(dir, "upgradoor.yaml")
+	raw, err := os.ReadFile(p)
+	if os.IsNotExist(err) {
+		return "", "no upgradoor.yaml yet; run devnetctl genesis", nil
+	} else if err != nil {
+		return "", "", err
+	}
+	if err := yaml.Unmarshal(raw, &up); err != nil || up.SignerPublicKey == "" {
+		return "", "", fmt.Errorf("%s: no signer_public_key", p)
+	}
+	return up.SignerPublicKey, "", nil
 }
 
 // loadGroupVars reads the shared ansible/group_vars and the network's

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: upgradoor
+description: upgradoor's controller, which gates image rolls, package upgrades and reboots on the network's nodes
+type: application
+version: 0.1.0
+dependencies:
+  - name: upgradoor
+    repository: https://ethpandaops.github.io/ethereum-helm-charts
+    version: 0.2.0

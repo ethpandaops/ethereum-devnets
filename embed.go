@@ -3,7 +3,7 @@
 // schema and defaults.
 package devnets
 
-import _ "embed"
+import "embed"
 
 //go:embed schema/network.schema.json
 var Schema []byte
@@ -13,3 +13,9 @@ var DefaultImages []byte
 
 //go:embed defaults/clouds.yaml
 var DefaultClouds []byte
+
+// Tooling holds each Kubernetes tool's chart and shared values, which
+// devnetctl render completes for every network that lists the tool.
+//
+//go:embed defaults/tooling
+var Tooling embed.FS

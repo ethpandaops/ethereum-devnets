@@ -25,6 +25,8 @@ validators:
   teku-besu-1: [700-850]
   lodestar-reth-1: [850-950]
   lighthouse-geth-3: [950-1000]
+# Kubernetes tools; devnetctl render always adds config.<network>.
+tooling: [dora, upgradoor]
 # Gloas-capable releases, as glamsterdam-devnet-8 runs them. All are
 # multi-arch, for the arm64 node.
 images:
