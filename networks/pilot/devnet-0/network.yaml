@@ -15,6 +15,7 @@ nodes:
   lighthouse-geth-1: {cloud: digitalocean, validators: [0-250]}
   lighthouse-geth-2: {cloud: digitalocean, validators: [250-500]}
   lighthouse-geth-3: {validators: [950-1000]}
+  lighthouse-geth-4: {cloud: digitalocean}
   prysm-nethermind-1: {validators: [500-700]}
   teku-besu-1: {validators: [700-850]}
   lodestar-reth-1: {arch: arm64, regions: [fsn1], validators: [850-950]}

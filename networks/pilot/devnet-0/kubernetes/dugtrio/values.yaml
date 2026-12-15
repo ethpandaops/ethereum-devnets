@@ -15,6 +15,8 @@ dugtrio:
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-2.srv.pilot-devnet-0.ethpandaops.io
         - name: lighthouse-geth-3
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-3.srv.pilot-devnet-0.ethpandaops.io
+        - name: lighthouse-geth-4
+          url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-4.srv.pilot-devnet-0.ethpandaops.io
         - name: lodestar-reth-1
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io
         - name: nimbus-ethrex-1

@@ -69,6 +69,14 @@ hosts:
       el: geth
       supernode: false
       validators: 950-1000
+    - name: lighthouse-geth-4
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: blr1
+      arch: amd64
+      cl: lighthouse
+      el: geth
+      supernode: false
     - name: lodestar-reth-1
       group: lodestar-reth
       cloud: hetzner

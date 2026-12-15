@@ -499,6 +499,71 @@ all:
                     ipv6: 2a01:4f8:1c16:7b95::1
                     validator_keys_expected_range: 950-1000
                     validator_keys_local_dir: /var/lib/devnet/validator_keys
+                lighthouse-geth-4:
+                    ansible_host: 168.144.156.126
+                    arch: amd64
+                    bootstrap_default_user_authorized_keys_github_all:
+                        - barnabasbusa
+                        - parithosh
+                        - pk910
+                        - qu0b
+                        - samcm
+                        - savid
+                        - skylenet
+                    bootstrap_default_user_authorized_keys_github_team_cl:
+                        - AgeManning
+                        - andyfeili
+                        - antiCoderX
+                        - antondlr
+                        - CarlosAlegreUr
+                        - cchen007
+                        - chong-he
+                        - dapplion
+                        - dknopik
+                        - EBhub
+                        - EllipticPoint
+                        - EncryptedPasta
+                        - eserilev
+                        - ethDreamer
+                        - gnattishness
+                        - grng3r
+                        - hopinheimer
+                        - jimmygchen
+                        - jking-aus
+                        - jokrsec
+                        - jxs
+                        - kirk-baird
+                        - knapsy
+                        - kree-dotcom
+                        - lmnzx
+                        - macladson
+                        - michaelsproul
+                        - paulhauner
+                        - pawanjay176
+                        - petarjuki7
+                        - realbigsean
+                        - robmcl4
+                        - shane-moore
+                        - sonicskye
+                        - thunderwoood
+                        - ToonVanHove
+                        - yahiachaabane
+                        - Yue-Zhou1
+                        - Zacholme7
+                        - zedt3ster
+                    bootstrap_default_user_authorized_keys_github_team_el:
+                        - gballet
+                        - jrhea
+                        - lightclient
+                        - MariusVanDerWijden
+                        - rjl493456442
+                    cloud: digitalocean
+                    cloud_region: blr1
+                    eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
+                    ethereum_node_cl_supernode_enabled: false
+                    ethereum_node_cl_validator_enabled: false
+                    ipv6: 2400:6180:100:d0:0:1:e781:f001
+                    validator_keys_local_dir: /var/lib/devnet/validator_keys
         lodestar:
             children:
                 lodestar_reth: {}

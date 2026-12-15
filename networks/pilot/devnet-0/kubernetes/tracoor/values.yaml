@@ -64,6 +64,16 @@ tracoor-single:
               name: lighthouse-geth-3
             - ethereum:
                 beacon:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-4.srv.pilot-devnet-0.ethpandaops.io
+                execution:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-4.srv.pilot-devnet-0.ethpandaops.io
+                    traceDisableMemory: true
+                    traceDisableStack: true
+                    traceDisableStorage: true
+                overrideNetworkName: pilot-devnet-0
+              name: lighthouse-geth-4
+            - ethereum:
+                beacon:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io
                 execution:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io

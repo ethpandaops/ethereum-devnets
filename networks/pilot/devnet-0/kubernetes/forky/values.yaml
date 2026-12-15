@@ -43,6 +43,11 @@ forky:
                   name: lighthouse-geth-3
                   type: beacon_node
                 - config:
+                    address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-4.srv.pilot-devnet-0.ethpandaops.io
+                    polling_interval: 12s
+                  name: lighthouse-geth-4
+                  type: beacon_node
+                - config:
                     address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io
                     polling_interval: 12s
                   name: lodestar-reth-1

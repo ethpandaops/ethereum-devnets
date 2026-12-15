@@ -41,6 +41,9 @@ dora:
           name: lighthouse-geth-3
           url: https://bn-lighthouse-geth-3.srv.pilot-devnet-0.ethpandaops.io
         - authGroup: pandaops
+          name: lighthouse-geth-4
+          url: https://bn-lighthouse-geth-4.srv.pilot-devnet-0.ethpandaops.io
+        - authGroup: pandaops
           name: lodestar-reth-1
           url: https://bn-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io
         - authGroup: pandaops
@@ -81,6 +84,9 @@ dora:
         - authGroup: pandaops
           name: lighthouse-geth-3
           url: https://rpc-lighthouse-geth-3.srv.pilot-devnet-0.ethpandaops.io
+        - authGroup: pandaops
+          name: lighthouse-geth-4
+          url: https://rpc-lighthouse-geth-4.srv.pilot-devnet-0.ethpandaops.io
         - authGroup: pandaops
           name: lodestar-reth-1
           url: https://rpc-lodestar-reth-1.srv.pilot-devnet-0.ethpandaops.io
