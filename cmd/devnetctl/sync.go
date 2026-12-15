@@ -1,0 +1,199 @@
+package main
+
+import (
+	"context"
+	"crypto/md5"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/ethpandaops/ethereum-devnets/internal/bundle"
+	"github.com/ethpandaops/ethereum-devnets/internal/s3"
+	"github.com/ethpandaops/ethereum-devnets/internal/spec"
+)
+
+const syncWorkers = 32
+
+// bucketFromEnv is the networks bucket, named by the same variables a node
+// uses, with CI's read-write token.
+func bucketFromEnv() (*s3.Client, error) {
+	get := func(k string) string { return strings.TrimSpace(os.Getenv(k)) }
+	c := &s3.Client{
+		Endpoint: get("DEVNET_R2_ENDPOINT"), Bucket: get("DEVNET_BUCKET"), Region: "auto",
+		AccessKey: get("AWS_ACCESS_KEY_ID"), SecretKey: get("AWS_SECRET_ACCESS_KEY"),
+	}
+	if c.Bucket == "" {
+		c.Bucket = "ethereum-devnets-networks"
+	}
+	var missing []string
+	for _, kv := range [][2]string{
+		{"DEVNET_R2_ENDPOINT", c.Endpoint}, {"AWS_ACCESS_KEY_ID", c.AccessKey}, {"AWS_SECRET_ACCESS_KEY", c.SecretKey},
+	} {
+		if kv[1] == "" {
+			missing = append(missing, kv[0])
+		}
+	}
+	if len(missing) > 0 {
+		return nil, fmt.Errorf("bucket access needs %s", strings.Join(missing, ", "))
+	}
+	return c, nil
+}
+
+// runSyncPull downloads the network's keystores and validators files into
+// out, the state keygen and bundle build on. Only objects missing locally or
+// different from the bucket are fetched, so a runner that keeps out between
+// jobs downloads only what changed.
+func runSyncPull(ctx context.Context, c *s3.Client, n *spec.Network, out string) error {
+	var todo []s3.Object
+	for _, prefix := range []string{n.Name + "/keys/", n.Name + "/validators/"} {
+		objs, err := c.List(ctx, prefix)
+		if err != nil {
+			return err
+		}
+		for _, o := range objs {
+			if localMD5(filepath.Join(out, filepath.FromSlash(o.Key))) != o.ETag {
+				todo = append(todo, o)
+			}
+		}
+	}
+	err := parallel(todo, func(o s3.Object) error {
+		b, err := c.Get(ctx, o.Key, o.Size)
+		if err != nil {
+			return err
+		}
+		p := filepath.Join(out, filepath.FromSlash(o.Key))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(p, b, 0o644)
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s: pulled %d objects\n", filepath.Join(out, n.Name), len(todo))
+	return nil
+}
+
+// runSyncPush uploads everything under out/<network> the bucket doesn't
+// already hold. Nodes read the pointer, then the manifest it names, then the
+// files the manifest lists, so files go first, manifests next and the pointer
+// last: a node never sees a pointer to a revision still uploading.
+func runSyncPush(ctx context.Context, c *s3.Client, n *spec.Network, out string) error {
+	remote := map[string]string{}
+	objs, err := c.List(ctx, n.Name+"/")
+	if err != nil {
+		return err
+	}
+	for _, o := range objs {
+		remote[o.Key] = o.ETag
+	}
+	var files, manifests []string
+	pointer := ""
+	root := filepath.Join(out, n.Name)
+	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(out, p)
+		if err != nil {
+			return err
+		}
+		key := filepath.ToSlash(rel)
+		switch {
+		case key == bundle.PointerKey(n.Name):
+			pointer = key
+		case remote[key] == localMD5(p):
+		case strings.HasSuffix(key, "/manifest.json"):
+			manifests = append(manifests, key)
+		default:
+			files = append(files, key)
+		}
+		return nil
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%s: nothing to push; run devnetctl bundle", root)
+	}
+	if err != nil {
+		return err
+	}
+	put := func(key string) error {
+		b, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(key)))
+		if err != nil {
+			return err
+		}
+		return c.Put(ctx, key, b)
+	}
+	sort.Strings(files)
+	if err := parallel(files, put); err != nil {
+		return err
+	}
+	if err := parallel(manifests, put); err != nil {
+		return err
+	}
+	pushed := len(files) + len(manifests)
+	if pointer != "" {
+		if err := put(pointer); err != nil {
+			return err
+		}
+		pushed++
+	}
+	fmt.Printf("%s: pushed %d objects\n", root, pushed)
+	return nil
+}
+
+// localMD5 is the hex MD5 of the file at p, or "" when there is none. R2
+// reports the same as the ETag of an object written with a single PUT.
+func localMD5(p string) string {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return ""
+	}
+	s := md5.Sum(b)
+	return hex.EncodeToString(s[:])
+}
+
+// parallel runs f on every item with syncWorkers at a time and returns the
+// first error.
+func parallel[T any](items []T, f func(T) error) error {
+	ch := make(chan T)
+	var wg sync.WaitGroup
+	var once sync.Once
+	var first error
+	for range min(syncWorkers, len(items)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for it := range ch {
+				if err := f(it); err != nil {
+					once.Do(func() { first = err })
+				}
+			}
+		}()
+	}
+	for _, it := range items {
+		ch <- it
+	}
+	close(ch)
+	wg.Wait()
+	return first
+}
+
+// runPut uploads one file to key in DEVNET_BUCKET, such as the applier to
+// the public bucket.
+func runPut(ctx context.Context, key, file string) error {
+	c, err := bucketFromEnv()
+	if err != nil {
+		return err
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	return c.Put(ctx, key, b)
+}

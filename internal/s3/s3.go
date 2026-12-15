@@ -1,17 +1,20 @@
-// Package s3 reads objects from an S3-compatible bucket, such as R2, with
-// AWS Signature Version 4. Nodes only ever read, so GET is all it does.
+// Package s3 talks to an S3-compatible bucket, such as R2, with AWS
+// Signature Version 4. Nodes only GET; CI also lists and puts.
 package s3
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 )
@@ -30,21 +33,7 @@ const emptySHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b785
 
 // Get returns the object at key, at most limit bytes.
 func (c *Client) Get(ctx context.Context, key string, limit int64) ([]byte, error) {
-	u, err := url.Parse(strings.TrimRight(c.Endpoint, "/"))
-	if err != nil {
-		return nil, err
-	}
-	path := "/" + escape(c.Bucket) + "/" + escape(key)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.Scheme+"://"+u.Host+path, nil)
-	if err != nil {
-		return nil, err
-	}
-	c.sign(req, u.Host, path, time.Now().UTC())
-	hc := c.HTTP
-	if hc == nil {
-		hc = &http.Client{Timeout: 5 * time.Minute}
-	}
-	resp, err := hc.Do(req)
+	resp, err := c.do(ctx, http.MethodGet, key, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -52,10 +41,8 @@ func (c *Client) Get(ctx context.Context, key string, limit int64) ([]byte, erro
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, fmt.Errorf("%s: %w", key, ErrNotFound)
 	}
-	if resp.StatusCode != http.StatusOK {
-		// The error body is S3's XML message; it never holds the key.
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return nil, fmt.Errorf("%s: %s: %s", key, resp.Status, strings.TrimSpace(string(msg)))
+	if err := check(resp, key); err != nil {
+		return nil, err
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
@@ -67,16 +54,120 @@ func (c *Client) Get(ctx context.Context, key string, limit int64) ([]byte, erro
 	return b, nil
 }
 
-func (c *Client) sign(req *http.Request, host, path string, now time.Time) {
+// Put writes body to key, replacing what was there.
+func (c *Client) Put(ctx context.Context, key string, body []byte) error {
+	resp, err := c.do(ctx, http.MethodPut, key, nil, body)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	return check(resp, key)
+}
+
+// Object is one entry of a listing. ETag is the hex MD5 of the body for
+// objects written with a single Put.
+type Object struct {
+	Key  string
+	Size int64
+	ETag string
+}
+
+// List returns every object whose key starts with prefix.
+func (c *Client) List(ctx context.Context, prefix string) ([]Object, error) {
+	var out []Object
+	token := ""
+	for {
+		q := url.Values{"list-type": {"2"}, "prefix": {prefix}}
+		if token != "" {
+			q.Set("continuation-token", token)
+		}
+		resp, err := c.do(ctx, http.MethodGet, "", q, nil)
+		if err != nil {
+			return nil, err
+		}
+		var page struct {
+			Contents []struct {
+				Key  string
+				Size int64
+				ETag string
+			}
+			IsTruncated           bool
+			NextContinuationToken string
+		}
+		err = check(resp, prefix)
+		if err == nil {
+			err = xml.NewDecoder(resp.Body).Decode(&page)
+		}
+		resp.Body.Close()
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range page.Contents {
+			out = append(out, Object{Key: o.Key, Size: o.Size, ETag: strings.Trim(o.ETag, `"`)})
+		}
+		if !page.IsTruncated {
+			return out, nil
+		}
+		token = page.NextContinuationToken
+	}
+}
+
+// do sends a signed request for key, or for the bucket itself when key is
+// empty.
+func (c *Client) do(ctx context.Context, method, key string, query url.Values, body []byte) (*http.Response, error) {
+	u, err := url.Parse(strings.TrimRight(c.Endpoint, "/"))
+	if err != nil {
+		return nil, err
+	}
+	path := "/" + escape(c.Bucket)
+	if key != "" {
+		path += "/" + escape(key)
+	}
+	qs := canonicalQuery(query)
+	target := u.Scheme + "://" + u.Host + path
+	if qs != "" {
+		target += "?" + qs
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	if body == nil {
+		req.Body, req.ContentLength = http.NoBody, 0
+	}
+	c.sign(req, u.Host, path, qs, body, time.Now().UTC())
+	hc := c.HTTP
+	if hc == nil {
+		hc = &http.Client{Timeout: 5 * time.Minute}
+	}
+	return hc.Do(req)
+}
+
+// check turns a non-2xx response into an error. The error body is S3's XML
+// message; it never holds the key.
+func check(resp *http.Response, what string) error {
+	if resp.StatusCode/100 == 2 {
+		return nil
+	}
+	msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+	return fmt.Errorf("%s: %s: %s", what, resp.Status, strings.TrimSpace(string(msg)))
+}
+
+func (c *Client) sign(req *http.Request, host, path, query string, body []byte, now time.Time) {
 	amzDate := now.Format("20060102T150405Z")
 	day := now.Format("20060102")
-	req.Header.Set("x-amz-content-sha256", emptySHA256)
+	payload := emptySHA256
+	if len(body) > 0 {
+		h := sha256.Sum256(body)
+		payload = hex.EncodeToString(h[:])
+	}
+	req.Header.Set("x-amz-content-sha256", payload)
 	req.Header.Set("x-amz-date", amzDate)
 	signed := "host;x-amz-content-sha256;x-amz-date"
 	canonical := strings.Join([]string{
-		"GET", path, "",
-		"host:" + host, "x-amz-content-sha256:" + emptySHA256, "x-amz-date:" + amzDate, "",
-		signed, emptySHA256,
+		req.Method, path, query,
+		"host:" + host, "x-amz-content-sha256:" + payload, "x-amz-date:" + amzDate, "",
+		signed, payload,
 	}, "\n")
 	scope := day + "/" + c.Region + "/s3/aws4_request"
 	h := sha256.Sum256([]byte(canonical))
@@ -87,6 +178,23 @@ func (c *Client) sign(req *http.Request, host, path string, now time.Time) {
 	k = mac(k, "aws4_request")
 	req.Header.Set("Authorization", fmt.Sprintf("AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s",
 		c.AccessKey, scope, signed, hex.EncodeToString(mac(k, toSign))))
+}
+
+// canonicalQuery sorts and encodes query parameters as SigV4 requires,
+// which also encodes slashes.
+func canonicalQuery(q url.Values) string {
+	keys := make([]string, 0, len(q))
+	for k := range q {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var parts []string
+	for _, k := range keys {
+		for _, v := range q[k] {
+			parts = append(parts, strings.ReplaceAll(escape(k), "/", "%2F")+"="+strings.ReplaceAll(escape(v), "/", "%2F"))
+		}
+	}
+	return strings.Join(parts, "&")
 }
 
 func mac(key []byte, data string) []byte {

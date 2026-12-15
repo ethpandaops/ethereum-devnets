@@ -23,6 +23,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -44,6 +46,8 @@ const usage = `usage: devnetctl <validate|render> <network.yaml>...
        devnetctl validators split -per-node <n> <network.yaml>
        devnetctl keygen [-out dist] <network.yaml>
        devnetctl bundle [-out dist] [-signing-key path] [-revision id] <network.yaml>
+       devnetctl sync <pull|push> [-out dist] <network.yaml>
+       devnetctl put <key> <file>
        devnetctl signing-key <path>
        devnetctl check-roles <ethpandaops.general collection dir>`
 
@@ -84,6 +88,17 @@ func main() {
 		}
 		return
 	}
+	if cmd == "put" {
+		err := errors.New(usage)
+		if len(os.Args) == 4 {
+			err = runPut(context.Background(), os.Args[2], os.Args[3])
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if cmd == "signing-key" {
 		if err := runSigningKey(os.Args[2]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -99,16 +114,24 @@ func main() {
 		cmd = "infra-" + os.Args[2]
 		os.Args = append(os.Args[:2], os.Args[3:]...)
 	}
+	if cmd == "sync" {
+		if len(os.Args) < 4 || (os.Args[2] != "pull" && os.Args[2] != "push") {
+			fmt.Fprintln(os.Stderr, usage)
+			os.Exit(2)
+		}
+		cmd = "sync-" + os.Args[2]
+		os.Args = append(os.Args[:2], os.Args[3:]...)
+	}
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
 	delay := fs.Duration("delay", 45*time.Minute, "genesis: time from now until genesis")
 	envFile := fs.String("env-file", defaultEnvFile(), "infra: credentials file, mode 0600")
 	var bo bundleOpts
-	fs.StringVar(&bo.out, "out", "dist", "bundle, keygen: directory laid out like the networks bucket")
+	fs.StringVar(&bo.out, "out", "dist", "bundle, keygen, sync: directory laid out like the networks bucket")
 	fs.StringVar(&bo.signingKey, "signing-key", os.Getenv("DEVNET_SIGNING_KEY_FILE"), "bundle: ML-DSA signing key file")
 	fs.StringVar(&bo.revision, "revision", "", "bundle: revision id (default: UTC time)")
 	fs.Parse(os.Args[2:])
 	paths := fs.Args()
-	if (cmd != "validate" && cmd != "render" && cmd != "genesis" && cmd != "infra-plan" && cmd != "infra-apply" && cmd != "bundle" && cmd != "keygen") || len(paths) == 0 {
+	if (cmd != "validate" && cmd != "render" && cmd != "genesis" && cmd != "infra-plan" && cmd != "infra-apply" && cmd != "bundle" && cmd != "keygen" && cmd != "sync-pull" && cmd != "sync-push") || len(paths) == 0 {
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
 	}
@@ -147,6 +170,15 @@ func run(cmd, path string, d *spec.Defaults, delay time.Duration, envFile string
 		return runGenesis(n, d, path, dir, delay)
 	case "keygen":
 		return runKeygen(n, path, bo.out)
+	case "sync-pull", "sync-push":
+		c, err := bucketFromEnv()
+		if err != nil {
+			return err
+		}
+		if cmd == "sync-pull" {
+			return runSyncPull(context.Background(), c, n, bo.out)
+		}
+		return runSyncPush(context.Background(), c, n, bo.out)
 	case "bundle":
 		return runBundle(n, d, path, dir, bo)
 	case "infra-plan", "infra-apply":
