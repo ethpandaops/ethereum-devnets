@@ -1,0 +1,35 @@
+# Shared values for every network's slashoor, from glamsterdam-devnet-8's.
+# devnetctl render adds every node's beacon endpoint and, when the network
+# runs dora, dora's URL for its startup scan. It has no web page.
+slashoor:
+  fullnameOverride: slashoor
+  replicas: 1
+  image:
+    repository: registry-1.docker.io/ethpandaops/slashoor
+    tag: master
+    pullPolicy: Always
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+  config:
+    beacon:
+      timeout: 30s
+    indexer:
+      max_epochs_to_keep: 54000
+    detector:
+      enabled: true
+    submitter:
+      enabled: true
+      dry_run: false
+    proposer:
+      enabled: true
+    dora:
+      enabled: false
+      scan_on_startup: true
+    # Committee resolution for deep history needs archive states; the Dora
+    # scan covers older proposer slashings, so keep the backfill shallow.
+    backfill_slots: 320

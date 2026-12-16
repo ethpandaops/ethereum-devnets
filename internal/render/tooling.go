@@ -80,6 +80,7 @@ func Tooling(defaults fs.FS, n *spec.Network, in ToolingInput) (map[string][]byt
 		"forkmon":        forkmonValues(n, in, sub),
 		"forky":          forkyValues(n, in, sub),
 		"tracoor":        tracoorValues(n, in, sub),
+		"slashoor":       slashoorValues(n, in, sub),
 		"syncoor-server": {"syncoor-server": syncoor["syncoor-server"]},
 		"syncoor-web":    {"syncoor-web": syncoor["syncoor-web"]},
 	}
@@ -453,6 +454,20 @@ func buildoorValues(in ToolingInput, sub string) map[string]any {
 		"ingress": map[string]any{"hosts": ingressHosts("buildoor." + sub)},
 		"hosts":   apis,
 	}}
+}
+
+// slashoorValues points slashoor at every beacon node, which it watches and
+// submits slashings through, and at dora for older proposer slashings.
+func slashoorValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
+	var endpoints []any
+	for _, h := range clients(in.Hosts) {
+		endpoints = append(endpoints, withAuth("bn", h.Name, sub))
+	}
+	config := map[string]any{"beacon": map[string]any{"endpoints": endpoints}}
+	if contains(n.Tooling, "dora") {
+		config["dora"] = map[string]any{"enabled": true, "url": "https://dora." + sub}
+	}
+	return map[string]any{"slashoor": map[string]any{"config": config}}
 }
 
 func forkmonValues(n *spec.Network, in ToolingInput, sub string) map[string]any {

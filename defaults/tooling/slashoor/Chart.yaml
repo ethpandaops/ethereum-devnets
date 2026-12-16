@@ -1,0 +1,9 @@
+apiVersion: v2
+name: slashoor
+description: slashoor, which watches the network's beacon nodes for slashable messages and submits slashings
+type: application
+version: 0.1.0
+dependencies:
+  - name: slashoor
+    repository: https://ethpandaops.github.io/ethereum-helm-charts
+    version: 0.1.0
