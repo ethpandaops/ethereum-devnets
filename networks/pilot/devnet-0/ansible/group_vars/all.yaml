@@ -1,0 +1,3 @@
+# Temporary: fails every pilot node's run in its first play, before anything
+# changes, to test the rollout pause. The next commit reverts it.
+validator_keys_reshuffle: true
