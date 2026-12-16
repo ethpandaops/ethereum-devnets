@@ -100,7 +100,7 @@ jobs:
             list=$all
           else
             changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-            if echo "$changed" | grep -vE '^(networks/|docs/|[^/]*\.md$|\.github/workflows/check\.yaml$)' | grep -q .; then
+            if echo "$changed" | grep -vE '^(networks/|docs/|[^/]*\.md$|\.github/workflows/(check|collection)\.yaml$)' | grep -q .; then
               list=$all
             else
               list=$(for n in $all; do

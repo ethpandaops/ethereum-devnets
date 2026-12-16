@@ -1,0 +1,91 @@
+# Moves ansible/requirements.lock.yaml to ethpandaops.general's master.
+#
+# When the collection's master has moved, this installs the new commit, checks
+# the playbook's roles against it, pushes the lock bump to master with the
+# collection commits it brings in, and starts deploy, which rolls the new
+# bundles out canaries first. It pushes directly because this private repo
+# can't protect branches or auto-merge, and the commits were already reviewed
+# in the collection repo.
+#
+# Runs only on the ethereum-devnets runner group, which must allow this file
+# on master (ethpandaops/ethereum-devnets/.github/workflows/collection.yaml@refs/heads/master).
+# It needs no secrets: GITHUB_TOKEN pushes and starts deploy. A push made with
+# GITHUB_TOKEN triggers no workflows, so deploy is started explicitly.
+name: collection
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: collection
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    if: github.ref == 'refs/heads/master'
+    runs-on: [self-hosted, ethereum-devnets]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Find the collection's master
+        id: find
+        run: |
+          set -eu
+          old=$(sed -n 's|.*/ansible-collection-general\.git,\([0-9a-f]\{40\}\)$|\1|p' ansible/requirements.lock.yaml)
+          new=$(git ls-remote https://github.com/ethpandaops/ansible-collection-general.git refs/heads/master | cut -f1)
+          echo "$old" | grep -qxE '[0-9a-f]{40}' || { echo "::error::no pinned ethpandaops.general commit in the lock"; exit 1; }
+          echo "$new" | grep -qxE '[0-9a-f]{40}' || { echo "::error::could not read the collection's master"; exit 1; }
+          echo "old=$old" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          if [ "$old" = "$new" ]; then echo "ethpandaops.general is at ${new::7} already"; fi
+
+      - name: Check the new commit
+        if: steps.find.outputs.old != steps.find.outputs.new
+        env:
+          OLD: ${{ steps.find.outputs.old }}
+          NEW: ${{ steps.find.outputs.new }}
+        run: |
+          set -eu
+          sed -i "s|/ansible-collection-general\.git,$OLD\$|/ansible-collection-general.git,$NEW|" ansible/requirements.lock.yaml
+          ansible-galaxy collection install -r ansible/requirements.lock.yaml -p "$RUNNER_TEMP/collections"
+          go run ./cmd/devnetctl check-roles "$RUNNER_TEMP/collections/ansible_collections/ethpandaops/general"
+
+      - name: Push and deploy
+        if: steps.find.outputs.old != steps.find.outputs.new
+        env:
+          OLD: ${{ steps.find.outputs.old }}
+          NEW: ${{ steps.find.outputs.new }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          api() { curl -fsSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
+          log=$(api "https://api.github.com/repos/ethpandaops/ansible-collection-general/compare/$OLD...$NEW" |
+            jq -r '.commits[] | "- " + .sha[0:7] + " " + (.commit.message | split("\n")[0])')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "ansible: bump ethpandaops.general to ${NEW::7}" \
+            -m "https://github.com/ethpandaops/ansible-collection-general/compare/${OLD::7}...${NEW::7}" \
+            -m "$log" ansible/requirements.lock.yaml
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase origin master && git push -q origin HEAD:master && break
+            [ "$i" = 5 ] && exit 1
+            sleep $((i * 10))
+          done
+          api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yaml/dispatches" -d '{"ref":"master"}'
+          {
+            echo "### ethpandaops.general ${OLD::7} → ${NEW::7}"
+            echo "$log"
+            echo
+            echo "Pushed $(git rev-parse --short HEAD) and started deploy."
+          } >> "$GITHUB_STEP_SUMMARY"

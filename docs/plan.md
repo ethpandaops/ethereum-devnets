@@ -83,7 +83,7 @@ ethereum-devnets/
     ├── pr.yaml                 GitHub-hosted, no secrets
     ├── deploy.yaml             render, encrypt, sign, and publish a revision
     ├── keygen.yaml             validator keystores, on the larger runner
-    ├── collection.yaml         bumps requirements.lock when the collection's master moves
+    ├── collection.yaml         bumps requirements.lock.yaml when the collection's master moves
     └── rollout.yaml            every few minutes, one wave at a time
 ```
 
@@ -180,7 +180,7 @@ The two stay separate systems with one ownership rule. The applier owns what a n
 
 Ansible stays for both layers, because everything it does on a host is host-local once CI resolves the cross-host values, and the `ethpandaops.general` roles already describe it well. What goes away is the controller pushing over SSH to 1,000 hosts. The repo keeps one `ansible/` playbook built from those roles, with an OS play and a container play. Every bundle carries the playbook, its vars, and the vendored roles as a tarball with a hash. On a node's first run, and whenever the hash changes, the applier runs `ansible-playbook --connection=local` on the node itself. This works like `ansible-pull`, but it doesn't use the command: `ansible-pull` clones git on every node, which means 1,000 clones per change, no signature check, and no tie to the bundle revision. It also reruns it every few hours in `--check` mode and reports drift to the status endpoint.
 
-The `ethpandaops.general` collection keeps tracking `master`, as every devnet repo does today, but each revision runs one exact commit of it. `ansible/requirements.yaml` says `master`; `ansible/requirements.lock` records the commit SHA. `devnetctl render` builds the playbook tarball from the lock, never from live master, so the same repo commit always produces the same tarball and status can name the collection commit each node runs. `collection.yaml` checks the collection's master every 15 minutes, and a push to the collection can trigger it at once through `repository_dispatch`. When master has moved, it opens a PR that bumps the lock and lists the collection commits it brings in, and the PR merges on its own once checks pass, because those commits were already reviewed in the collection repo. The merge changes the tarball hash, so every network gets a new revision and rolls it out in waves, canaries first, like any other change. A bad collection commit therefore stops at the canaries of each network instead of reaching every node at once. A network that must not change for a while, such as during a benchmark, pauses its rollout with `devnetctl rollout pause` and picks the changes up after `resume`.
+The `ethpandaops.general` collection keeps tracking `master`, as every devnet repo does today, but each revision runs one exact commit of it. `ansible/requirements.yaml` says `master`; `ansible/requirements.lock` records the commit SHA. `devnetctl render` builds the playbook tarball from the lock, never from live master, so the same repo commit always produces the same tarball and status can name the collection commit each node runs. `collection.yaml` checks the collection's master every 15 minutes on the dedicated runners. When master has moved, it installs the new commit, runs `devnetctl check-roles` against it, pushes the lock bump to master with the collection commits it brings in, and starts deploy. It pushes instead of opening a PR because this private repo can't protect branches or auto-merge, and the commits were already reviewed in the collection repo. The bump changes the tarball hash, so every network gets a new revision and rolls it out in waves, canaries first, like any other change. A bad collection commit therefore stops at the canaries of each network instead of reaching every node at once. A network that must not change for a while, such as during a benchmark, pauses its rollout with `devnetctl rollout pause` and picks the changes up after `resume`.
 
 The container play reuses today's roles almost unchanged. None of the container roles (`ethereum_node`, the client roles, `validator_keys`, `ethereum_testnet_config`, `bootnodoor`, `prometheus`, `vector`, `node_exporter`, `docker_nginx_proxy`, `xatu_sentry`) reads `hostvars` or delegates to the controller. The cross-host lookups live in the inventory's group vars instead, such as bootnode ENRs read from `hostvars[primary_bootnode]`. `devnetctl render` resolves those values for each node in CI and ships them as a plain vars file, so the roles see what they see today. The applier runs the OS play when the playbook or OS vars change and the container play when the node's vars change. The Docker SDK that the `docker_container` module needs comes from Debian's `python3-docker` package, so nothing installs from PyPI.
 
@@ -370,14 +370,15 @@ The existing ApplicationSets keep serving glamsterdam and the other live repos u
 
 An agent working in this repo needs the same three things a new teammate does. `AGENTS.md` explains the layout and the rules. The JSON schema makes a bad spec fail in `devnetctl validate` before CI does. `devnetctl diff` and `status` show what will change and what is running, in text an agent can read. Common operations become skills: create a devnet, bump a client across networks, debug a node that won't peer. Reports keep living next to their network, as `md/` does today. Because every change is a PR with a rendered summary, an agent's work gets the same review a human's does.
 
-## Rollout: prove it on a small pilot, then at 1,000 nodes
+## Rollout: prove it on a small pilot, then at 100 nodes
 
 - [x] Write the schema, `devnetctl validate` and `devnetctl render`, with an explicit `nodes:` map that `devnetctl nodes add` and `nodes remove` edit
 - [x] Generate genesis and the bootnode ENRs and enodes with `devnetctl genesis`, which `devnetctl up` runs before nodes need them
 - [x] Write the `ansible/` playbook from the existing roles, and the cloud-init template and retrying bootstrap service, on stock Debian 13 for both clouds and both architectures
 - [x] Ship the playbook in signed bundles that each node's applier pulls, with per-network overrides in `networks/<family>/<name>/ansible/`
 - [ ] Test a live OS change (an sshd drop-in) on the pilot
-- [ ] Add `requirements.lock` and the collection bump workflow, and roll a collection commit to the pilot
+- [x] Add `requirements.lock.yaml` and the collection bump workflow
+- [ ] Roll a collection bump to the pilot through the workflow
 - [ ] Test retries and the rollout pause on the pilot by failing an apt mirror and pushing a deliberately broken change
 - [x] Create the three R2 buckets by hand, keep their tokens out of Terraform state, and build `devnetctl infra` and `devnetctl up` for admin-run applies
 - [x] Build the self-updating applier and render per-node vars in CI, on the pilot devnet with one node per client pair
@@ -391,20 +392,20 @@ An agent working in this repo needs the same three things a new teammate does. `
 - [x] Add the core and platform ArgoCD generators, with classic-key exceptions for the files their sidecars decrypt, and deploy the pilot's tooling through them
 - [x] Add platform's generator for this repo's `ingress.sops.yaml` files, so pilot nodes can log in to Loki and VictoriaMetrics
 - [ ] Confirm the pilot's metrics and logs arrive in VictoriaMetrics and Loki
-- [ ] Run a 1,000-node scale test and record time from VM creation to running containers, time to full peering, and upgrade rollout time; add a Packer image only if boot time or boot failures call for it
+- [ ] Run a 100-node scale test with metrics, logs and xatu shipping off, and record time from VM creation to running containers, time to full peering, and upgrade rollout time; add a Packer image only if boot time or boot failures call for it. A 1,000-node test costs too much for now; the design still targets 1,000 nodes
 - [ ] Launch the next real devnet from this repo
 
 Follow-ups that came out of the pilot:
 
 - [ ] Speed up first boot, which took 8 minutes for `lighthouse-geth-4`, with the four changes in [Node provisioning timings](https://ampcode.com/artifacts/node-provisioning-timings-2cf385a0-c20c-44f7-8ad6-31e3a708a567)
 - [ ] Build `devnetctl status` and a Grafana dashboard on the applier metrics
-- [ ] Set `upgradoor_agent_status_files` once upgradoor releases status-file forwarding, so its UI shows the applier's phase
-- [ ] Teach cartographoor to read this repo, which needs the repo to be public
+- [x] Set `upgradoor_agent_status_files` once upgradoor releases status-file forwarding, so its UI shows the applier's phase
+- [ ] Teach cartographoor to read this repo ([cartographoor#128](https://github.com/ethpandaops/cartographoor/pull/128), in review)
 - [ ] Make the repo public after the guardrails are in place
 
 The pilot serves `/api/v1/nodes/validator-ranges`, which cartographoor reads. The node inventory endpoint that template-devnets also publishes is left out, because nothing reads it.
 
-It's done when we can launch a 1,000-node devnet where an admin runs one infra apply and everything else is merged PRs. The biggest risk is an applier bug that breaks every node at once. Canary-first rollout of the applier itself and the SSH escape hatch both limit that.
+It's done when we can launch a 100-node devnet where an admin runs one infra apply and everything else is merged PRs. The biggest risk is an applier bug that breaks every node at once. Canary-first rollout of the applier itself and the SSH escape hatch both limit that.
 
 I rejected three alternatives. ansible-pull would still clone git on every node and still depend on cross-host facts, such as ENRs taken from `hostvars`, which a pull run can't see. Kubernetes on the node VMs would mean one control plane stretched across 1,000 machines in several clouds and regions, with host networking for p2p, and that is a lot to run for a devnet. NixOS would give clean pulls, but the clients ship as Docker images and the team would need to learn Nix.
 
