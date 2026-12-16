@@ -68,6 +68,9 @@ func (s Shipping) XatuOn() bool { return s.Xatu == nil || *s.Xatu }
 type Genesis struct {
 	Validators int            `yaml:"validators"`
 	Forks      map[string]int `yaml:"forks"`
+	// GasLimit is the genesis block's gas limit and the epoch-0 entry of the
+	// EIP-8261 GAS_LIMIT_SCHEDULE; 0 keeps the generator's 200M and empty schedule.
+	GasLimit int64 `yaml:"gas_limit"`
 }
 
 type Bootnodes struct {

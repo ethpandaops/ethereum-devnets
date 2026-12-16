@@ -109,6 +109,11 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 		w(up+"_FORK_VERSION", "0x"+f.Prefix+p.ForkSuffix)
 		w(up+"_FORK_EPOCH", epochs[i])
 	}
+	if g := n.Genesis.GasLimit; g > 0 {
+		// As hegota-devnets sets them; the generator's own schedule is empty.
+		w("GENESIS_GASLIMIT", strconv.FormatInt(g, 10))
+		w("GAS_LIMIT_SCHEDULE", fmt.Sprintf(`[{"epoch": 0, "gas_limit": %d}]`, g))
+	}
 	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
 	w("GENESIS_DELAY", "60")
 	w("WITHDRAWAL_TYPE", "0x02")

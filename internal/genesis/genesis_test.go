@@ -1,6 +1,7 @@
 package genesis
 
 import (
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -44,5 +45,32 @@ func TestPremine(t *testing.T) {
 		if !strings.Contains(env, want) {
 			t.Errorf("EL_PREMINE_ADDRS lacks %s:\n%s", want, env)
 		}
+	}
+}
+
+// The generator sources the env file in a shell, so the schedule must come
+// out as the JSON it parses, and a network without gas_limit must leave the
+// generator's defaults alone.
+func TestGasLimit(t *testing.T) {
+	const mnemonic = "test test test test test test test test test test test junk"
+	sourced := func(g int64) string {
+		n := &spec.Network{Genesis: spec.Genesis{Validators: 64, GasLimit: g}}
+		env, err := Env(n, Derive("pilot-devnet-1"), mnemonic, 1, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("sh", "-c", `. /dev/stdin; printf '%s|%s' "${GENESIS_GASLIMIT-unset}" "${GAS_LIMIT_SCHEDULE-unset}"`)
+		cmd.Stdin = strings.NewReader(env)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+	if got, want := sourced(150000000), `150000000|[{"epoch": 0, "gas_limit": 150000000}]`; got != want {
+		t.Errorf("sourced = %s, want %s", got, want)
+	}
+	if got := sourced(0); got != "unset|unset" {
+		t.Errorf("without gas_limit, sourced = %s, want both unset", got)
 	}
 }
