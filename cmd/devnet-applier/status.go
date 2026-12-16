@@ -58,13 +58,16 @@ type status struct {
 	TaskNumber int `json:"task_number,omitempty"`
 	TaskTotal  int `json:"task_total,omitempty"`
 	// LastRunTasks is TaskTotal for the next run.
-	LastRunTasks int       `json:"last_run_tasks,omitempty"`
-	Error        string    `json:"error,omitempty"`
-	Attempt      int       `json:"attempt"`
-	NextRetry    time.Time `json:"next_retry,omitzero"`
-	StartedAt    time.Time `json:"started_at,omitzero"`
-	LastSuccess  time.Time `json:"last_success,omitzero"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	LastRunTasks int `json:"last_run_tasks,omitempty"`
+	// LastRunSeconds is how long the last run that ended took, from
+	// StartedAt to its success or failure.
+	LastRunSeconds int       `json:"last_run_seconds,omitempty"`
+	Error          string    `json:"error,omitempty"`
+	Attempt        int       `json:"attempt"`
+	NextRetry      time.Time `json:"next_retry,omitzero"`
+	StartedAt      time.Time `json:"started_at,omitzero"`
+	LastSuccess    time.Time `json:"last_success,omitzero"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 var (
@@ -130,7 +133,17 @@ func metrics(s status) []byte {
 	if s.Task != "" {
 		gauge("devnet_applier_task_info", "The Ansible task running, or the one that failed.", 1, "task", s.Task)
 	}
+	if s.TaskNumber > 0 {
+		gauge("devnet_applier_task_number", "Tasks the running or failed run has started, the current one included.", float64(s.TaskNumber))
+	}
+	if s.TaskTotal > 0 {
+		gauge("devnet_applier_task_total", "Tasks the last successful run started, an estimate of this run's total.", float64(s.TaskTotal))
+	}
+	if s.LastRunSeconds > 0 {
+		gauge("devnet_applier_last_run_duration_seconds", "How long the last run that ended took, successful or not.", float64(s.LastRunSeconds))
+	}
 	for name, t := range map[string]time.Time{
+		"devnet_applier_run_started_timestamp_seconds":  s.StartedAt,
 		"devnet_applier_last_success_timestamp_seconds": s.LastSuccess,
 		"devnet_applier_next_retry_timestamp_seconds":   s.NextRetry,
 	} {

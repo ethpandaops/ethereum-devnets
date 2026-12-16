@@ -261,16 +261,22 @@ func step(ctx context.Context, c *config) (time.Duration, string, error) {
 		s.TaskNumber, s.TaskTotal = 0, s.LastRunTasks
 		s.StartedAt = time.Now().UTC().Truncate(time.Second)
 	})
+	started := time.Now()
 	stop := heartbeat()
 	err = apply(ctx, c, rev, st.Applied == "")
 	stop()
+	took := int(time.Since(started).Round(time.Second).Seconds())
 	if err != nil {
+		// A run cut short by a stop or a reboot didn't end; the next one times itself.
+		if ctx.Err() == nil {
+			updateStatus(func(s *status) { s.LastRunSeconds = took })
+		}
 		return 0, rev, err
 	}
 	writeState(state{Serial: p.Serial, Applied: rev})
 	log.Printf("applied revision %s", rev)
 	updateStatus(func(s *status) {
-		s.Phase, s.Applied, s.Task, s.Attempt, s.Error = phaseIdle, rev, "", 0, ""
+		s.Phase, s.Applied, s.Task, s.Attempt, s.Error, s.LastRunSeconds = phaseIdle, rev, "", 0, "", took
 		if s.TaskNumber > 0 {
 			s.LastRunTasks = s.TaskNumber
 		}

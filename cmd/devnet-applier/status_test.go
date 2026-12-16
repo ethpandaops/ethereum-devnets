@@ -39,8 +39,15 @@ func TestTaskWriter(t *testing.T) {
 }
 
 func TestMetrics(t *testing.T) {
-	m := string(metrics(status{Network: "pilot-devnet-0", Node: "lighthouse-geth-4", Phase: phaseFailed, Desired: "b", Applied: "a", Task: `x "y"`, Attempt: 3}))
+	m := string(metrics(status{
+		Network: "pilot-devnet-0", Node: "lighthouse-geth-4", Phase: phaseFailed, Desired: "b", Applied: "a", Task: `x "y"`, Attempt: 3,
+		TaskNumber: 57, TaskTotal: 120, LastRunSeconds: 312, StartedAt: time.Unix(1797431842, 0),
+	}))
 	for _, want := range []string{
+		`devnet_applier_task_number 57`,
+		`devnet_applier_task_total 120`,
+		`devnet_applier_last_run_duration_seconds 312`,
+		`devnet_applier_run_started_timestamp_seconds 1.797431842e+09`,
 		`devnet_applier_info{applied="a",desired="b",network="pilot-devnet-0",node="lighthouse-geth-4"} 1`,
 		`devnet_applier_phase{phase="failed"} 1`,
 		`devnet_applier_phase{phase="idle"} 0`,
