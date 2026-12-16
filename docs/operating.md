@@ -180,6 +180,13 @@ extra machine on another provider. `up` and `infra plan` pick it up.
 
 ## See what a node is doing
 
+For the whole network at once, `devnetctl status -network pilot-devnet-0`
+reads every node's status over SSH and lists the ones that need attention
+first: not created, unreachable, bootstrapping, silent, or failed with the
+task that failed. It exits non-zero until every node is idle on the newest
+revision, so `devnetctl status -network pilot-devnet-0 && echo rolled out`
+works after a push. Add `-i <key>` if your SSH key isn't the default.
+
 Nodes are `<node>.<network>.ethpandaops.io`; their IPs are also in
 `config/infra.json`. SSH in as `devops`, which has passwordless sudo. Your
 key gets there if your GitHub handle is in the `ethpandaops` team of

@@ -398,7 +398,8 @@ An agent working in this repo needs the same three things a new teammate does. `
 Follow-ups that came out of the pilot:
 
 - [ ] Speed up first boot, which took 8 minutes for `lighthouse-geth-4`, with the four changes in [Node provisioning timings](https://ampcode.com/artifacts/node-provisioning-timings-2cf385a0-c20c-44f7-8ad6-31e3a708a567)
-- [ ] Build `devnetctl status` and a Grafana dashboard on the applier metrics
+- [x] Build `devnetctl status`, which reads every node's applier status over SSH
+- [ ] Build a Grafana dashboard on the applier metrics
 - [x] Set `upgradoor_agent_status_files` once upgradoor releases status-file forwarding, so its UI shows the applier's phase
 - [ ] Teach cartographoor to read this repo ([cartographoor#128](https://github.com/ethpandaops/cartographoor/pull/128), in review)
 - [ ] Make the repo public after the guardrails are in place

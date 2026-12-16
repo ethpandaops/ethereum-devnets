@@ -120,6 +120,25 @@ func main() {
 		}
 		exitOn(runSigningKey(args[0]))
 		return
+	case "status":
+		fs := flag.NewFlagSet("status", flag.ExitOnError)
+		setUsage(fs, "status")
+		var o statusOpts
+		fs.StringVar(&o.user, "user", "devops", "SSH user on the nodes")
+		fs.StringVar(&o.identity, "i", "", "SSH identity file; default: your SSH agent and config")
+		fs.IntVar(&o.parallel, "parallel", 64, "nodes to read at once")
+		fs.BoolVar(&o.json, "json", false, "print JSON instead of a table")
+		paths, rest, err := parseNetworkArgs(fs, args, true)
+		if err == nil && len(rest) > 0 {
+			err = unexpected(rest)
+		}
+		exitOn(err)
+		d, err := spec.LoadDefaults()
+		if err == nil {
+			err = runStatus(paths, d, o, os.Stdout)
+		}
+		exitOn(err)
+		return
 	case "nodes":
 		d, err := spec.LoadDefaults()
 		if err == nil {

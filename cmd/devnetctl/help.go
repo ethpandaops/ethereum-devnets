@@ -56,6 +56,21 @@ what deploys to the nodes.
 Examples:
   devnetctl up -network pilot-devnet-0
   devnetctl up -network pilot-devnet-0 && git push`},
+		{"status", "status [-network <network>]... [-i key] [-json]",
+			"Show what every node's applier is doing, read over SSH",
+			`Reads each node's /var/lib/devnet/status.json over SSH as devops, 64 at a
+time, so it works with metrics and logs shipping off. Every node network.yaml
+expects is listed: not created (no host in config/infra.json), unreachable,
+bootstrapping (no status yet, with its uptime), silent (no update in 5
+minutes: the applier isn't running), or the applier's phase, with the failing
+task and next retry. Nodes that need attention come first. Exits non-zero
+unless every node is idle on its network's newest revision. Without -network
+it checks every network.
+
+Examples:
+  devnetctl status -network pilot-devnet-0
+  devnetctl status -network pilot-devnet-0 -i ~/.ssh/id_ed25519
+  devnetctl status -json | jq '.[].nodes[] | select(.state != "idle")'`},
 		{"nodes", "nodes add|remove -network <network> ...",
 			"Add or remove nodes in network.yaml, with names that never clash",
 			`  nodes add -network <network> [-count n] [-cloud c] [-builder] <cl>-<el>
