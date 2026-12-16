@@ -120,5 +120,19 @@ write_files:
       [Install]
       WantedBy=multi-user.target
 runcmd:
+%{ if bootnode ~}
+  # Bootnodes run the network's DNS server on port 53, which the playbook's
+  # dns_server role frees by turning off systemd-resolved's stub listener.
+  # Turning it off mid-run left programs already running with lookups that
+  # failed until restarted, so do it now, before anything else starts. The
+  # line is the one the role sets, so the role finds nothing to change.
+  - |
+    if grep -q '^DNSStubListener=' /etc/systemd/resolved.conf 2>/dev/null; then
+      sed -i 's/^DNSStubListener=.*/DNSStubListener=no/' /etc/systemd/resolved.conf
+    else
+      sed -i '/^\[Resolve\]/a DNSStubListener=no' /etc/systemd/resolved.conf
+    fi
+    systemctl restart systemd-resolved
+%{ endif ~}
   - [systemctl, daemon-reload]
   - [systemctl, enable, --now, --no-block, devnet-bootstrap.service]

@@ -40,6 +40,7 @@ locals {
       applier_url                = try(var.applier[h.arch].url, "")
       applier_sha256             = try(var.applier[h.arch].sha256, "")
       signing_public_key         = var.signing_public_key
+      bootnode                   = h.bootnode
     })
   }
 }
