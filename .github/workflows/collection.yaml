@@ -1,5 +1,7 @@
 # Moves ansible/requirements.lock.yaml to ethpandaops.general's master.
 #
+# Run by hand (gh workflow run collection.yaml), never on a schedule: deploy
+# gives every node the new collection at once, so an admin picks the moment.
 # When the collection's master has moved, this installs the new commit, checks
 # the playbook's roles against it, pushes the lock bump to master with the
 # collection commits it brings in, and starts deploy, which rolls the new
@@ -14,8 +16,6 @@
 name: collection
 
 on:
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:

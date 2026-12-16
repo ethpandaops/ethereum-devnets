@@ -183,16 +183,22 @@ that network's nodes only. `validate` rejects files for groups or hosts the
 network doesn't have, overrides of variables render sets (such as validator
 ranges or bootnodes), and secrets.
 
-## Collection updates arrive on their own
+## Update the collection by hand
 
 Nodes run the `ethpandaops.general` commit pinned in
-`ansible/requirements.lock.yaml`. Every 15 minutes the `collection` workflow
-compares it with the collection's master; when master has moved, it checks the
-new commit, pushes the bump to master (listing the collection commits in the
-message), and starts deploy, which rolls it out to every node at once. Run it now with
-`gh workflow run collection.yaml`. To hold the collection back, run
-`gh workflow disable collection.yaml` and revert the bump; `gh workflow enable
-collection.yaml` resumes it.
+`ansible/requirements.lock.yaml`, and it moves only when an admin runs:
+
+```bash
+gh workflow run collection.yaml
+```
+
+The `collection` workflow compares the pin with the collection's master. When
+master has moved, it checks the new commit, pushes the bump to master (listing
+the collection commits in the message), and starts deploy, which rolls it out
+to every node at once. So pick a quiet moment: not during a launch, a
+validator move or a benchmark. To see what a bump would bring in, compare the
+pinned commit with master in the collection repo. To undo one, revert the bump
+commit.
 
 ## Add resources only one network needs
 
