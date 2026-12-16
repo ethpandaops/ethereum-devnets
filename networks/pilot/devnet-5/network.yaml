@@ -12,6 +12,13 @@ genesis:
   validators: 3000
   forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, pq: 0}
   chain_id: 708091751
+  # The precomputed leanVM 0.24 key set built for that chain ID, whose
+  # mnemonic is secret_genesis_mnemonic. Validators 0-2999 are its first
+  # 3,000 accounts.
+  pq_keys: orb-708091751/a7e8b3b74ee07fec-708091751-validator
+  # The key set's ranges, from its .json; keygen, genesis and bundle refuse
+  # others.
+  pq: {xmss_leaves: "0:1048575", vrf_slots: "0:1048575"}
   # orb-devnet-0's tiers: chunks of 25 rotate through them, 1,550 validators
   # a round, so every node's range gets the whole mix.
   balance_tiers: "32-32:35,33-64:4,65-128:2,129-256:2,257-512:2,513-1024:2,1025-1792:3,1793-2048:12"
