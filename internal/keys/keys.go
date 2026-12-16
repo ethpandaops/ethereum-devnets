@@ -344,7 +344,8 @@ func Select(keys []Key, ranges []spec.Range) ([]Key, error) {
 // directories eth2-val-tools writes, only those this client uses, and the
 // .keyrange marker the validator_keys role compares. pq says the keys are
 // leanXMSS keystores, which Prysm reads from Teku's layout instead of a
-// wallet (--xmss-keys-dir and --xmss-secrets-dir).
+// wallet (--xmss-keys-dir and --xmss-secrets-dir), and Lodestar from Teku's
+// layout too (--pq.keystoresDir and --pq.secretsDir).
 func Layout(cl string, keys []Key, ranges []spec.Range, pq bool) (map[string][]byte, error) {
 	sel, err := Select(keys, ranges)
 	if err != nil {
@@ -357,6 +358,10 @@ func Layout(cl string, keys []Key, ranges []spec.Range, pq bool) (map[string][]b
 		case "lighthouse", "lodestar", "ethlambda", "silver":
 			files["keys/"+k.Pubkey+"/voting-keystore.json"] = k.Keystore
 			files["secrets/"+k.Pubkey] = []byte(k.Password)
+			if pq && cl == "lodestar" {
+				files["teku-keys/"+k.Pubkey+".json"] = k.Keystore
+				files["teku-secrets/"+k.Pubkey+".txt"] = []byte(k.Password)
+			}
 		case "nimbus":
 			files["nimbus-keys/"+k.Pubkey+"/keystore.json"] = k.Keystore
 			files["secrets/"+k.Pubkey] = []byte(k.Password)
