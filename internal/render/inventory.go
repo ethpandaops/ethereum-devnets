@@ -165,6 +165,10 @@ func NetworkVars(n *spec.Network, d *spec.Defaults) map[string]any {
 		"ethereum_genesis_network_seed":        n.Name,
 		"default_ethereum_client_images":       clients,
 		"default_tooling_images":               tooling,
+		"devnet_remote_write_enabled":          n.Shipping.MetricsOn(),
+		"devnet_log_shipping_enabled":          n.Shipping.LogsOn(),
+		// Turning logs off removes the running Vector container.
+		"vector_cleanup": !n.Shipping.LogsOn(),
 	}
 }
 

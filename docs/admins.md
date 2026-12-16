@@ -103,6 +103,17 @@ go run ./cmd/devnetctl nodes remove -network pilot-devnet-0 nimbus-ethrex-1
 Removing a node that still holds validators fails; move its ranges to another
 node or to `unassigned` first.
 
+Nodes push metrics to VictoriaMetrics and container logs to Loki unless
+`network.yaml` turns either off, at launch or later:
+
+```yaml
+shipping: {metrics: false, logs: false}
+```
+
+Render, commit and push as for any change. Nodes then drop Prometheus's
+remote write and remove the Vector container; setting it back to `true`
+restores both.
+
 `up` checks for `tofu`, `sops`, `git`, Docker (only before genesis) and that
 your age key opens the network's secrets before it changes anything. Then it
 adds missing secrets, plans the infrastructure and shows what it creates,

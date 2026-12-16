@@ -105,6 +105,15 @@
         "then": { "required": ["holder"] }
       }
     },
+    "shipping": {
+      "description": "Push each node's metrics to VictoriaMetrics and its container logs to Loki. Both default to true; set one to false to launch without it or to turn it off later.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "metrics": { "type": "boolean", "default": true },
+        "logs": { "type": "boolean", "default": true }
+      }
+    },
     "allow_duplicate_validators": {
       "description": "Let validator ranges overlap, so two nodes sign with the same keys. Only for testing slashing on purpose.",
       "type": "boolean"

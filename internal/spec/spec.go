@@ -44,7 +44,21 @@ type Network struct {
 	// AllowDuplicateValidators lets ranges overlap, for testing double
 	// signing on purpose.
 	AllowDuplicateValidators bool `yaml:"allow_duplicate_validators"`
+	// Shipping turns pushing metrics and logs to the shared stack on or
+	// off. Both are on unless set to false.
+	Shipping Shipping `yaml:"shipping"`
 }
+
+type Shipping struct {
+	Metrics *bool `yaml:"metrics"`
+	Logs    *bool `yaml:"logs"`
+}
+
+// MetricsOn reports whether nodes push metrics to VictoriaMetrics.
+func (s Shipping) MetricsOn() bool { return s.Metrics == nil || *s.Metrics }
+
+// LogsOn reports whether nodes ship container logs to Loki.
+func (s Shipping) LogsOn() bool { return s.Logs == nil || *s.Logs }
 
 type Genesis struct {
 	Validators int            `yaml:"validators"`

@@ -105,8 +105,8 @@
         - ethpandaops.general.prometheus
         - ethpandaops.general.vector
         - ethpandaops.general.upgradoor_agent
-      # Vector refuses to start without a sink, and its only sink ships logs out.
-      when: item != 'ethpandaops.general.vector' or devnet_log_shipping_enabled | bool
+      # With logs off, vector_cleanup makes the vector role remove its
+      # container: Vector's only sink ships logs out.
 
 - name: Serve DNS and the wildcard certificate
   hosts: dns_server

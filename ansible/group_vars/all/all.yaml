@@ -334,8 +334,8 @@ docker_nginx_proxy_wildcard_cert_psk: "{{ secret_cert_encryption_psk }}"
 # VictoriaMetrics (secret_prometheus_remote_write) and Vector's container logs
 # to the OTLP gateway (secret_loki). Both log in as the network with the
 # passwords in its ingress.sops.yaml, from which platform creates its users.
-devnet_remote_write_enabled: true
-devnet_log_shipping_enabled: true
+# network.yaml's shipping: turns each on or off; devnetctl render sets
+# devnet_remote_write_enabled, devnet_log_shipping_enabled and vector_cleanup.
 
 # OTLP egress to the prod analytics gateway (Vector ships container logs here).
 otlp_endpoint: "https://otlp.analytics.production.platform.ethpandaops.io"
