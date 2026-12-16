@@ -21,5 +21,5 @@ collections:
   - name: community.library_inventory_filtering_v1
     version: 1.1.5
   - name: ethpandaops.general
-    source: https://github.com/ethpandaops/ansible-collection-general.git,c71aa27f40180e879b54b67ec4d57d9e063f01a0
+    source: https://github.com/ethpandaops/ansible-collection-general.git,a8112faf5270be78ce0278e2f512c248abc9f2e1
     type: git
