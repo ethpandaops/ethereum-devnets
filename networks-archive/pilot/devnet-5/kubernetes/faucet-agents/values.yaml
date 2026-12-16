@@ -53,7 +53,7 @@ powfaucet:
     fullnameOverride: powfaucet-agents
     httpProxyCount: 2
     image:
-        pullPolicy: IfNotPresent
+        pullPolicy: Always
         repository: ghcr.io/qu0b/powfaucet
         tag: v2.5.0-agent.6@sha256:0b92c3b8853d445f697979db7465c3ea33d7945a14ba003be2152b2fee34fded
     ingress:

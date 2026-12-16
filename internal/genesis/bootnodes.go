@@ -61,7 +61,7 @@ func ComputeBootnode(image, configDir, name, ip, key string) (Bootnode, error) {
 	container := "devnetctl-enr-" + hex.EncodeToString(suffix[:])
 	defer exec.Command("docker", "rm", "-f", container).Run()
 
-	cmd := exec.Command("docker", "run", "--rm", "--name", container,
+	cmd := exec.Command("docker", "run", "--rm", "--pull=always", "--name", container,
 		"-u", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
 		"-v", abs+":/network-config:ro", "-v", keyDir+":/secrets:ro", image,
 		"--private-key=/secrets/key",

@@ -8,7 +8,7 @@ powfaucet:
   image:
     repository: registry-1.docker.io/pk910/powfaucet
     tag: v2.5.1
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
   resources:
     requests:
       cpu: 200m

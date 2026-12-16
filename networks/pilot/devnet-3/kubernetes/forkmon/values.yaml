@@ -41,7 +41,7 @@ forkmon:
           name: teku-besu-1
     fullnameOverride: forkmon
     image:
-        pullPolicy: IfNotPresent
+        pullPolicy: Always
         repository: registry-1.docker.io/skylenet/nodemonitor
         tag: darkmode
     ingress:
