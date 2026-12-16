@@ -371,7 +371,14 @@ func encryptTar(files map[string][]byte, agePub string) ([]byte, error) {
 	return enc.Bytes(), nil
 }
 
-// playbookFiles are the node playbook, its group_vars, an ansible.cfg, and
+// sharedVarsDir is where the playbook tarball holds the shared group_vars.
+// Next to playbook.yaml, as "group_vars", Ansible would also load them as
+// playbook group_vars, which outrank every inventory's group_vars and so a
+// network's ansible/ overrides; the applier links them next to the
+// inventory instead.
+const sharedVarsDir = "inventory_group_vars"
+
+// playbookFiles are the node playbook, the shared group_vars, an ansible.cfg, and
 // the roles and collections requirements.lock.yaml pins, installed here so
 // nodes never reach Galaxy or GitHub. The playbook must pass check-roles
 // against exactly the collection it ships with.
@@ -403,7 +410,7 @@ func playbookFiles(ansibleDir string) (map[string][]byte, error) {
 	}
 	files["playbook.yaml"] = raw
 	for src, dst := range map[string]string{
-		filepath.Join(ansibleDir, "group_vars"): "group_vars",
+		filepath.Join(ansibleDir, "group_vars"): sharedVarsDir,
 		filepath.Join(work, "collections"):      "collections",
 		filepath.Join(work, "roles"):            "roles",
 	} {
