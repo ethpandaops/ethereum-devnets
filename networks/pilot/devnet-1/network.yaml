@@ -20,7 +20,7 @@ nodes:
   lighthouse-ethrex-1: {cloud: digitalocean, validators: [0-75]}
   prysm-geth-1: {cloud: digitalocean, validators: [75-150]}
   teku-besu-1: {validators: [150-225]}
-  lodestar-reth-1: {arch: arm64, regions: [fsn1], validators: [225-300]}
+  lodestar-reth-1: {validators: [225-300]}
   nimbus-nimbusel-1: {validators: [300-375]}
   grandine-erigon-1: {validators: [375-450]}
   ethlambda-nethermind-1: {validators: [450-525]}
@@ -30,8 +30,8 @@ nodes:
   buildoor-teku-nethermind-1: {builder_index: 0}
 # Kubernetes tools; devnetctl render always adds config.<network>.
 tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, buildoor, forkmon, forky, tracoor, syncoor, slashoor]
-# hegota-devnet-0's images (its group_vars/all/images.yaml). All are
-# multi-arch, for the arm64 node.
+# hegota-devnet-0's images (its group_vars/all/images.yaml). All nodes are
+# amd64: Hetzner had no arm64 capacity when this network launched.
 images:
   lighthouse: ethpandaops/lighthouse:hegota-devnet-0
   lodestar: ethpandaops/lodestar:hegota-devnet-0

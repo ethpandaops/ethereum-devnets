@@ -54,8 +54,8 @@ hosts:
     - name: lodestar-reth-1
       group: lodestar-reth
       cloud: hetzner
-      region: fsn1
-      arch: arm64
+      region: nbg1
+      arch: amd64
       cl: lodestar
       el: reth
       supernode: false
