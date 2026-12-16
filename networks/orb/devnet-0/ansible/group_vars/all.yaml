@@ -1,4 +1,0 @@
-pq_keys_host_dir: /data/pq-keys
-pq_keys_container_dir: /pq-keys
-pq_xmss_cache_path: "{{ pq_keys_container_dir }}/validator.xmss"
-pq_vrf_cache_path: "{{ pq_keys_container_dir }}/validator.vrf"

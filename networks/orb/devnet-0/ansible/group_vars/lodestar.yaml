@@ -4,10 +4,6 @@ validator_keys_sync_files:
   - src: "{{ validator_keys_local_dir }}/teku-secrets/"
     dest: "{{ lodestar_validator_datadir }}/pq-secrets/"
 validator_bls_sync_files: []
-lodestar_validator_container_volumes:
-  - "{{ lodestar_validator_datadir }}:/validator-data"
-  - "{{ eth_testnet_config_dir }}:/network-config:ro"
-  - "{{ pq_keys_host_dir }}:{{ pq_keys_container_dir }}:ro"
 lodestar_validator_container_command_extra_args:
   - --paramsFile=/network-config/config.yaml
   - --graffiti={{ inventory_hostname }}
@@ -15,5 +11,5 @@ lodestar_validator_container_command_extra_args:
   - --pq.secretsDir=/validator-data/pq-secrets
   - --pq.xmssLeaves={{ pq_xmss_leaves }}
   - --pq.vrfSlots={{ pq_vrf_slots }}
-  - --pq.xmssCacheUrl={{ pq_xmss_cache_path }}
-  - --pq.vrfStateUrl={{ pq_vrf_cache_path }}
+  - --pq.xmssCacheUrl={{ devnet_pq_xmss_cache_path }}
+  - --pq.vrfStateUrl={{ devnet_pq_vrf_state_path }}

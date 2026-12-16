@@ -4,10 +4,6 @@ validator_keys_sync_files:
   - src: "{{ validator_keys_local_dir }}/secrets/"
     dest: "{{ lighthouse_validator_datadir }}/pq-secrets/"
 validator_bls_sync_files: []
-lighthouse_validator_container_volumes:
-  - "{{ lighthouse_validator_datadir }}:/validator-data"
-  - "{{ eth_testnet_config_dir }}:/network-config:ro"
-  - "{{ pq_keys_host_dir }}:{{ pq_keys_container_dir }}:ro"
 lighthouse_validator_container_command_extra_args:
   - --testnet-dir=/network-config
   - --graffiti={{ inventory_hostname }}
@@ -15,5 +11,5 @@ lighthouse_validator_container_command_extra_args:
   - --pq-secrets-dir=/validator-data/pq-secrets
   - --xmss-leaves={{ pq_xmss_leaves }}
   - --vrf-slots={{ pq_vrf_slots }}
-  - --xmss-cache-file={{ pq_xmss_cache_path }}
-  - --vrf-cache-file={{ pq_vrf_cache_path }}
+  - --xmss-cache-file={{ devnet_pq_xmss_cache_path }}
+  - --vrf-cache-file={{ devnet_pq_vrf_state_path }}

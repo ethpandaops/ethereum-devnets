@@ -1,7 +1,2 @@
 validator_bls_sync_files: []
-teku_validator_container_args:
-  - --validator-keys=/validator-data/keys:/validator-data/secrets
-  - --validators-proposer-default-fee-recipient={{ teku_validator_fee_recipient }}
-  - --validators-keystore-locking-enabled=false
-  - --xmss-leaves={{ pq_xmss_leaves }}
-  - --vrf-slots={{ pq_vrf_slots }}
+teku_pq_args: "{{ ['--xmss-leaves=' ~ pq_xmss_leaves, '--vrf-slots=' ~ pq_vrf_slots] if ethereum_node_cl_validator_enabled | bool else [] }}"
