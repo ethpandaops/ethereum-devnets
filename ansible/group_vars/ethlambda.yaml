@@ -1,0 +1,47 @@
+# From hegota-devnets' group_vars/ethlambda.yaml, with key sources read from
+# validator_keys_local_dir like the other clients.
+
+# role: ethpandaops.general.bootstrap
+ethlambda_extra_github_users: []  # handles not yet in the coredevs registry
+bootstrap_default_user_authorized_keys_github_team_cl: >-
+  {{ (query('ethpandaops.general.url_cached', coredevs_api_url ~ '/api/v1/users/ethlambda?format=txt') | select | list)
+     + ethlambda_extra_github_users }}
+
+# role: validator_keys
+validator_keys_sync_files:
+  - src: "{{ validator_keys_local_dir }}/keys/"
+    dest: "{{ ethlambda_validator_datadir }}/keys/"
+  - src: "{{ validator_keys_local_dir }}/secrets/"
+    dest: "{{ ethlambda_validator_datadir }}/secrets/"
+
+validator_bls_sync_files:
+  - src: "{{ validator_keys_local_dir }}/change_operations.json"
+    dest: "{{ ethlambda_validator_datadir }}/change_operations.json"
+    owner: ethlambda
+    group: ethlambda
+
+# role: ethpandaops.general.ethereum_node
+ethereum_node_cl: ethlambda
+
+# role: ethpandaops.general.ethlambda
+ethlambda_container_name: beacon
+ethlambda_validator_container_name: validator
+ethlambda_container_image: "{{ default_ethereum_client_images.ethlambda }}"
+ethlambda_container_env:
+  VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
+  VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
+  LETSENCRYPT_HOST: "{{ ethereum_node_beacon_hostname }}"
+ethlambda_container_volumes:
+  - "{{ ethlambda_datadir }}:/data"
+  - "{{ ethlambda_auth_jwt_path }}:/execution-auth.jwt:ro"
+  - "{{ eth_testnet_config_dir }}:/network-config:ro"
+ethlambda_container_command_extra_args:
+  - --network=/network-config
+  - --bootnodes={{ ethereum_cl_bootnodes | join(',') }}
+ethlambda_validator_container_volumes:
+  - "{{ ethlambda_validator_datadir }}:/validator-data"
+  - "{{ eth_testnet_config_dir }}:/network-config:ro"
+ethlambda_validator_container_command_extra_args:
+  - --graffiti={{ inventory_hostname }}
+ethlambda_validator_datadir: /data/ethlambda-validator
+ethlambda_container_pull: true

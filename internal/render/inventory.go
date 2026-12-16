@@ -122,6 +122,12 @@ func HostVars(h Host, in InfraHost) map[string]any {
 	// The validator_keys role writes and compares this marker; it reads
 	// validator_start and validator_end only to build it.
 	v["ethereum_node_cl_validator_enabled"] = len(h.Validators) > 0
+	if h.CL == "silver" {
+		// silver's image has no validator client; playbook.yaml runs
+		// Lighthouse's instead (see ansible/group_vars/silver.yaml).
+		v["ethereum_node_cl_validator_enabled"] = false
+		v["lighthouse_validator_enabled"] = len(h.Validators) > 0
+	}
 	if len(h.Validators) > 0 {
 		v["validator_keys_expected_range"] = h.Keyrange
 	}

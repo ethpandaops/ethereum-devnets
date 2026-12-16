@@ -75,3 +75,30 @@ func TestHosts(t *testing.T) {
 		}
 	}
 }
+
+// silver's image has no validator client: a silver node with validators must
+// run Lighthouse's, never ask the silver role for its own.
+func TestSilverValidators(t *testing.T) {
+	for _, tc := range []struct {
+		cl                 string
+		validators         bool
+		clVC, lighthouseVC any
+	}{
+		{"silver", true, false, true},
+		{"silver", false, false, false},
+		{"lighthouse", true, true, nil},
+	} {
+		h := Host{Name: tc.cl + "-geth-1", CL: tc.cl}
+		if tc.validators {
+			h.Validators, h.Keyrange = []spec.Range{{Start: 0, End: 10}}, "0-10"
+		}
+		v := HostVars(h, InfraHost{})
+		if v["ethereum_node_cl_validator_enabled"] != tc.clVC || v["lighthouse_validator_enabled"] != tc.lighthouseVC {
+			t.Errorf("%s validators=%v: cl vc=%v lighthouse vc=%v, want %v %v", tc.cl, tc.validators,
+				v["ethereum_node_cl_validator_enabled"], v["lighthouse_validator_enabled"], tc.clVC, tc.lighthouseVC)
+		}
+		if _, ok := v["validator_keys_expected_range"]; ok != tc.validators {
+			t.Errorf("%s validators=%v: validator_keys_expected_range set=%v", tc.cl, tc.validators, ok)
+		}
+	}
+}

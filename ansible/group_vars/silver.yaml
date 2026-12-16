@@ -1,0 +1,77 @@
+# From hegota-devnets' group_vars/silver.yaml. silver's image has no validator
+# client, so a silver node's validators run Lighthouse's: render turns off
+# ethereum_node_cl_validator_enabled for silver hosts and sets
+# lighthouse_validator_enabled instead, and playbook.yaml's "Run silver's
+# validators" play starts it with the Lighthouse key layout.
+
+# role: ethpandaops.general.bootstrap
+silver_extra_github_users: []  # handles not yet in the coredevs registry
+bootstrap_default_user_authorized_keys_github_team_cl: >-
+  {{ (query('ethpandaops.general.url_cached', coredevs_api_url ~ '/api/v1/users/silver?format=txt') | select | list)
+     + silver_extra_github_users }}
+
+# role: validator_keys
+validator_keys_sync_files:
+  - src: "{{ validator_keys_local_dir }}/keys/"
+    dest: "{{ silver_lighthouse_validator_datadir }}/keys/"
+  - src: "{{ validator_keys_local_dir }}/secrets/"
+    dest: "{{ silver_lighthouse_validator_datadir }}/secrets/"
+silver_lighthouse_validator_datadir: /data/lighthouse-validator
+
+# role: ethpandaops.general.ethereum_node
+ethereum_node_cl: silver
+
+# role: ethpandaops.general.silver
+silver_container_name: beacon
+silver_container_image: "{{ default_ethereum_client_images.silver }}"
+silver_container_env:
+  VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
+  VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
+  LETSENCRYPT_HOST: "{{ ethereum_node_beacon_hostname }}"
+  LOG_STDOUT: "1"
+  RUST_LOG: info
+  XDG_DATA_HOME: /runtime
+silver_container_volumes:
+  - "{{ silver_datadir }}:/data"
+  - "{{ silver_config_path }}:/config:ro"
+  - "{{ silver_runtime_path }}:/runtime"
+  - "{{ silver_auth_jwt_path }}:/execution-auth.jwt:ro"
+  - "{{ eth_testnet_config_dir }}:/network-config:ro"
+# The role's config, plus the network directory and the bootnodes, as
+# hegota-devnets sets them.
+silver_config: |
+  network = "/network-config"
+  external_ip_v4 = "{{ silver_announced_ip }}"
+  {% if silver_ipv6_enabled and (silver_announced_ipv6 | length > 0) %}
+  external_ip_v6 = "{{ silver_announced_ipv6 }}"
+  {% endif %}
+  discovery_port = {{ silver_ports_p2p_udp }}
+  quic_port = {{ silver_ports_quic }}
+  {% if silver_supernode_enabled %}
+  data_column_custody_group_count = 128
+  {% endif %}
+  data_storage_dir = "/data"
+  beacon_api_bind = ["0.0.0.0:{{ silver_ports_http_beacon }}"]
+  beacon_api_allowed_hosts = {{ silver_beacon_api_allowed_hosts | to_json }}
+  suggested_fee_recipient = "{{ silver_fee_recipient }}"
+  disable_weak_subjectivity_check = {{ (not (silver_checkpoint_sync_enabled | bool)) | lower }}
+
+  [metrics]
+  enabled = true
+  bind = "0.0.0.0:{{ silver_ports_metrics }}"
+
+  [engine_config]
+  execution_endpoint = "{{ silver_execution_engine_endpoint }}"
+  jwt_secret = "/execution-auth.jwt"
+
+  [chain_config]
+  bootstrap_enrs = {{ ethereum_cl_bootnodes | to_json }}
+  {% if silver_checkpoint_sync_enabled %}
+  checkpoint_sync_urls = ["{{ checkpoint_sync_url }}"]
+  {% endif %}
+  {% if silver_mev_boost_enabled %}
+
+  [pbs]
+  endpoint = "{{ silver_mev_boost_endpoint }}"
+  {% endif %}
+silver_container_pull: true

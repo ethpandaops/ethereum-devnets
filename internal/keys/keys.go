@@ -232,7 +232,8 @@ func Layout(cl string, keys []Key, ranges []spec.Range) (map[string][]byte, erro
 	files := map[string][]byte{".keyrange": []byte(spec.Ranges(ranges))}
 	for _, k := range sel {
 		switch cl {
-		case "lighthouse", "lodestar":
+		// silver's nodes run Lighthouse's validator client (ansible/group_vars/silver.yaml).
+		case "lighthouse", "lodestar", "ethlambda", "silver":
 			files["keys/"+k.Pubkey+"/voting-keystore.json"] = k.Keystore
 			files["secrets/"+k.Pubkey] = []byte(k.Password)
 		case "nimbus":

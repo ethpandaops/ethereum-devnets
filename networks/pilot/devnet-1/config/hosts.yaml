@@ -24,6 +24,15 @@ hosts:
       supernode: false
       builder: true
       builder_index: 0
+    - name: ethlambda-nethermind-1
+      group: ethlambda-nethermind
+      cloud: hetzner
+      region: fsn1
+      arch: amd64
+      cl: ethlambda
+      el: nethermind
+      supernode: false
+      validators: 450-525
     - name: grandine-erigon-1
       group: grandine-erigon
       cloud: hetzner
@@ -32,7 +41,7 @@ hosts:
       cl: grandine
       el: erigon
       supernode: false
-      validators: 500-600
+      validators: 375-450
     - name: lighthouse-ethrex-1
       group: lighthouse-ethrex
       cloud: digitalocean
@@ -41,7 +50,7 @@ hosts:
       cl: lighthouse
       el: ethrex
       supernode: false
-      validators: 0-100
+      validators: 0-75
     - name: lodestar-reth-1
       group: lodestar-reth
       cloud: hetzner
@@ -50,7 +59,7 @@ hosts:
       cl: lodestar
       el: reth
       supernode: false
-      validators: 300-400
+      validators: 225-300
     - name: nimbus-nimbusel-1
       group: nimbus-nimbusel
       cloud: hetzner
@@ -59,7 +68,7 @@ hosts:
       cl: nimbus
       el: nimbusel
       supernode: false
-      validators: 400-500
+      validators: 300-375
     - name: prysm-geth-1
       group: prysm-geth
       cloud: digitalocean
@@ -68,7 +77,16 @@ hosts:
       cl: prysm
       el: geth
       supernode: false
-      validators: 100-200
+      validators: 75-150
+    - name: silver-erigon-1
+      group: silver-erigon
+      cloud: hetzner
+      region: nbg1
+      arch: amd64
+      cl: silver
+      el: erigon
+      supernode: false
+      validators: 525-600
     - name: teku-besu-1
       group: teku-besu
       cloud: hetzner
@@ -77,5 +95,5 @@ hosts:
       cl: teku
       el: besu
       supernode: false
-      validators: 200-300
+      validators: 150-225
 network: pilot-devnet-1

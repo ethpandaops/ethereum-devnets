@@ -24,7 +24,7 @@ import (
 // Consensus and execution clients the node playbook can run, as grouped in
 // template-devnets' inventory.
 var (
-	ConsensusClients = []string{"lighthouse", "lodestar", "nimbus", "teku", "prysm", "grandine"}
+	ConsensusClients = []string{"lighthouse", "lodestar", "nimbus", "teku", "prysm", "grandine", "ethlambda", "silver"}
 	ExecutionClients = []string{"besu", "ethereumjs", "geth", "nethermind", "erigon", "reth", "nimbusel", "ethrex"}
 )
 

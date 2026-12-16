@@ -185,12 +185,40 @@
   hosts: ethereum_node
   roles:
     - role: ethpandaops.general.ethereum_testnet_config
+    # Every node with validators, including silver's, whose client turns
+    # its own validator off.
     - role: ethpandaops.general.validator_keys
-      when: ethereum_node_cl_validator_enabled | bool
+      when: validator_keys_expected_range is defined
     - role: ethpandaops.general.docker_nginx_proxy
     - role: ethpandaops.general.generate_basic_auth_nginx
     - role: ethpandaops.general.ethereum_node
     - role: ethpandaops.general.brakebear
+
+# silver's image has no validator client, so its validators run Lighthouse's
+# against the silver beacon node, as on hegota-devnets. The vars are role
+# vars, not group_vars: ethereum_node's cleanup of the lighthouse role reads
+# group_vars, and would otherwise remove this container on every run.
+- name: Run silver's validators
+  hosts: silver
+  roles:
+    - role: ethpandaops.general.lighthouse
+      when: lighthouse_validator_enabled | default(false) | bool
+      vars:
+        lighthouse_enabled: false
+        lighthouse_beacon_endpoint: "http://{{ silver_container_name }}:{{ ethereum_node_cl_ports_http_beacon }}"
+        lighthouse_ports_metrics: "{{ ethereum_node_cl_ports_metrics }}"
+        lighthouse_validator_fee_recipient: "{{ ethereum_node_cl_validator_fee_recipient }}"
+        lighthouse_validator_datadir: "{{ silver_lighthouse_validator_datadir }}"
+        lighthouse_validator_container_name: validator
+        lighthouse_validator_container_image: "{{ default_ethereum_client_images.lighthouse }}"
+        lighthouse_validator_container_networks: "{{ docker_networks_shared }}"
+        lighthouse_validator_container_volumes:
+          - "{{ silver_lighthouse_validator_datadir }}:/validator-data"
+          - "{{ eth_testnet_config_dir }}:/network-config:ro"
+        lighthouse_validator_container_command_extra_args:
+          - --testnet-dir=/network-config
+          - --graffiti={{ inventory_hostname }}
+        lighthouse_container_pull: true
 
 # ePBS builders: buildoor-* nodes. They run the clients like
 # any node, without validators, plus buildoor.

@@ -10,20 +10,21 @@ genesis:
 bootnodes: {count: 2, regions: [ams3, nyc1]}
 node_defaults: {cloud: hetzner}
 # Every node by name. Adding or removing one never renames another; use
-# devnetctl nodes add/remove. Validator ranges are half-open: 0-100 is
-# validators 0 to 99. Every genesis validator is on exactly one node or in
+# devnetctl nodes add/remove. Validator ranges are half-open: 0-75 is
+# validators 0 to 74. Every genesis validator is on exactly one node or in
 # unassigned.
 #
 # One node per consensus client, together covering every execution client
-# hegota-devnet-0 runs except ethlambda and silver, which this repo doesn't
-# support yet.
+# hegota-devnet-0 runs. silver's validators run Lighthouse's validator client.
 nodes:
-  lighthouse-ethrex-1: {cloud: digitalocean, validators: [0-100]}
-  prysm-geth-1: {cloud: digitalocean, validators: [100-200]}
-  teku-besu-1: {validators: [200-300]}
-  lodestar-reth-1: {arch: arm64, regions: [fsn1], validators: [300-400]}
-  nimbus-nimbusel-1: {validators: [400-500]}
-  grandine-erigon-1: {validators: [500-600]}
+  lighthouse-ethrex-1: {cloud: digitalocean, validators: [0-75]}
+  prysm-geth-1: {cloud: digitalocean, validators: [75-150]}
+  teku-besu-1: {validators: [150-225]}
+  lodestar-reth-1: {arch: arm64, regions: [fsn1], validators: [225-300]}
+  nimbus-nimbusel-1: {validators: [300-375]}
+  grandine-erigon-1: {validators: [375-450]}
+  ethlambda-nethermind-1: {validators: [450-525]}
+  silver-erigon-1: {validators: [525-600]}
   # ePBS builder. builder_index picks its key from
   # secret_buildoor_builder_mnemonic. It holds no validators.
   buildoor-teku-nethermind-1: {builder_index: 0}
@@ -46,6 +47,8 @@ images:
   reth: ethpandaops/reth:hegota-devnet-0
   nimbusel: ethpandaops/nimbus-eth1:hegota-devnet-0
   ethrex: ethpandaops/ethrex:hegota-devnet-0
+  ethlambda: ethpandaops/ethlambda:hegota-devnet-0
+  silver: ethpandaops/silver:hegota-devnet-0
   # The generator release and xatu build hegota-devnet-0 uses for Heze.
   ethereum_genesis_generator: ethpandaops/ethereum-genesis-generator:6.2.13
   xatu_sentry: ghcr.io/ethpandaops/xatu:hegota-devnet-0-28f564b

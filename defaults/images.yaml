@@ -9,6 +9,9 @@ default_ethereum_client_images:
   prysm_validator: gcr.io/offchainlabs/prysm/validator:latest
   teku: consensys/teku:latest
   grandine: ethpandaops/grandine:develop
+  ethlambda: ethpandaops/ethlambda:main
+  # Beacon node only; its validators run Lighthouse's validator client.
+  silver: ethpandaops/silver:main
   ### Execution layer clients
   besu: hyperledger/besu:latest
   geth: ethereum/client-go:stable
