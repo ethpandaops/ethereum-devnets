@@ -1,0 +1,6 @@
+# Validators take ePBS builder bids, as on glamsterdam-devnet-8. The list
+# replaces ansible/group_vars/lighthouse.yaml's, so it repeats its entries.
+lighthouse_validator_container_command_extra_args:
+  - --testnet-dir=/network-config
+  - --graffiti={{ inventory_hostname }}
+  - --builder-proposals
