@@ -34,7 +34,7 @@ const emptySHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b785
 
 // Get returns the object at key, at most limit bytes.
 func (c *Client) Get(ctx context.Context, key string, limit int64) ([]byte, error) {
-	resp, err := c.do(ctx, http.MethodGet, key, nil, nil)
+	resp, err := c.do(ctx, http.MethodGet, key, nil, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -55,9 +55,41 @@ func (c *Client) Get(ctx context.Context, key string, limit int64) ([]byte, erro
 	return b, nil
 }
 
+// GetRange returns n bytes of the object at key from offset off, for
+// reading a few records of a large file. It fails unless the bucket returns
+// exactly that range.
+func (c *Client) GetRange(ctx context.Context, key string, off, n int64) ([]byte, error) {
+	if off < 0 || n <= 0 {
+		return nil, fmt.Errorf("%s: bad range %d+%d", key, off, n)
+	}
+	h := http.Header{"Range": {fmt.Sprintf("bytes=%d-%d", off, off+n-1)}}
+	resp, err := c.do(ctx, http.MethodGet, key, nil, h, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("%s: %w", key, ErrNotFound)
+	}
+	if err := check(resp, key); err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusPartialContent {
+		return nil, fmt.Errorf("%s: asked for bytes %d to %d, got %s", key, off, off+n-1, resp.Status)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, n+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) != n {
+		return nil, fmt.Errorf("%s: asked for %d bytes from %d, got %d", key, n, off, len(b))
+	}
+	return b, nil
+}
+
 // Put writes body to key, replacing what was there.
 func (c *Client) Put(ctx context.Context, key string, body []byte) error {
-	resp, err := c.do(ctx, http.MethodPut, key, nil, body)
+	resp, err := c.do(ctx, http.MethodPut, key, nil, nil, body)
 	if err != nil {
 		return err
 	}
@@ -82,7 +114,7 @@ func (c *Client) List(ctx context.Context, prefix string) ([]Object, error) {
 		if token != "" {
 			q.Set("continuation-token", token)
 		}
-		resp, err := c.do(ctx, http.MethodGet, "", q, nil)
+		resp, err := c.do(ctx, http.MethodGet, "", q, nil, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -120,9 +152,9 @@ var retryDelay = time.Second
 // empty. R2 returns an occasional 500, which shouldn't fail a whole deploy,
 // so a network error, 429 or 5xx is retried up to 4 times with jittered
 // backoff, about 15 seconds in all. Every request here is idempotent.
-func (c *Client) do(ctx context.Context, method, key string, query url.Values, body []byte) (*http.Response, error) {
+func (c *Client) do(ctx context.Context, method, key string, query url.Values, header http.Header, body []byte) (*http.Response, error) {
 	for attempt := 0; ; attempt++ {
-		resp, err := c.send(ctx, method, key, query, body)
+		resp, err := c.send(ctx, method, key, query, header, body)
 		transient := err != nil || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500
 		if !transient || attempt == 4 || ctx.Err() != nil {
 			return resp, err
@@ -139,7 +171,7 @@ func (c *Client) do(ctx context.Context, method, key string, query url.Values, b
 	}
 }
 
-func (c *Client) send(ctx context.Context, method, key string, query url.Values, body []byte) (*http.Response, error) {
+func (c *Client) send(ctx context.Context, method, key string, query url.Values, header http.Header, body []byte) (*http.Response, error) {
 	u, err := url.Parse(strings.TrimRight(c.Endpoint, "/"))
 	if err != nil {
 		return nil, err
@@ -159,6 +191,9 @@ func (c *Client) send(ctx context.Context, method, key string, query url.Values,
 	}
 	if body == nil {
 		req.Body, req.ContentLength = http.NoBody, 0
+	}
+	for k, v := range header {
+		req.Header[k] = v
 	}
 	c.sign(req, u.Host, path, qs, body, time.Now().UTC())
 	hc := c.HTTP
