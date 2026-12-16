@@ -14,7 +14,7 @@ node_defaults: {cloud: hetzner}
 nodes:
   lighthouse-geth-1: {cloud: digitalocean, validators: [0-250]}
   lighthouse-geth-2: {cloud: digitalocean, validators: [250-500]}
-  lighthouse-geth-3: {validators: [950-1000]}
+  lighthouse-geth-3: {validators: [950-975]}
   lighthouse-geth-4: {cloud: digitalocean}
   prysm-nethermind-1: {validators: [500-700]}
   teku-besu-1: {validators: [700-850]}
@@ -28,6 +28,8 @@ nodes:
   # secret_buildoor_builder_mnemonic. They hold no validators.
   buildoor-lighthouse-geth-1: {cloud: digitalocean, builder_index: 0}
   buildoor-teku-nethermind-1: {builder_index: 1}
+unassigned:
+  - {range: 975-1000, reason: offline, note: moving from lighthouse-geth-3 to lighthouse-geth-4}
 # Kubernetes tools; devnetctl render always adds config.<network>.
 tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, buildoor, forkmon, forky, tracoor, syncoor, slashoor]
 # Gloas-capable releases, as glamsterdam-devnet-8 runs them. All are
