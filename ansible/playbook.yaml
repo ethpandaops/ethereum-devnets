@@ -95,6 +95,23 @@
       retries: 10
       delay: 30
       until: devnet_docker_sdk is succeeded
+    # sshd reads sshd_config.d before sshd_config and keeps the first value
+    # it sees, so a cloud's drop-in (50-cloud-init.conf) would beat the
+    # bootstrap role's edits to sshd_config. This one sorts first. A reload
+    # keeps open sessions, and a file sshd rejects is never written.
+    - name: Configure sshd
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-devnet.conf
+        mode: "0644"
+        validate: /usr/sbin/sshd -t -f %s
+        content: |
+          # Written by the devnet playbook.
+          PermitRootLogin no
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          ClientAliveInterval 120
+          ClientAliveCountMax 3
+      notify: Reload sshd
     - name: Run the host roles
       ansible.builtin.include_role:
         name: "{{ item }}"
@@ -107,6 +124,11 @@
         - ethpandaops.general.upgradoor_agent
       # With logs off, vector_cleanup makes the vector role remove its
       # container: Vector's only sink ships logs out.
+  handlers:
+    - name: Reload sshd
+      ansible.builtin.service:
+        name: ssh
+        state: reloaded
 
 - name: Serve DNS and the wildcard certificate
   hosts: dns_server
