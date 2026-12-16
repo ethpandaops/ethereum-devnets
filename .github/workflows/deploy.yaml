@@ -124,6 +124,28 @@ jobs:
       # Pull first: keygen keeps existing keys and bundle reuses unchanged
       # validators files, and both read them from dist. Push uploads only
       # what the bucket lacks, and the pointer last.
+      #
+      # dist stays on the runner between jobs, so a pull fetches only keys and
+      # validators files that changed, not every keystore of a 100k-validator
+      # network. It holds only what the networks bucket holds. Each job first
+      # drops what nothing reuses: revisions earlier jobs built and uploaded,
+      # the pointer, and networks taken down.
+      - name: Prune dist
+        if: steps.pick.outputs.networks != ''
+        run: |
+          set -eu
+          out="$HOME/.cache/ethereum-devnets/dist"
+          mkdir -p "$out"
+          live=$(for n in networks/*/*/network.yaml; do d=$(dirname "$n"); echo "$(basename "$(dirname "$d")")-$(basename "$d")"; done)
+          for d in "$out"/*/; do
+            [ -d "$d" ] || continue
+            if ! echo "$live" | grep -qxF -- "$(basename "$d")"; then
+              rm -rf "$d"
+              continue
+            fi
+            find "$d" -mindepth 1 -maxdepth 1 ! -name keys ! -name validators -exec rm -rf {} +
+          done
+
       - name: Deploy
         if: steps.pick.outputs.networks != ''
         env:
@@ -135,7 +157,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_NETWORKS_SECRET_ACCESS_KEY }}
         run: |
           set -eu
-          out="$RUNNER_TEMP/dist"
+          out="$HOME/.cache/ethereum-devnets/dist"
           rev="$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::7}"
           for n in $NETWORKS; do
             dir=$(dirname "$n")
@@ -169,4 +191,4 @@ jobs:
 
       - name: Remove secrets
         if: always()
-        run: rm -rf "$RUNNER_TEMP/secrets" "$RUNNER_TEMP/dist"
+        run: rm -rf "$RUNNER_TEMP/secrets"
