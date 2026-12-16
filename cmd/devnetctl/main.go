@@ -250,6 +250,9 @@ func run(cmd, path string, d *spec.Defaults, delay time.Duration, envFile string
 		if err := checkOverrides(n, d, path); err != nil {
 			return err
 		}
+		if err := secrets.CheckEncrypted(repoRoot(path), filepath.Dir(path)); err != nil {
+			return err
+		}
 		fmt.Printf("%s: ok\n", path)
 		return nil
 	case "genesis":

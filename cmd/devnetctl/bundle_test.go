@@ -9,8 +9,8 @@ import (
 // or multi-line secret, and nothing short enough to mask ordinary text.
 func TestRedactValues(t *testing.T) {
 	got := redactValues(map[string]any{
-		"secret_a":        map[string]any{"user": "devnet", "password": "0123456789abcdef0123"},
-		"host_key":        "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIAbcdefghijklmnop\n-----END PRIVATE KEY-----\n",
+		"secret_a":        map[string]any{"user": "devnet", "password": "0123456789abcdef0123"},                              // gitleaks:allow (fake fixture)
+		"host_key":        "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIAbcdefghijklmnop\n-----END PRIVATE KEY-----\n", // gitleaks:allow (fake fixture)
 		"list":            []any{"listed-secret-value-1"},
 		"control":         "has\ta-tab-in-it-somewhere",
 		"same":            "0123456789abcdef0123",
@@ -18,10 +18,10 @@ func TestRedactValues(t *testing.T) {
 		"short_but_whole": "15-chars-long!!",
 	})
 	want := []any{
-		"-----BEGIN PRIVATE KEY-----",
-		"-----END PRIVATE KEY-----",
+		"-----BEGIN PRIVATE KEY-----", // gitleaks:allow
+		"-----END PRIVATE KEY-----",   // gitleaks:allow
 		"0123456789abcdef0123",
-		"MC4CAQAwBQYDK2VwBCIEIAbcdefghijklmnop",
+		"MC4CAQAwBQYDK2VwBCIEIAbcdefghijklmnop", // gitleaks:allow
 		leakCanary("pilot-devnet-0"),
 		"listed-secret-value-1",
 	}

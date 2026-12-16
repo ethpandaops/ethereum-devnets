@@ -71,6 +71,7 @@ func runInit(envFile string) error {
 		{"sops", "brew install sops (3.12.1 or later)"},
 		{"tofu", "brew install opentofu"},
 		{"docker", "install Docker Desktop or OrbStack; only genesis needs it"},
+		{"gitleaks", "brew install gitleaks; the pre-commit hook runs it"},
 	} {
 		if _, err := exec.LookPath(t.name); err != nil {
 			fmt.Printf("  missing  %s: %s\n", t.name, t.install)
@@ -78,6 +79,18 @@ func runInit(envFile string) error {
 		} else {
 			fmt.Printf("  ok       %s\n", t.name)
 		}
+	}
+
+	// The hook runs gitleaks on every commit, so a secret pasted into a
+	// tracked file stops here instead of in CI, after the push.
+	fmt.Println("\n== Pre-commit hook")
+	if out, _ := exec.Command("git", "config", "--get", "core.hooksPath").Output(); strings.TrimSpace(string(out)) == ".githooks" {
+		fmt.Println("  ok       gitleaks runs on every commit")
+	} else if err := exec.Command("git", "config", "core.hooksPath", ".githooks").Run(); err != nil {
+		fmt.Printf("  FAILED   git config core.hooksPath .githooks: %v\n", err)
+		ready = false
+	} else {
+		fmt.Println("  set      core.hooksPath to .githooks, so gitleaks runs on every commit")
 	}
 
 	fmt.Println("\n== Age key")

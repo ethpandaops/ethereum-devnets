@@ -1,0 +1,4 @@
+# Fake fixtures in TestRedactValues before they carried gitleaks:allow.
+174bbe3ee0b71aca52e70bf5a1cfc6b53e1ae675:cmd/devnetctl/bundle_test.go:generic-api-key:12
+174bbe3ee0b71aca52e70bf5a1cfc6b53e1ae675:cmd/devnetctl/bundle_test.go:generic-api-key:22
+174bbe3ee0b71aca52e70bf5a1cfc6b53e1ae675:cmd/devnetctl/bundle_test.go:private-key:13

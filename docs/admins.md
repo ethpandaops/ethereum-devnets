@@ -83,7 +83,10 @@ It checks the tools, that your age key opens every network's secrets, and
 asks for each credential it lacks, copied from the 1Password app. It then
 tests every credential against its service, so an expired or mis-scoped token
 fails here instead of halfway through a plan, and offers to replace one that
-fails. Rerun it whenever a token expires. If a clipboard history tool such as
+fails. It also points git at `.githooks`, whose pre-commit hook
+runs gitleaks on every commit, so install gitleaks first (`brew install
+gitleaks`). If the hook flags a test fixture rather than a real secret, add a
+`gitleaks:allow` comment on that line. Rerun it whenever a token expires. If a clipboard history tool such as
 Raycast or Alfred is running, exclude 1Password from it.
 
 Then see [operating.md](operating.md) to create and change networks.
