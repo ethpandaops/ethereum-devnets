@@ -1,8 +1,8 @@
 # Admin setup
 
 Admins create and resize devnet infrastructure from their own laptops with
-`devnetctl infra`. CI never holds cloud tokens. Credentials live in 1Password.
-`devnetctl infra` takes each credential from, in order:
+`devnetctl up`. CI never holds cloud tokens. Credentials live in 1Password.
+`devnetctl` takes each credential from, in order:
 
 1. the environment, such as when `op run` sets it (below);
 2. its env file, `~/.config/ethereum-devnets/admin.env` unless you pass
@@ -67,70 +67,24 @@ Add `export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"` to your shell
 profile (SOPS on macOS looks elsewhere by default), and keep a copy of the
 secret key in your Private vault.
 
-## Running
+## Check your setup
 
-Run these from the repository root. A new network:
-
-```bash
-go run ./cmd/devnetctl new
-```
-
-It asks which network to start from (the newest by default), the family and
-name (the next free `devnet-N` by default), the genesis validator count and
-the forks. It copies the source's nodes, images, tooling, `ansible/` and
-`kubernetes/*.yaml` overrides and `infra/main.tf`, and its shared service
-credentials. The mnemonic, seeds, passwords and builder keys only this
-network uses are always new. Edit the new `network.yaml` if the nodes should differ, then let
-`new` run `up`, or run it yourself.
-
-Every change after that, such as adding hosts or changing images, is: edit
-`network.yaml`, then
+From the repository root:
 
 ```bash
-go run ./cmd/devnetctl up -network <family>-<name>
-git push
+go run ./cmd/devnetctl init
 ```
 
-Add and remove hosts with `nodes`, which picks names that never clash with a
-running host; the network is its name or its path:
+It checks the tools, that your age key opens every network's secrets, and
+asks for each credential it lacks, copied from the 1Password app. It then
+tests every credential against its service, so an expired or mis-scoped token
+fails here instead of halfway through a plan, and offers to replace one that
+fails. Rerun it whenever a token expires. If a clipboard history tool such as
+Raycast or Alfred is running, exclude 1Password from it.
 
-```bash
-go run ./cmd/devnetctl nodes add -network pilot-devnet-0 -count 2 -cloud digitalocean lighthouse-geth
-go run ./cmd/devnetctl nodes add -network pilot-devnet-0 -builder teku-nethermind
-go run ./cmd/devnetctl nodes remove -network pilot-devnet-0 nimbus-ethrex-1
-```
+Then see [operating.md](operating.md) to create and change networks.
 
-Removing a node that still holds validators fails; move its ranges to another
-node or to `unassigned` first.
-
-Nodes push metrics to VictoriaMetrics and container logs to Loki unless
-`network.yaml` turns either off, at launch or later:
-
-```yaml
-shipping: {metrics: false, logs: false}
-```
-
-Render, commit and push as for any change. Nodes then drop Prometheus's
-remote write and remove the Vector container; setting it back to `true`
-restores both.
-
-`up` checks for `tofu`, `sops`, `git`, Docker (only before genesis) and that
-your age key opens the network's secrets before it changes anything. Then it
-adds missing secrets, plans the infrastructure and shows what it creates,
-changes and destroys, generates genesis the first time, renders, and commits
-the network's directory. It asks before applying, before genesis, and before
-committing; destroying or replacing anything needs you to type the network's
-name. Every step skips what's already done, so rerun it after a failure. It
-never pushes: the push is what deploys.
-
-The first run asks for the credentials it lacks; copy them from the 1Password
-app. If a clipboard history tool such as Raycast or Alfred is running,
-exclude 1Password from it.
-
-The single steps are still there, such as `devnetctl infra plan|apply`,
-`genesis`, `render` and `secrets init`, for when you want just one.
-
-### Optional: the 1Password CLI
+## Optional: the 1Password CLI
 
 To skip the prompts, install `1password-cli`, turn on Settings > Developer >
 Integrate with 1Password CLI in the app, and run through `infra/admin.env`:

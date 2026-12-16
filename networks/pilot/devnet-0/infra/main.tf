@@ -1,5 +1,5 @@
 # pilot-devnet-0's infrastructure. An admin applies it with
-# `devnetctl infra apply networks/pilot/devnet-0/network.yaml`, which renders
+# `devnetctl up -network pilot-devnet-0`, which renders
 # config/hosts.yaml first and writes config/infra.json after.
 #
 # Anything only this network needs goes in another .tf file next to this one.
