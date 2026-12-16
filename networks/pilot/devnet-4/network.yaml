@@ -1,0 +1,214 @@
+# pilot-devnet-4: glamsterdam-devnet-8's layout at twice its size, to test the
+# new setup at scale. 6 CL x 7 EL = 42 pairs, 4 nodes each with 1000
+# validators, 8 builders and 2 bootnodes: 178 droplets, all on DigitalOcean.
+# Validator ranges follow devnet-8's order: pairs in blocks of 4000, grandine
+# and erigon interleaved over 120000-168000.
+
+name: pilot-devnet-4
+genesis:
+  validators: 168000
+  forks: {electra: 0, fulu: 0, gloas: 1}
+bootnodes: {count: 2, regions: [ams3, nyc1]}
+node_defaults: {cloud: digitalocean}
+# Every node by name. Adding or removing one never renames another; use
+# devnetctl nodes add/remove. Validator ranges are half-open: 0-1000 is
+# validators 0 to 999. Every genesis validator is on exactly one node or in
+# unassigned.
+nodes:
+  prysm-ethrex-1: {validators: [0-1000]}
+  prysm-ethrex-2: {validators: [1000-2000]}
+  prysm-ethrex-3: {validators: [2000-3000]}
+  prysm-ethrex-4: {validators: [3000-4000]}
+  lodestar-ethrex-1: {validators: [4000-5000]}
+  lodestar-ethrex-2: {validators: [5000-6000]}
+  lodestar-ethrex-3: {validators: [6000-7000]}
+  lodestar-ethrex-4: {validators: [7000-8000]}
+  lighthouse-ethrex-1: {validators: [8000-9000]}
+  lighthouse-ethrex-2: {validators: [9000-10000]}
+  lighthouse-ethrex-3: {validators: [10000-11000]}
+  lighthouse-ethrex-4: {validators: [11000-12000]}
+  teku-ethrex-1: {validators: [12000-13000]}
+  teku-ethrex-2: {validators: [13000-14000]}
+  teku-ethrex-3: {validators: [14000-15000]}
+  teku-ethrex-4: {validators: [15000-16000]}
+  nimbus-ethrex-1: {validators: [16000-17000]}
+  nimbus-ethrex-2: {validators: [17000-18000]}
+  nimbus-ethrex-3: {validators: [18000-19000]}
+  nimbus-ethrex-4: {validators: [19000-20000]}
+  prysm-geth-1: {validators: [20000-21000]}
+  prysm-geth-2: {validators: [21000-22000]}
+  prysm-geth-3: {validators: [22000-23000]}
+  prysm-geth-4: {validators: [23000-24000]}
+  lodestar-geth-1: {validators: [24000-25000]}
+  lodestar-geth-2: {validators: [25000-26000]}
+  lodestar-geth-3: {validators: [26000-27000]}
+  lodestar-geth-4: {validators: [27000-28000]}
+  lighthouse-geth-1: {validators: [28000-29000]}
+  lighthouse-geth-2: {validators: [29000-30000]}
+  lighthouse-geth-3: {validators: [30000-31000]}
+  lighthouse-geth-4: {validators: [31000-32000]}
+  teku-geth-1: {validators: [32000-33000]}
+  teku-geth-2: {validators: [33000-34000]}
+  teku-geth-3: {validators: [34000-35000]}
+  teku-geth-4: {validators: [35000-36000]}
+  nimbus-geth-1: {validators: [36000-37000]}
+  nimbus-geth-2: {validators: [37000-38000]}
+  nimbus-geth-3: {validators: [38000-39000]}
+  nimbus-geth-4: {validators: [39000-40000]}
+  prysm-nethermind-1: {validators: [40000-41000]}
+  prysm-nethermind-2: {validators: [41000-42000]}
+  prysm-nethermind-3: {validators: [42000-43000]}
+  prysm-nethermind-4: {validators: [43000-44000]}
+  lodestar-nethermind-1: {validators: [44000-45000]}
+  lodestar-nethermind-2: {validators: [45000-46000]}
+  lodestar-nethermind-3: {validators: [46000-47000]}
+  lodestar-nethermind-4: {validators: [47000-48000]}
+  lighthouse-nethermind-1: {validators: [48000-49000]}
+  lighthouse-nethermind-2: {validators: [49000-50000]}
+  lighthouse-nethermind-3: {validators: [50000-51000]}
+  lighthouse-nethermind-4: {validators: [51000-52000]}
+  teku-nethermind-1: {validators: [52000-53000]}
+  teku-nethermind-2: {validators: [53000-54000]}
+  teku-nethermind-3: {validators: [54000-55000]}
+  teku-nethermind-4: {validators: [55000-56000]}
+  nimbus-nethermind-1: {validators: [56000-57000]}
+  nimbus-nethermind-2: {validators: [57000-58000]}
+  nimbus-nethermind-3: {validators: [58000-59000]}
+  nimbus-nethermind-4: {validators: [59000-60000]}
+  prysm-reth-1: {validators: [60000-61000]}
+  prysm-reth-2: {validators: [61000-62000]}
+  prysm-reth-3: {validators: [62000-63000]}
+  prysm-reth-4: {validators: [63000-64000]}
+  lodestar-reth-1: {validators: [64000-65000]}
+  lodestar-reth-2: {validators: [65000-66000]}
+  lodestar-reth-3: {validators: [66000-67000]}
+  lodestar-reth-4: {validators: [67000-68000]}
+  lighthouse-reth-1: {validators: [68000-69000]}
+  lighthouse-reth-2: {validators: [69000-70000]}
+  lighthouse-reth-3: {validators: [70000-71000]}
+  lighthouse-reth-4: {validators: [71000-72000]}
+  teku-reth-1: {validators: [72000-73000]}
+  teku-reth-2: {validators: [73000-74000]}
+  teku-reth-3: {validators: [74000-75000]}
+  teku-reth-4: {validators: [75000-76000]}
+  nimbus-reth-1: {validators: [76000-77000]}
+  nimbus-reth-2: {validators: [77000-78000]}
+  nimbus-reth-3: {validators: [78000-79000]}
+  nimbus-reth-4: {validators: [79000-80000]}
+  prysm-besu-1: {validators: [80000-81000]}
+  prysm-besu-2: {validators: [81000-82000]}
+  prysm-besu-3: {validators: [82000-83000]}
+  prysm-besu-4: {validators: [83000-84000]}
+  lodestar-besu-1: {validators: [84000-85000]}
+  lodestar-besu-2: {validators: [85000-86000]}
+  lodestar-besu-3: {validators: [86000-87000]}
+  lodestar-besu-4: {validators: [87000-88000]}
+  lighthouse-besu-1: {validators: [88000-89000]}
+  lighthouse-besu-2: {validators: [89000-90000]}
+  lighthouse-besu-3: {validators: [90000-91000]}
+  lighthouse-besu-4: {validators: [91000-92000]}
+  teku-besu-1: {validators: [92000-93000]}
+  teku-besu-2: {validators: [93000-94000]}
+  teku-besu-3: {validators: [94000-95000]}
+  teku-besu-4: {validators: [95000-96000]}
+  nimbus-besu-1: {validators: [96000-97000]}
+  nimbus-besu-2: {validators: [97000-98000]}
+  nimbus-besu-3: {validators: [98000-99000]}
+  nimbus-besu-4: {validators: [99000-100000]}
+  prysm-nimbusel-1: {validators: [100000-101000]}
+  prysm-nimbusel-2: {validators: [101000-102000]}
+  prysm-nimbusel-3: {validators: [102000-103000]}
+  prysm-nimbusel-4: {validators: [103000-104000]}
+  lodestar-nimbusel-1: {validators: [104000-105000]}
+  lodestar-nimbusel-2: {validators: [105000-106000]}
+  lodestar-nimbusel-3: {validators: [106000-107000]}
+  lodestar-nimbusel-4: {validators: [107000-108000]}
+  lighthouse-nimbusel-1: {validators: [108000-109000]}
+  lighthouse-nimbusel-2: {validators: [109000-110000]}
+  lighthouse-nimbusel-3: {validators: [110000-111000]}
+  lighthouse-nimbusel-4: {validators: [111000-112000]}
+  teku-nimbusel-1: {validators: [112000-113000]}
+  teku-nimbusel-2: {validators: [113000-114000]}
+  teku-nimbusel-3: {validators: [114000-115000]}
+  teku-nimbusel-4: {validators: [115000-116000]}
+  nimbus-nimbusel-1: {validators: [116000-117000]}
+  nimbus-nimbusel-2: {validators: [117000-118000]}
+  nimbus-nimbusel-3: {validators: [118000-119000]}
+  nimbus-nimbusel-4: {validators: [119000-120000]}
+  grandine-ethrex-1: {validators: [120000-121000]}
+  grandine-ethrex-2: {validators: [121000-122000]}
+  grandine-ethrex-3: {validators: [122000-123000]}
+  grandine-ethrex-4: {validators: [123000-124000]}
+  grandine-geth-1: {validators: [128000-129000]}
+  grandine-geth-2: {validators: [129000-130000]}
+  grandine-geth-3: {validators: [130000-131000]}
+  grandine-geth-4: {validators: [131000-132000]}
+  grandine-nethermind-1: {validators: [136000-137000]}
+  grandine-nethermind-2: {validators: [137000-138000]}
+  grandine-nethermind-3: {validators: [138000-139000]}
+  grandine-nethermind-4: {validators: [139000-140000]}
+  grandine-reth-1: {validators: [144000-145000]}
+  grandine-reth-2: {validators: [145000-146000]}
+  grandine-reth-3: {validators: [146000-147000]}
+  grandine-reth-4: {validators: [147000-148000]}
+  grandine-besu-1: {validators: [152000-153000]}
+  grandine-besu-2: {validators: [153000-154000]}
+  grandine-besu-3: {validators: [154000-155000]}
+  grandine-besu-4: {validators: [155000-156000]}
+  grandine-nimbusel-1: {validators: [160000-161000]}
+  grandine-nimbusel-2: {validators: [161000-162000]}
+  grandine-nimbusel-3: {validators: [162000-163000]}
+  grandine-nimbusel-4: {validators: [163000-164000]}
+  prysm-erigon-1: {validators: [124000-125000]}
+  prysm-erigon-2: {validators: [125000-126000]}
+  prysm-erigon-3: {validators: [126000-127000]}
+  prysm-erigon-4: {validators: [127000-128000]}
+  lodestar-erigon-1: {validators: [132000-133000]}
+  lodestar-erigon-2: {validators: [133000-134000]}
+  lodestar-erigon-3: {validators: [134000-135000]}
+  lodestar-erigon-4: {validators: [135000-136000]}
+  lighthouse-erigon-1: {validators: [140000-141000]}
+  lighthouse-erigon-2: {validators: [141000-142000]}
+  lighthouse-erigon-3: {validators: [142000-143000]}
+  lighthouse-erigon-4: {validators: [143000-144000]}
+  teku-erigon-1: {validators: [148000-149000]}
+  teku-erigon-2: {validators: [149000-150000]}
+  teku-erigon-3: {validators: [150000-151000]}
+  teku-erigon-4: {validators: [151000-152000]}
+  nimbus-erigon-1: {validators: [156000-157000]}
+  nimbus-erigon-2: {validators: [157000-158000]}
+  nimbus-erigon-3: {validators: [158000-159000]}
+  nimbus-erigon-4: {validators: [159000-160000]}
+  grandine-erigon-1: {validators: [164000-165000]}
+  grandine-erigon-2: {validators: [165000-166000]}
+  grandine-erigon-3: {validators: [166000-167000]}
+  grandine-erigon-4: {validators: [167000-168000]}
+  # ePBS builders, one per pair as on devnet-8. builder_index picks each
+  # one's key from secret_buildoor_builder_mnemonic. They hold no validators;
+  # 32 GB because besu and erigon ran out of memory at 16 GB on devnet-8.
+  buildoor-prysm-ethrex-1: {builder_index: 0, size: s-8vcpu-32gb-640gb-intel}
+  buildoor-lighthouse-geth-1: {builder_index: 1, size: s-8vcpu-32gb-640gb-intel}
+  buildoor-lodestar-ethrex-1: {builder_index: 2, size: s-8vcpu-32gb-640gb-intel}
+  buildoor-teku-nethermind-1: {builder_index: 3, size: s-8vcpu-32gb-640gb-intel}
+  buildoor-grandine-nimbusel-1: {builder_index: 4, size: s-8vcpu-32gb-640gb-intel}
+  buildoor-lighthouse-reth-1: {builder_index: 5, size: s-8vcpu-32gb-640gb-intel}
+  buildoor-lodestar-besu-1: {builder_index: 6, size: s-8vcpu-32gb-640gb-intel}
+  buildoor-nimbus-erigon-1: {builder_index: 7, size: s-8vcpu-32gb-640gb-intel}
+# Kubernetes tools; devnetctl render always adds config.<network>.
+tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, buildoor, forkmon, forky, tracoor, syncoor, slashoor]
+# Gloas-capable releases, as glamsterdam-devnet-8 runs them.
+images:
+  lighthouse: sigp/lighthouse:v8.4.0-rc.1
+  lodestar: chainsafe/lodestar:v2.0.0
+  prysm: offchainlabs/prysm-beacon-chain:v7.4.0
+  prysm_validator: offchainlabs/prysm-validator:v7.4.0
+  teku: consensys/teku:26.11.1
+  besu: hyperledger/besu:26.11.3
+  geth: ethereum/client-go:v1.17.11
+  nethermind: ethpandaops/nethermind:master
+  reth: ghcr.io/paradigmxyz/reth:v2.12.0
+  grandine: sifrai/grandine:3.0.0-rc.5
+  nimbus: statusim/nimbus-eth2:multiarch-v26.11.2
+  erigon: erigontech/erigon:v3.8.3
+  ethrex: ghcr.io/lambdaclass/ethrex:33.0.0
+  nimbusel: statusim/nimbus-eth1:v0.4.5
