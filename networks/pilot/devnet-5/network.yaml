@@ -1,0 +1,47 @@
+# pilot-devnet-5: a small test run of orb-devnet-0's setup. The same clients,
+# images, forks, balance tiers and genesis generator, and validators from the
+# same precomputed leanVM 0.24 key set, on 10 nodes instead of 50.
+#
+# It shares orb-devnet-0's chain ID, 708091751, because the key set was built
+# for that chain ID. Take it down (devnetctl down) before orb-devnet-0
+# launches: two live networks with one chain ID replay each other's
+# transactions and confuse every tool keyed by chain ID.
+
+name: pilot-devnet-5
+genesis:
+  validators: 3000
+  forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, pq: 0}
+  chain_id: 708091751
+  # orb-devnet-0's tiers: chunks of 25 rotate through them, 1,550 validators
+  # a round, so every node's range gets the whole mix.
+  balance_tiers: "32-32:35,33-64:4,65-128:2,129-256:2,257-512:2,513-1024:2,1025-1792:3,1793-2048:12"
+bootnodes: {count: 2, regions: [ams3, nyc1]}
+node_defaults: {cloud: digitalocean}
+# Every node by name. Adding or removing one never renames another; use
+# devnetctl nodes add/remove. Validator ranges are half-open: 0-250 is
+# validators 0 to 249. Every genesis validator is on exactly one node or in
+# unassigned.
+nodes:
+  # Like orb-devnet-0's big operators: supernodes on c-8-intel.
+  lighthouse-geth-1: {size: c-8-intel, validators: [0-400]}
+  prysm-geth-1: {size: c-8-intel, validators: [400-800]}
+  teku-geth-1: {size: c-8-intel, validators: [800-1200]}
+  lodestar-geth-1: {size: c-8-intel, validators: [1200-1600]}
+  silver-geth-1: {size: c-8-intel, validators: [1600-2000]}
+  # Like its staking operators: c-4-intel, not supernodes.
+  lighthouse-geth-2: {size: c-4-intel, supernode: false, validators: [2000-2200]}
+  prysm-geth-2: {size: c-4-intel, supernode: false, validators: [2200-2400]}
+  teku-geth-2: {size: c-4-intel, supernode: false, validators: [2400-2600]}
+  lodestar-geth-2: {size: c-4-intel, supernode: false, validators: [2600-2800]}
+  silver-geth-2: {size: c-4-intel, supernode: false, validators: [2800-3000]}
+# Kubernetes tools; devnetctl render always adds config.<network>.
+tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, forkmon, forky, tracoor, syncoor, slashoor]
+images:
+  lighthouse: ethpandaops/lighthouse:orb-devnet-0
+  prysm: ethpandaops/prysm-beacon-chain:orb-devnet-0
+  prysm_validator: ethpandaops/prysm-validator:orb-devnet-0
+  teku: ethpandaops/teku:orb-devnet-0
+  lodestar: ethpandaops/lodestar:orb-devnet-0
+  silver: ethpandaops/silver:orb-devnet-0
+  geth: ethpandaops/geth:hegota-devnet-0
+  ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:pq-orb
