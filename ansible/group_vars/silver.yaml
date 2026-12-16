@@ -17,6 +17,12 @@ validator_keys_sync_files:
   - src: "{{ validator_keys_local_dir }}/secrets/"
     dest: "{{ silver_lighthouse_validator_datadir }}/secrets/"
 silver_lighthouse_validator_datadir: /data/lighthouse-validator
+silver_lighthouse_validator_container_volumes:
+  - "{{ silver_lighthouse_validator_datadir }}:/validator-data"
+  - "{{ eth_testnet_config_dir }}:/network-config:ro"
+silver_lighthouse_validator_container_command_extra_args:
+  - --testnet-dir=/network-config
+  - --graffiti={{ inventory_hostname }}
 
 # role: ethpandaops.general.ethereum_node
 ethereum_node_cl: silver
