@@ -32,9 +32,6 @@ nodes:
 tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, buildoor, forkmon, forky, tracoor, syncoor, slashoor]
 # Gloas-capable releases, as glamsterdam-devnet-8 runs them. All are
 # multi-arch, for the arm64 node.
-# platform has no xatu ingest for this repo's networks yet, so the sentries'
-# events were all rejected.
-shipping: {xatu: false}
 images:
   lighthouse: sigp/lighthouse:v8.4.0-rc.1
   lodestar: chainsafe/lodestar:v2.0.0
