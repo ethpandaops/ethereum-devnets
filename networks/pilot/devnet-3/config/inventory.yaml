@@ -833,7 +833,7 @@ all:
             dugtrio: ethpandaops/dugtrio:latest
             erpc: ghcr.io/erpc/erpc:0.0.49
             eth_fauceth: chainflag/eth-faucet:latest
-            ethereum_genesis_generator: ethpandaops/ethereum-genesis-generator:6.2.1
+            ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:6.2.14
             ethereum_metrics_exporter: ethpandaops/ethereum-metrics-exporter:latest
             fauceth: skylenet/fauceth:fix_fee_estimation
             forkmon: skylenet/nodemonitor:darkmode
