@@ -8,6 +8,7 @@ genesis:
   validators: 45116
   forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, pq: 0}
   chain_id: 708091751
+  pq: {xmss_leaves: "0:1048575", vrf_slots: "0:1048575"}
   # Every validator is 0x02. Chunks of 25 rotate through the tiers, 1,550
   # validators a round, so every node's range gets the whole mix.
   balance_tiers: "32-32:35,33-64:4,65-128:2,129-256:2,257-512:2,513-1024:2,1025-1792:3,1793-2048:12"
