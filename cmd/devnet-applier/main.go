@@ -7,6 +7,8 @@
 //	devnet-applier                    run until stopped (devnet-applier.service)
 //	devnet-applier -once              one attempt, for tests; exits non-zero on failure
 //	devnet-applier decrypt-secrets    decrypt the last applied secrets (devnet-secrets.service, at boot)
+//	devnet-applier busy               upgradoor busy check: exit 1 while applying or rebooting
+//	devnet-applier check              upgradoor health check: exit 1 when failed or stalled
 //
 // It never prints a secret: Ansible's output goes to the local journal only,
 // and its own messages name files and hashes, not contents. What it is doing
@@ -74,6 +76,14 @@ type state struct {
 
 func main() {
 	log.SetFlags(0)
+	if len(os.Args) > 1 && (os.Args[1] == "busy" || os.Args[1] == "check") {
+		b, err := os.ReadFile(statusFile)
+		if msg, bad := judgeStatus(os.Args[1], b, err, time.Now()); bad {
+			fmt.Println(msg)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "decrypt-secrets" {
 		if err := decryptSecrets(); err != nil {
 			log.Fatal(err)

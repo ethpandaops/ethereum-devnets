@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -148,6 +149,63 @@ func labelSet(kv ...string) string {
 		return ""
 	}
 	return "{" + strings.Join(parts, ",") + "}"
+}
+
+// staleAfter is how long an applying or rebooting status may go unchanged
+// before busy lets go of the host and check reports it stalled. The status
+// changes with every Ansible task, so a live run never gets near it.
+const staleAfter = 30 * time.Minute
+
+// judgeStatus is the upgradoor agent's busy and health check of this node,
+// from status.json's contents b (or the error reading it). It returns the
+// one-line reason and true when the host is busy (kind "busy") or unhealthy
+// (kind "check"). Without the file the node has no applier yet: idle and
+// healthy. An unreadable file or a phase this build doesn't know is unknown,
+// which holds the host; busy still lets go once the status is stale, so an
+// applier that died mid-run can't hold it forever, and check reports it.
+func judgeStatus(kind string, b []byte, err error, now time.Time) (string, bool) {
+	if errors.Is(err, os.ErrNotExist) {
+		return "", false
+	}
+	var s status
+	if err == nil {
+		err = json.Unmarshal(b, &s)
+	}
+	if err != nil || s.UpdatedAt.IsZero() {
+		return "devnet-applier state unknown", true
+	}
+	stale := now.Sub(s.UpdatedAt) >= staleAfter
+	known := slices.Contains(phases, s.Phase)
+	if kind == "busy" {
+		switch {
+		case stale || s.Phase == phaseStarting || s.Phase == phaseWaiting || s.Phase == phaseIdle || s.Phase == phaseFailed:
+			return "", false
+		case !known:
+			return fmt.Sprintf("devnet-applier state unknown (phase %q)", s.Phase), true
+		case s.Phase == phaseRebooting:
+			return "devnet-applier rebooting", true
+		case s.Task != "":
+			return fmt.Sprintf("devnet-applier applying %s: %s", s.Desired, s.Task), true
+		}
+		return "devnet-applier applying " + s.Desired, true
+	}
+	switch {
+	case !known:
+		return fmt.Sprintf("devnet-applier state unknown (phase %q)", s.Phase), true
+	case s.Phase == phaseFailed:
+		msg := "devnet-applier failed"
+		if s.Task != "" {
+			msg += fmt.Sprintf(" at %q", s.Task)
+		}
+		msg += fmt.Sprintf(", attempt %d", s.Attempt)
+		if !s.NextRetry.IsZero() {
+			msg += ", retry " + s.NextRetry.Format(time.RFC3339)
+		}
+		return msg, true
+	case (s.Phase == phaseApplying || s.Phase == phaseRebooting) && stale:
+		return fmt.Sprintf("devnet-applier %s with no progress for %d minutes", s.Phase, int(now.Sub(s.UpdatedAt).Minutes())), true
+	}
+	return "", false
 }
 
 // taskWriter passes Ansible's output through to the journal and records

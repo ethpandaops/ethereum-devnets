@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Task headers arrive split across writes and among other output; the
@@ -45,6 +46,39 @@ func TestMetrics(t *testing.T) {
 	} {
 		if !strings.Contains(m, want+"\n") {
 			t.Errorf("missing %s in:\n%s", want, m)
+		}
+	}
+}
+
+func TestJudgeStatus(t *testing.T) {
+	now := time.Date(2026, 12, 16, 1, 0, 0, 0, time.UTC)
+	fresh, stale := `"2026-12-16T00:59:00Z"`, `"2026-12-16T00:30:00Z"`
+	justFresh := `"2026-12-16T00:30:01Z"`
+	for _, tc := range []struct {
+		name, file      string
+		err             error
+		busy, unhealthy string // "" means idle / healthy
+	}{
+		{"no file", "", os.ErrNotExist, "", ""},
+		{"unreadable", "", os.ErrPermission, "devnet-applier state unknown", "devnet-applier state unknown"},
+		{"not json", "{", nil, "devnet-applier state unknown", "devnet-applier state unknown"},
+		{"no updated_at", `{"phase":"idle"}`, nil, "devnet-applier state unknown", "devnet-applier state unknown"},
+		{"idle long ago", `{"phase":"idle","updated_at":` + stale + `}`, nil, "", ""},
+		{"waiting", `{"phase":"waiting","updated_at":` + fresh + `}`, nil, "", ""},
+		{"applying", `{"phase":"applying","desired":"r2","task":"bootstrap : Install common packages","updated_at":` + fresh + `}`, nil, "devnet-applier applying r2: bootstrap : Install common packages", ""},
+		{"applying, 1s before stale", `{"phase":"applying","desired":"r2","updated_at":` + justFresh + `}`, nil, "devnet-applier applying r2", ""},
+		{"applying, stale", `{"phase":"applying","desired":"r2","updated_at":` + stale + `}`, nil, "", "devnet-applier applying with no progress for 30 minutes"},
+		{"rebooting", `{"phase":"rebooting","updated_at":` + fresh + `}`, nil, "devnet-applier rebooting", ""},
+		{"failed", `{"phase":"failed","task":"apt update","attempt":3,"next_retry":"2026-12-16T01:08:00Z","updated_at":` + fresh + `}`, nil, "", `devnet-applier failed at "apt update", attempt 3, retry 2026-12-16T01:08:00Z`},
+		{"unknown phase", `{"phase":"draining","updated_at":` + fresh + `}`, nil, `devnet-applier state unknown (phase "draining")`, `devnet-applier state unknown (phase "draining")`},
+		{"unknown phase, stale", `{"phase":"draining","updated_at":` + stale + `}`, nil, "", `devnet-applier state unknown (phase "draining")`},
+		{"no phase", `{"updated_at":` + fresh + `}`, nil, `devnet-applier state unknown (phase "")`, `devnet-applier state unknown (phase "")`},
+	} {
+		for kind, want := range map[string]string{"busy": tc.busy, "check": tc.unhealthy} {
+			msg, bad := judgeStatus(kind, []byte(tc.file), tc.err, now)
+			if bad != (want != "") || msg != want {
+				t.Errorf("%s, %s: got %v %q, want %q", tc.name, kind, bad, msg, want)
+			}
 		}
 	}
 }
