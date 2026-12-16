@@ -153,7 +153,8 @@ func labelSet(kv ...string) string {
 
 // staleAfter is how long an applying or rebooting status may go unchanged
 // before busy lets go of the host and check reports it stalled. The status
-// changes with every Ansible task, so a live run never gets near it.
+// changes at least every minute while the applier runs, so only a dead
+// applier gets near it.
 const staleAfter = 30 * time.Minute
 
 // judgeStatus is the upgradoor agent's busy and health check of this node,

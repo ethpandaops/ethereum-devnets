@@ -158,6 +158,8 @@ func newRevision(ctx context.Context, c *config, failed string, wait time.Durati
 			return false
 		case <-time.After(min(left, pollInterval/2+rand.N(pollInterval))):
 		}
+		// Waiting out a backoff is still a live applier, not a silent one.
+		updateStatus(func(*status) {})
 		p, err := readPointer(ctx, c)
 		if err != nil || p == nil {
 			continue
@@ -258,7 +260,10 @@ func step(ctx context.Context, c *config) (time.Duration, string, error) {
 		s.Phase, s.Desired, s.Task, s.Error, s.NextRetry = phaseApplying, rev, "", "", time.Time{}
 		s.StartedAt = time.Now().UTC().Truncate(time.Second)
 	})
-	if err := apply(ctx, c, rev, st.Applied == ""); err != nil {
+	stop := heartbeat()
+	err = apply(ctx, c, rev, st.Applied == "")
+	stop()
+	if err != nil {
 		return 0, rev, err
 	}
 	writeState(state{Serial: p.Serial, Applied: rev})
@@ -268,6 +273,27 @@ func step(ctx context.Context, c *config) (time.Duration, string, error) {
 		s.LastSuccess = time.Now().UTC().Truncate(time.Second)
 	})
 	return idle, "", nil
+}
+
+// heartbeat rewrites the status every minute until stop is called. One task
+// can run for many minutes, such as apt retrying a broken mirror, and without
+// it the node would look like its applier had died: silent to devnetctl
+// status, stale to upgradoor's busy and health checks.
+func heartbeat() (stop func()) {
+	done := make(chan struct{})
+	go func() {
+		t := time.NewTicker(time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-t.C:
+				updateStatus(func(*status) {})
+			}
+		}
+	}()
+	return func() { close(done) }
 }
 
 // apply runs revision rev. first is true until the node completes a run.
