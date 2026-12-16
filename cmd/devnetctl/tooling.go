@@ -52,7 +52,7 @@ func renderTooling(n *spec.Network, hosts []render.Host, path, dir string) error
 		return err
 	}
 	in := render.ToolingInput{
-		Hosts: hosts, ChainID: genesis.Derive(n.Name).ChainID, SignerPublicKey: signer,
+		Hosts: hosts, ChainID: genesis.Derive(n).ChainID, SignerPublicKey: signer,
 		RepoPath: filepath.ToSlash(rel), Overrides: overrides,
 	}
 	// forky needs the chain's timing, which genesis fixes.

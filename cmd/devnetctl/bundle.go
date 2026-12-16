@@ -98,7 +98,7 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 	if err != nil {
 		return err
 	}
-	chainID := genesis.Derive(n.Name).ChainID
+	chainID := genesis.Derive(n).ChainID
 	var validatorKeys []keys.Key
 	if n.Genesis.Validators > 0 {
 		ids, err := secrets.Identities()

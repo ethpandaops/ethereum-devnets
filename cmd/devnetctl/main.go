@@ -442,7 +442,7 @@ func runGenesis(n *spec.Network, d *spec.Defaults, path, dir string, delay time.
 		return err
 	}
 	mnemonic, seed := vals[0], vals[1]
-	p := genesis.Derive(n.Name)
+	p := genesis.Derive(n)
 
 	// The key every upgradoor agent pins. Nodes get their own host key and
 	// certificate in their secrets, never the seed that signs them.

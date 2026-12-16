@@ -26,6 +26,23 @@ func TestForkEpochs(t *testing.T) {
 	}
 }
 
+func TestChainIDOverride(t *testing.T) {
+	n := &spec.Network{Name: "orb-devnet-0"}
+	derived := Derive(n)
+	n.Genesis.ChainID = 708091751
+	got := Derive(n)
+	if got.ChainID != 708091751 {
+		t.Errorf("chain ID = %d, want 708091751", got.ChainID)
+	}
+	if got.ForkSuffix != derived.ForkSuffix {
+		t.Errorf("fork suffix changed with the chain ID: %s, want %s", got.ForkSuffix, derived.ForkSuffix)
+	}
+	env, err := Env(&spec.Network{Name: "orb-devnet-0", Genesis: spec.Genesis{Validators: 64, ChainID: 708091751}}, got, "test test test test test test test test test test test junk", 1, nil)
+	if err != nil || !strings.Contains(env, `export CHAIN_ID="708091751"`) {
+		t.Errorf("CHAIN_ID not 708091751: %v\n%s", err, env)
+	}
+}
+
 // Private key 1's address is a well-known vector. Env premines it next to
 // template-devnets' fixed accounts.
 func TestPremine(t *testing.T) {
@@ -36,8 +53,8 @@ func TestPremine(t *testing.T) {
 	if _, err := Address("0x1234"); err == nil {
 		t.Error("a short key: want an error")
 	}
-	n := &spec.Network{Genesis: spec.Genesis{Validators: 64}}
-	env, err := Env(n, Derive("pilot-devnet-0"), "test test test test test test test test test test test junk", 1, map[string]string{addr: "1000000ETH"})
+	n := &spec.Network{Name: "pilot-devnet-0", Genesis: spec.Genesis{Validators: 64}}
+	env, err := Env(n, Derive(n), "test test test test test test test test test test test junk", 1, map[string]string{addr: "1000000ETH"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,8 +71,8 @@ func TestPremine(t *testing.T) {
 func TestGasLimit(t *testing.T) {
 	const mnemonic = "test test test test test test test test test test test junk"
 	sourced := func(g int64) string {
-		n := &spec.Network{Genesis: spec.Genesis{Validators: 64, GasLimit: g}}
-		env, err := Env(n, Derive("pilot-devnet-1"), mnemonic, 1, nil)
+		n := &spec.Network{Name: "pilot-devnet-1", Genesis: spec.Genesis{Validators: 64, GasLimit: g}}
+		env, err := Env(n, Derive(n), mnemonic, 1, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
