@@ -121,15 +121,16 @@ jobs:
           printf '%s\n' "$CI_AGE_KEY" > "$RUNNER_TEMP/secrets/age.txt"
           printf '%s\n' "$DEVNET_SIGNING_KEY" > "$RUNNER_TEMP/secrets/signing.key"
 
-      # Pull first: keygen keeps existing keys and bundle reuses unchanged
-      # validators files, and both read them from dist. Push uploads only
-      # what the bucket lacks, and the pointer last.
+      # Pull first: keygen keeps existing keys, converting legacy keystores
+      # into batches, and bundle reuses unchanged validators files, and both
+      # read them from dist. Push uploads only what the bucket lacks, and the
+      # pointer last.
       #
-      # dist stays on the runner between jobs, so a pull fetches only keys and
-      # validators files that changed, not every keystore of a 100k-validator
-      # network. It holds only what the networks bucket holds. Each job first
-      # drops what nothing reuses: revisions earlier jobs built and uploaded,
-      # the pointer, and networks taken down.
+      # dist stays on the runner between jobs, so a pull fetches only key
+      # batches and validators files that changed. It holds only what the
+      # networks bucket holds. Each job first drops what nothing reuses:
+      # revisions earlier jobs built and uploaded, the pointer, and networks
+      # taken down.
       - name: Prune dist
         if: steps.pick.outputs.networks != ''
         run: |

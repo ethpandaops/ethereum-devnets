@@ -4,17 +4,26 @@
 //
 // In the networks bucket, under <network>/keys/:
 //
+//	batches/<start>-<end>.age  validators [start, end): each one's public key,
+//	                           EIP-2335 keystore and password, encrypted to
+//	                           the team and CI
+//
+// One object per batch, not per validator, keeps transfers bound by
+// bandwidth instead of round trips: a 168,000-validator network is 168
+// objects. Keys never change once generated, so moving validators between
+// nodes only rebuilds their validators files.
+//
+// Networks created before batches have the legacy layout, which keygen
+// converts without regenerating anything:
+//
 //	pubkeys.json               every validator's public key, in index order
 //	keystores/<pubkey>.json    EIP-2335 keystore, each with its own password
 //	passwords.age              pubkey -> password, encrypted to the team and CI
-//
-// Keystores never change once generated, so moving validators between nodes
-// only moves passwords: CI puts a node's keystores and their passwords in
-// that node's secrets.age.
 package keys
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
@@ -25,6 +34,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -134,41 +145,149 @@ func seal(secret []byte, pass string, kdf keystorev4.KDFParams, pub []byte) ([]b
 	return json.Marshal(ks)
 }
 
-// Save writes keys under dir, with the passwords encrypted to recipients.
-func Save(dir string, keys []Key, recipients []age.Recipient) error {
-	if err := os.MkdirAll(filepath.Join(dir, "keystores"), 0o755); err != nil {
+// BatchSize is how many validators keygen puts in one batch: about 410 KB
+// for BLS keys.
+const BatchSize = 1000
+
+// batchKey is one validator in a batch.
+type batchKey struct {
+	Pubkey   string          `json:"pubkey"`
+	Keystore json.RawMessage `json:"keystore"`
+	Password string          `json:"password"`
+}
+
+// Save writes keys[from:] as batches of at most size validators under
+// dir/batches, each gzipped and encrypted to recipients. keys[:from] are
+// stored already, and their batches stay as they are.
+func Save(dir string, keys []Key, from, size int, recipients []age.Recipient) error {
+	if err := os.MkdirAll(filepath.Join(dir, "batches"), 0o755); err != nil {
 		return err
 	}
-	pubkeys := make([]string, len(keys))
-	passwords := map[string]string{}
-	for i, k := range keys {
-		pubkeys[i] = k.Pubkey
-		passwords[k.Pubkey] = k.Password
-		if err := os.WriteFile(filepath.Join(dir, "keystores", k.Pubkey+".json"), k.Keystore, 0o644); err != nil {
+	for start := from; start < len(keys); start += size {
+		end := min(start+size, len(keys))
+		batch := make([]batchKey, 0, end-start)
+		for _, k := range keys[start:end] {
+			batch = append(batch, batchKey{k.Pubkey, k.Keystore, k.Password})
+		}
+		var enc bytes.Buffer
+		w, err := age.Encrypt(&enc, recipients...)
+		if err != nil {
+			return err
+		}
+		gz, _ := gzip.NewWriterLevel(w, gzip.BestCompression)
+		if err := json.NewEncoder(gz).Encode(batch); err != nil {
+			return err
+		}
+		if err := errors.Join(gz.Close(), w.Close()); err != nil {
+			return err
+		}
+		name := fmt.Sprintf("%d-%d.age", start, end)
+		if err := os.WriteFile(filepath.Join(dir, "batches", name), enc.Bytes(), 0o644); err != nil {
 			return err
 		}
 	}
-	var enc bytes.Buffer
-	w, err := age.Encrypt(&enc, recipients...)
-	if err != nil {
-		return err
-	}
-	if err := json.NewEncoder(w).Encode(passwords); err != nil {
-		return err
-	}
-	if err := w.Close(); err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(dir, "passwords.age"), enc.Bytes(), 0o644); err != nil {
-		return err
-	}
-	b, _ := json.MarshalIndent(pubkeys, "", "  ")
-	return os.WriteFile(filepath.Join(dir, "pubkeys.json"), append(b, '\n'), 0o644)
+	return nil
 }
 
-// Load reads every key Save wrote under dir, decrypting the passwords with
-// one of ids.
+// Batch is one batch file's range of validators, [Start, End).
+type Batch struct {
+	Name       string
+	Start, End int
+}
+
+// Chain returns the batches that cover validators 0 to n without gaps, in
+// order, from batch file names such as "0-1000.age"; n is where they stop.
+// Names that aren't batches, or lie past a gap, are left out: a later batch
+// of the same range replaces them. When two batches start at the same
+// validator, the longer one wins.
+func Chain(names []string) ([]Batch, int) {
+	var all []Batch
+	for _, name := range names {
+		s, e, ok := strings.Cut(strings.TrimSuffix(name, ".age"), "-")
+		start, err1 := strconv.Atoi(s)
+		end, err2 := strconv.Atoi(e)
+		if ok && strings.HasSuffix(name, ".age") && err1 == nil && err2 == nil && 0 <= start && start < end {
+			all = append(all, Batch{name, start, end})
+		}
+	}
+	sort.Slice(all, func(i, j int) bool {
+		return all[i].Start < all[j].Start || all[i].Start == all[j].Start && all[i].End > all[j].End
+	})
+	var chain []Batch
+	n := 0
+	for _, b := range all {
+		if b.Start == n {
+			chain = append(chain, b)
+			n = b.End
+		}
+	}
+	return chain, n
+}
+
+// Load reads the batches under dir/batches, from validator 0 up to the
+// first gap, decrypting them with one of ids. It returns no keys when there
+// are no batches.
 func Load(dir string, ids []age.Identity) ([]Key, error) {
+	entries, err := os.ReadDir(filepath.Join(dir, "batches"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	chain, n := Chain(names)
+	keys := make([]Key, 0, n)
+	for _, b := range chain {
+		p := filepath.Join(dir, "batches", b.Name)
+		batch, err := loadBatch(p, ids)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", p, err)
+		}
+		if len(batch) != b.End-b.Start {
+			return nil, fmt.Errorf("%s: %d keys, want %d", p, len(batch), b.End-b.Start)
+		}
+		for _, k := range batch {
+			keys = append(keys, Key{Pubkey: k.Pubkey, Keystore: k.Keystore, Password: k.Password})
+		}
+	}
+	return keys, nil
+}
+
+func loadBatch(p string, ids []age.Identity) ([]batchKey, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	r, err := age.Decrypt(f, ids...)
+	if err != nil {
+		return nil, err
+	}
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		return nil, err
+	}
+	var batch []batchKey
+	if err := json.NewDecoder(gz).Decode(&batch); err != nil {
+		return nil, errors.New("not a batch of keys")
+	}
+	return batch, nil
+}
+
+// IsLegacy reports whether rel, a path relative to a network's keys
+// directory, belongs to the legacy per-keystore layout.
+func IsLegacy(rel string) bool {
+	rel = filepath.ToSlash(rel)
+	return rel == "pubkeys.json" || rel == "passwords.age" || strings.HasPrefix(rel, "keystores/")
+}
+
+// LoadLegacy reads every key of the legacy layout under dir, decrypting the
+// passwords with one of ids.
+func LoadLegacy(dir string, ids []age.Identity) ([]Key, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, "pubkeys.json"))
 	if err != nil {
 		return nil, err

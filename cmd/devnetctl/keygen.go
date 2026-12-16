@@ -15,10 +15,12 @@ import (
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
 
-// runKeygen generates the network's validator keystores under
+// runKeygen generates the network's validator keys as batches under
 // <out>/<network>/keys, laid out as in the networks bucket. Keys already
 // there are kept, so a network that grows gets only its new validators, and
-// a move between nodes never regenerates anything.
+// a move between nodes never regenerates anything. Keys in the legacy
+// per-keystore layout are converted into batches unchanged, so every node's
+// validators file stays the same.
 func runKeygen(n *spec.Network, path, out string) error {
 	secretsPath := filepath.Join(filepath.Dir(path), "secrets.sops.yaml")
 	all, err := secrets.Load(secretsPath)
@@ -39,7 +41,8 @@ func runKeygen(n *spec.Network, path, out string) error {
 	}
 	dir := filepath.Join(out, n.Name, "keys")
 	var have []keys.Key
-	if _, err := os.Stat(filepath.Join(dir, "pubkeys.json")); err == nil {
+	stored, converted := 0, 0
+	if exists(dir) {
 		ids, err := secrets.Identities()
 		if err != nil {
 			return err
@@ -47,24 +50,48 @@ func runKeygen(n *spec.Network, path, out string) error {
 		if have, err = keys.Load(dir, ids); err != nil {
 			return err
 		}
+		stored = len(have)
+		// sync pull fetches the legacy layout only while the batches don't
+		// cover it yet, such as before the first conversion or after one
+		// that stopped halfway.
+		if exists(filepath.Join(dir, "pubkeys.json")) {
+			legacy, err := keys.LoadLegacy(dir, ids)
+			if err != nil {
+				return err
+			}
+			for i := range min(len(have), len(legacy)) {
+				if have[i].Pubkey != legacy[i].Pubkey {
+					return fmt.Errorf("%s: validator %d differs between batches and the legacy keystores", dir, i)
+				}
+			}
+			if len(legacy) > len(have) {
+				converted = len(legacy) - len(have)
+				have = append(have, legacy[len(have):]...)
+			}
+		}
 		// Keys from another mnemonic would never match genesis.
-		if p, err := keys.Pubkey(seed, 0); err != nil || len(have) == 0 || have[0].Pubkey != p {
-			return fmt.Errorf("%s: validator 0 doesn't derive from this network's mnemonic", dir)
+		if len(have) > 0 {
+			if p, err := keys.Pubkey(seed, 0); err != nil || have[0].Pubkey != p {
+				return fmt.Errorf("%s: validator 0 doesn't derive from this network's mnemonic", dir)
+			}
 		}
 	}
-	if len(have) >= n.Genesis.Validators {
+	start := time.Now()
+	if len(have) < n.Genesis.Validators {
+		added, err := keys.Generate(seed, len(have), n.Genesis.Validators)
+		if err != nil {
+			return err
+		}
+		have = append(have, added...)
+	}
+	if len(have) == stored {
 		fmt.Printf("%s: %d keys, nothing to add\n", dir, len(have))
 		return nil
 	}
-	start := time.Now()
-	added, err := keys.Generate(seed, len(have), n.Genesis.Validators)
-	if err != nil {
+	if err := keys.Save(dir, have, stored, keys.BatchSize, recipients); err != nil {
 		return err
 	}
-	if err := keys.Save(dir, append(have, added...), recipients); err != nil {
-		return err
-	}
-	fmt.Printf("%s: %d keys (%d new) in %s\n", dir, len(have)+len(added), len(added), time.Since(start).Round(time.Millisecond))
+	fmt.Printf("%s: %d keys (%d converted from keystores, %d new) in %s\n", dir, len(have), converted, len(have)-stored-converted, time.Since(start).Round(time.Millisecond))
 	return nil
 }
 

@@ -1,8 +1,11 @@
 package keys
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -98,19 +101,97 @@ func TestLayout(t *testing.T) {
 
 func TestSaveLoad(t *testing.T) {
 	seed, _ := Seed(mnemonic)
-	keys, _ := Generate(seed, 0, 2)
+	keys, _ := Generate(seed, 0, 7)
 	team, _ := age.GenerateHybridIdentity()
 	other, _ := age.GenerateHybridIdentity()
+	to := []age.Recipient{team.Recipient()}
 	dir := t.TempDir()
-	if err := Save(dir, keys, []age.Recipient{team.Recipient()}); err != nil {
+	if got, err := Load(dir, []age.Identity{team}); err != nil || len(got) != 0 {
+		t.Fatalf("load with no batches: %d keys, %v", len(got), err)
+	}
+	// A network of 5 that grows to 7 keeps its batches and adds one.
+	if err := Save(dir, keys[:5], 0, 2, to); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(dir, keys, 5, 2, to); err != nil {
+		t.Fatal(err)
+	}
+	batches, _ := filepath.Glob(filepath.Join(dir, "batches", "*"))
+	slices.Sort(batches)
+	if len(batches) != 4 || filepath.Base(batches[3]) != "5-7.age" {
+		t.Fatalf("batches %v; want 0-2, 2-4, 4-5, 5-7", batches)
+	}
+	got, err := Load(dir, []age.Identity{team})
+	if err != nil || len(got) != 7 {
+		t.Fatalf("load: %d keys, %v", len(got), err)
+	}
+	for i := range keys {
+		if got[i].Pubkey != keys[i].Pubkey || got[i].Password != keys[i].Password || !bytes.Equal(got[i].Keystore, keys[i].Keystore) {
+			t.Errorf("validator %d doesn't round-trip", i)
+		}
+	}
+	if _, err := Load(dir, []age.Identity{other}); err == nil {
+		t.Error("batches opened for someone who isn't a recipient")
+	}
+	// Keys past a gap don't count, so keygen fills the gap instead of
+	// lining up the wrong keys with validator indices.
+	os.Remove(filepath.Join(dir, "batches", "2-4.age"))
+	if got, err := Load(dir, []age.Identity{team}); err != nil || len(got) != 2 {
+		t.Errorf("load past a gap: %d keys, %v; want 2", len(got), err)
+	}
+}
+
+// Converting keeps every keystore and password, so the validators files
+// built from them stay valid.
+func TestConvertLegacy(t *testing.T) {
+	seed, _ := Seed(mnemonic)
+	keys, _ := Generate(seed, 0, 3)
+	team, _ := age.GenerateHybridIdentity()
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "keystores"), 0o755)
+	pubkeys, passwords := []string{}, map[string]string{}
+	for _, k := range keys {
+		pubkeys = append(pubkeys, k.Pubkey)
+		passwords[k.Pubkey] = k.Password
+		os.WriteFile(filepath.Join(dir, "keystores", k.Pubkey+".json"), k.Keystore, 0o644)
+	}
+	b, _ := json.Marshal(pubkeys)
+	os.WriteFile(filepath.Join(dir, "pubkeys.json"), b, 0o644)
+	var enc bytes.Buffer
+	w, _ := age.Encrypt(&enc, team.Recipient())
+	json.NewEncoder(w).Encode(passwords)
+	w.Close()
+	os.WriteFile(filepath.Join(dir, "passwords.age"), enc.Bytes(), 0o644)
+
+	legacy, err := LoadLegacy(dir, []age.Identity{team})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(dir, legacy, 0, BatchSize, []age.Recipient{team.Recipient()}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Load(dir, []age.Identity{team})
-	if err != nil || len(got) != 2 || got[1].Password != keys[1].Password || got[1].Pubkey != keys[1].Pubkey {
-		t.Fatalf("load: %v", err)
+	if err != nil || len(got) != 3 {
+		t.Fatalf("load: %d keys, %v", len(got), err)
 	}
-	if _, err := Load(dir, []age.Identity{other}); err == nil {
-		t.Error("passwords opened for someone who isn't a recipient")
+	for i := range keys {
+		if got[i].Pubkey != keys[i].Pubkey || got[i].Password != keys[i].Password || !bytes.Equal(got[i].Keystore, keys[i].Keystore) {
+			t.Errorf("validator %d changed in conversion", i)
+		}
+	}
+	if !IsLegacy("keystores/"+keys[0].Pubkey+".json") || !IsLegacy("passwords.age") || IsLegacy("batches/0-3.age") {
+		t.Error("IsLegacy misclassifies the layouts")
+	}
+}
+
+func TestChain(t *testing.T) {
+	chain, n := Chain([]string{"1000-2000.age", "0-600.age", "0-1000.age", "3000-4000.age", "2000-x.age", "notes.txt", "2000-2500.age"})
+	var got []string
+	for _, b := range chain {
+		got = append(got, b.Name)
+	}
+	if n != 2500 || !slices.Equal(got, []string{"0-1000.age", "1000-2000.age", "2000-2500.age"}) {
+		t.Errorf("chain %v to %d; want 0-1000, 1000-2000, 2000-2500 to 2500", got, n)
 	}
 }
 

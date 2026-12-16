@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/ethpandaops/ethereum-devnets/internal/bundle"
+	"github.com/ethpandaops/ethereum-devnets/internal/keys"
 	"github.com/ethpandaops/ethereum-devnets/internal/s3"
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
@@ -45,24 +46,53 @@ func bucketFromEnv() (*s3.Client, error) {
 	return c, nil
 }
 
-// runSyncPull downloads the network's keystores and validators files into
-// out, the state keygen and bundle build on. Only objects missing locally or
-// different from the bucket are fetched, so a runner that keeps out between
-// jobs downloads only what changed.
+// runSyncPull downloads into out the state keygen and bundle build on: the
+// network's key batches and its validators files. Only objects missing locally or different from the bucket are fetched, so
+// a runner that keeps out between jobs downloads only what changed.
+//
+// The legacy per-keystore objects are fetched only while the batches don't
+// cover them, so keygen can convert them. Once they do, the local copies go
+// too, which frees the runner's disk.
 func runSyncPull(ctx context.Context, c *s3.Client, n *spec.Network, out string) error {
-	var todo []s3.Object
-	for _, prefix := range []string{n.Name + "/keys/", n.Name + "/validators/"} {
-		objs, err := c.List(ctx, prefix)
-		if err != nil {
-			return err
+	keysPrefix := n.Name + "/keys/"
+	objs, err := c.List(ctx, keysPrefix)
+	if err != nil {
+		return err
+	}
+	var batches []string
+	legacy := 0
+	for _, o := range objs {
+		rel := strings.TrimPrefix(o.Key, keysPrefix)
+		if name, ok := strings.CutPrefix(rel, "batches/"); ok {
+			batches = append(batches, name)
+		} else if strings.HasPrefix(rel, "keystores/") {
+			legacy++
 		}
-		for _, o := range objs {
-			if localMD5(filepath.Join(out, filepath.FromSlash(o.Key))) != o.ETag {
-				todo = append(todo, o)
+	}
+	_, covered := keys.Chain(batches)
+	skipLegacy := len(batches) > 0 && covered >= legacy
+	if skipLegacy {
+		dir := filepath.Join(out, n.Name, "keys")
+		for _, p := range []string{"keystores", "pubkeys.json", "passwords.age"} {
+			if err := os.RemoveAll(filepath.Join(dir, p)); err != nil {
+				return err
 			}
 		}
 	}
-	err := parallel(todo, func(o s3.Object) error {
+	vals, err := c.List(ctx, n.Name+"/validators/")
+	if err != nil {
+		return err
+	}
+	var todo []s3.Object
+	for _, o := range append(objs, vals...) {
+		if skipLegacy && keys.IsLegacy(strings.TrimPrefix(o.Key, keysPrefix)) {
+			continue
+		}
+		if localMD5(filepath.Join(out, filepath.FromSlash(o.Key))) != o.ETag {
+			todo = append(todo, o)
+		}
+	}
+	err = parallel(todo, func(o s3.Object) error {
 		b, err := c.Get(ctx, o.Key, o.Size)
 		if err != nil {
 			return err
@@ -106,6 +136,10 @@ func runSyncPush(ctx context.Context, c *s3.Client, n *spec.Network, out string)
 		}
 		key := filepath.ToSlash(rel)
 		switch {
+		// A runner may still hold legacy keystores it converted; the bucket
+		// keeps its own copy until an admin deletes it, which a push must
+		// not undo.
+		case strings.HasPrefix(key, n.Name+"/keys/") && keys.IsLegacy(strings.TrimPrefix(key, n.Name+"/keys/")):
 		case key == bundle.PointerKey(n.Name):
 			pointer = key
 		case remote[key] == localMD5(p):
