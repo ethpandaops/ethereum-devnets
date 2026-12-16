@@ -1,0 +1,17 @@
+validator_keys_sync_files:
+  - src: "{{ validator_keys_local_dir }}/teku-keys/"
+    dest: "{{ prysm_validator_datadir }}/xmss-keys/"
+  - src: "{{ validator_keys_local_dir }}/teku-secrets/"
+    dest: "{{ prysm_validator_datadir }}/xmss-secrets/"
+validator_bls_sync_files: []
+prysm_validator_container_command:
+  - --accept-terms-of-use=true
+  - --datadir=/validator-data
+  - --xmss-keys-dir=/validator-data/xmss-keys
+  - --xmss-secrets-dir=/validator-data/xmss-secrets
+  - --xmss-leaves={{ pq_xmss_leaves }}
+  - --vrf-slots={{ pq_vrf_slots }}
+  - --beacon-rpc-provider={{ prysm_beacon_endpoint | replace('http://', '') }}
+  - --suggested-fee-recipient={{ prysm_validator_fee_recipient }}
+  - --monitoring-host=0.0.0.0
+  - --monitoring-port={{ prysm_ports_metrics }}
