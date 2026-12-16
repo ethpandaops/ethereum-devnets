@@ -76,15 +76,15 @@ func TestHosts(t *testing.T) {
 	}
 }
 
-// silver's image has no validator client: a silver node with validators must
-// run Lighthouse's, never ask the silver role for its own.
+// A silver node with validators enables both validator clients; playbook.yaml
+// runs one, by silver_lighthouse_validator_enabled.
 func TestSilverValidators(t *testing.T) {
 	for _, tc := range []struct {
 		cl                 string
 		validators         bool
 		clVC, lighthouseVC any
 	}{
-		{"silver", true, false, true},
+		{"silver", true, true, true},
 		{"silver", false, false, false},
 		{"lighthouse", true, true, nil},
 	} {

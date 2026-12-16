@@ -200,6 +200,10 @@
     - role: ethpandaops.general.docker_nginx_proxy
     - role: ethpandaops.general.generate_basic_auth_nginx
     - role: ethpandaops.general.ethereum_node
+      vars:
+        ethereum_node_cl_validator_enabled: >-
+          {{ (devnet_validators_enabled | default(false) | bool)
+             and not (silver_lighthouse_validator_enabled | default(false) | bool) }}
     - role: ethpandaops.general.brakebear
 
 # silver's image has no validator client, so its validators run Lighthouse's
