@@ -50,7 +50,7 @@ func Derive(name string) Params {
 // Forks in activation order, with their fork version prefixes.
 var Forks = []struct{ Name, Prefix string }{
 	{"altair", "20"}, {"bellatrix", "30"}, {"capella", "40"}, {"deneb", "50"},
-	{"electra", "60"}, {"fulu", "70"}, {"gloas", "80"}, {"heze", "90"},
+	{"electra", "60"}, {"fulu", "70"}, {"gloas", "80"}, {"heze", "90"}, {"pq", "ef"},
 }
 
 const farFuture = "18446744073709551615"
@@ -117,6 +117,9 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
 	w("GENESIS_DELAY", "60")
 	w("WITHDRAWAL_TYPE", "0x02")
+	if t := n.Genesis.BalanceTiers; t != "" {
+		w("VALIDATOR_BALANCE_TIERS", t)
+	}
 	// arbitrum, optimism, lido, as in template-devnets.
 	addrs := map[string]map[string]string{
 		"0x9a97ee9d32a0d68406e32b34c92afb81ce2bc467": {"balance": "100000ETH"},

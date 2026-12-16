@@ -27,7 +27,7 @@
           "type": "object",
           "additionalProperties": false,
           "propertyNames": {
-            "enum": ["altair", "bellatrix", "capella", "deneb", "electra", "fulu", "gloas", "heze"]
+            "enum": ["altair", "bellatrix", "capella", "deneb", "electra", "fulu", "gloas", "heze", "pq"]
           },
           "patternProperties": {
             "": { "type": "integer", "minimum": 0 }
@@ -37,6 +37,11 @@
           "description": "Gas limit of the genesis block, also set from epoch 0 in the consensus config's EIP-8261 GAS_LIMIT_SCHEDULE, as hegota-devnets does. Left out, the generator's defaults apply: 200000000 and an empty schedule.",
           "type": "integer",
           "minimum": 1
+        },
+        "balance_tiers": {
+          "description": "Genesis balances by tier, the generator's VALIDATOR_BALANCE_TIERS: <min>-<max>[:<weight>],... in ETH. Validators are dealt to the tiers in chunks of 25 in mnemonic order. Needs a generator image that supports it, such as ethpandaops/ethereum-genesis-generator:pq-orb. Left out, every validator gets 32 ETH.",
+          "type": "string",
+          "pattern": "^[0-9]+-[0-9]+(:[0-9]+)?(,[0-9]+-[0-9]+(:[0-9]+)?)*$"
         }
       }
     },

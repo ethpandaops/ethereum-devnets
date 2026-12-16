@@ -505,7 +505,7 @@ func forkyValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
 func latestFork(n *spec.Network) string {
 	last := ""
 	for _, f := range genesis.Forks {
-		if _, ok := n.Genesis.Forks[f.Name]; ok {
+		if _, ok := n.Genesis.Forks[f.Name]; ok && f.Name != "pq" {
 			last = f.Name
 		}
 	}
