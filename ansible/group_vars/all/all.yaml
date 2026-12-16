@@ -9,12 +9,9 @@ domain: ethpandaops.io
 network_subdomain: "{{ ethereum_network_name }}.{{ domain }}"
 network_server_subdomain: "srv.{{ network_subdomain }}"
 server_fqdn: "{{ inventory_hostname }}.{{ network_server_subdomain }}"
-network_iteration: "{{ ethereum_network_name.split('-')[1:] | join('-') }}"
 
 ethereum_network_id: >-
   {{ (lookup('file', eth_testnet_config_local_dir_src + '/genesis.json') | from_json).config.chainId }}
-ethereum_network_deposit_contract: >-
-  {{ lookup('file', eth_testnet_config_local_dir_src + '/deposit_contract.txt') }}
 ethereum_network_deposit_contract_block: >-
   {{ lookup('file', eth_testnet_config_local_dir_src + '/deposit_contract_block.txt') }}
 
@@ -32,14 +29,11 @@ devnet_secret_file_leak_canary:
   name: leak-canary
   content: "{{ devnet_leak_canary }}\n"
 
-### Checkpoint sync specific for Ansible & Kubernetes
-checkpoint_sync_node: "{{ primary_bootnode }}"
+### Checkpoint sync
 # Enable once the network is past genesis and checkpointz is serving.
 ethereum_node_cl_checkpoint_sync_enabled: false
 
 checkpoint_sync_url: https://checkpoint-sync.{{ ethereum_network_name }}.{{ domain }}
-#checkpoint_sync_url: https://{{ secret_nginx_shared_basic_auth.name }}:{{ secret_nginx_shared_basic_auth.password }}@{{ ethereum_node_beacon_prefix }}{{ checkpoint_sync_node }}.{{ ethereum_network_name }}.{{ domain }}
-checkpoint_sync_url_kube: https://<path:{{ gen_kubernetes_config_class_secrets_file }}#ethereum | jsonPath {.testnets.{{ devnet_name }}-devnets.node_ingress.combined}>@{{ ethereum_node_beacon_prefix }}{{ checkpoint_sync_node }}.{{ ethereum_network_name }}.{{ domain }}
 
 #  ██████╗░░█████╗░██╗░░░░░███████╗  ██╗░░░██╗░█████╗░██████╗░░██████╗
 #  ██╔══██╗██╔══██╗██║░░░░░██╔════╝  ██║░░░██║██╔══██╗██╔══██╗██╔════╝
@@ -47,79 +41,6 @@ checkpoint_sync_url_kube: https://<path:{{ gen_kubernetes_config_class_secrets_f
 #  ██╔══██╗██║░░██║██║░░░░░██╔══╝░░  ░╚████╔╝░██╔══██║██╔══██╗░╚═══██╗
 #  ██║░░██║╚█████╔╝███████╗███████╗  ░░╚██╔╝░░██║░░██║██║░░██║██████╔╝
 #  ╚═╝░░╚═╝░╚════╝░╚══════╝╚══════╝  ░░░╚═╝░░░╚═╝░░╚═╝╚═╝░░╚═╝╚═════╝░
-
-# role: ethpandaops.general.ethereum_genesis
-ethereum_genesis_generator_container_image: "{{ default_tooling_images.ethereum_genesis_generator }}"
-ethereum_genesis_generator_version: "{{ ethereum_genesis_generator_container_image.split(':')[-1] }}"
-# ethereum_genesis_network_seed: set per network by devnetctl render (the network's name)
-# Set per network by devnetctl render, derived from the network name:
-# ethereum_genesis_chain_id: "70{{ 9999999 | random(start=1000000, seed=ethereum_genesis_network_seed) }}"
-# ethereum_genesis_fork_version_suffix: "{{ 999999 | random(start=100000, seed=ethereum_genesis_network_seed) }}"
-ethereum_genesis_generator_output_dir: "../network-configs/{{ network_iteration }}"
-ethereum_genesis_timestamp: "{{ lookup('ansible.builtin.pipe', '{{ ethereum_genesis_timestamp_relative_cmd[ansible_system] }}') }}"
-ethereum_genesis_timedelay: 60
-ethereum_genesis_timestamp_relative_cmd:
-  Linux: "date +%s -d '+45 minutes'"
-  Darwin: "date -v +45M +%s"
-shadowfork_height: 0
-ethereum_genesis_mnemonic: "{{ secret_genesis_mnemonic }}"
-ethereum_genesis_generator_config_files:
-  cl/config.yaml: "{{ lookup('ansible.builtin.url', 'https://raw.githubusercontent.com/ethpandaops/ethereum-genesis-generator/v{{ethereum_genesis_generator_version}}/config-example/cl/config.yaml', split_lines=false) }}" # noqa yaml[line-length]
-  cl/mnemonics.yaml: "{{ lookup('ansible.builtin.url', 'https://raw.githubusercontent.com/ethpandaops/ethereum-genesis-generator/v{{ethereum_genesis_generator_version}}/config-example/cl/mnemonics.yaml', split_lines=false) }}" # noqa yaml[line-length]
-  el/genesis-config.yaml: "{{ lookup('ansible.builtin.url', 'https://raw.githubusercontent.com/ethpandaops/ethereum-genesis-generator/v{{ethereum_genesis_generator_version}}/config-example/el/genesis-config.yaml', split_lines=false) }}" # noqa yaml[line-length]
-  values.env: |-
-    export CHAIN_ID="{{ ethereum_genesis_chain_id }}"
-    export EL_AND_CL_MNEMONIC="{{ ethereum_genesis_mnemonic }}"
-    export NUMBER_OF_VALIDATORS=400
-    export GENESIS_FORK_VERSION="0x10{{ ethereum_genesis_fork_version_suffix }}"
-    export ALTAIR_FORK_VERSION="0x20{{ ethereum_genesis_fork_version_suffix }}"
-    export BELLATRIX_FORK_VERSION="0x30{{ ethereum_genesis_fork_version_suffix }}"
-    export CAPELLA_FORK_VERSION="0x40{{ ethereum_genesis_fork_version_suffix }}"
-    export DENEB_FORK_VERSION="0x50{{ ethereum_genesis_fork_version_suffix }}"
-    export ELECTRA_FORK_VERSION="0x60{{ ethereum_genesis_fork_version_suffix }}"
-    export FULU_FORK_VERSION="0x70{{ ethereum_genesis_fork_version_suffix }}"
-    export GLOAS_FORK_VERSION="0x80{{ ethereum_genesis_fork_version_suffix }}"
-    export HEZE_FORK_VERSION="0x90{{ ethereum_genesis_fork_version_suffix }}"
-    export GENESIS_TIMESTAMP={{ ethereum_genesis_timestamp }}
-    export GENESIS_DELAY={{ ethereum_genesis_timedelay }}
-    export WITHDRAWAL_TYPE=0x02
-    export EL_PREMINE_ADDRS='{"0x9a97ee9d32a0d68406e32b34c92afb81ce2bc467": {"balance": "100000ETH"}, "0x107781Bc6FA8f66B843f4216fd6D5862D3aa4fcd": {"balance": "100000ETH"}, "0x118A1030baf8Fa56f9B8235C163d3112FA8c3b89": {"balance": "100000ETH"}}'
-
-# 0x9a97ee9d32a0d68406e32b34c92afb81ce2bc467: 100000ETH - arbitrum
-# 0x107781Bc6FA8f66B843f4216fd6D5862D3aa4fcd: 100000ETH - optimism
-# 0x118A1030baf8Fa56f9B8235C163d3112FA8c3b89: 100000ETH - lido
-
-# The agent faucet (faucet-agents, reached only through the panda proxy) signs
-# with mnemonic accounts 13 and 14, so both wallets are premined with the other
-# mnemonic accounts and need no EL_PREMINE_ADDRS entry. The vault holds the same
-# two keys under testnets.<family>-devnets.faucet_agents_private_key (account 13,
-# backs the reported balance and the non-REST claim path) and
-# .faucet_agents_rest_private_key (account 14, pays every agent claim).
-
-ethereum_genesis_validator_keys_output_dir: "{{ ansible_inventory_sources[0] | dirname }}/files/validator_keys"
-ethereum_genesis_validator_bls_change_execution_address: "{{ ethereum_node_cl_validator_fee_recipient }}"
-ethereum_genesis_validator_keyranges: >-
-  {%- set ns = namespace() -%}
-  {%- set ns.ethereum_genesis_validator_keyranges = {} -%}
-  {%- for host in groups['all'] -%}
-  {%-   if hostvars[host].validator_start is defined and hostvars[host].validator_end is defined -%}
-  {%-      set v = {'start':hostvars[host].validator_start, 'end': hostvars[host].validator_end } -%}
-  {%-     set _ = ns.ethereum_genesis_validator_keyranges.update({host: v}) -%}
-  {%-   endif -%}
-  {%- endfor -%}
-  {{ ns.ethereum_genesis_validator_keyranges }}
-
-# Validator display names for the /meta/api/v1/validator-ranges.json endpoint
-# (consumed by dora, assertoor and beacon-metrics-gazer). A host may set
-# validator_display_name to be shown instead of its inventory hostname. Only the
-# displayed segment name changes: key generation and syncing still key by
-# hostname through ethereum_genesis_validator_keyranges above.
-eth_inventory_web_segments_json: >-
-  {%- set segs = [] -%}
-  {%- for host, kr in (ethereum_genesis_validator_keyranges | default({})).items() -%}
-  {%-   set _ = segs.append({'name': hostvars[host].validator_display_name | default(host), 'start': kr.start | int, 'end': (kr.end | int) - 1}) -%}
-  {%- endfor -%}
-  {{ segs | to_json }}
 
 # role: ethpandaops.general.bootstrap
 bootstrap_default_user_authorized_keys_plain:
@@ -174,7 +95,6 @@ ethereum_node_cl_ports_metrics: 5054
 ethereum_node_el_ports_p2p_tcp: 30303
 ethereum_node_el_ports_p2p_udp: 30303
 ethereum_node_el_ports_http_rpc: 8545
-ethereum_node_el_ports_ws_rpc: 8546
 ethereum_node_el_ports_engine: 8551
 ethereum_node_el_ports_metrics: 6060
 ethereum_node_ipv6_enabled: true
@@ -233,17 +153,6 @@ ethereum_node_json_rpc_snooper_engine_container_env:
   SNOOPER_JWT_SECRET: /execution-auth.jwt
 json_rpc_snooper_container_volumes:
   - /data/execution-auth.secret:/execution-auth.jwt:ro
-
-# role: ethpandaops.general.generate_kubernetes_config
-# The charts read this class's values from kubernetes/secrets.sops.yaml.
-gen_kubernetes_config_class_secrets_file: ../../secrets.sops.yaml
-gen_kubernetes_config_dora_execution_snooper_port: 8961
-gen_kubernetes_config_dora_frontend_rainbowkit_id: "15fe4ab4d5c0bcb6f0dc7c398301ff0e"
-gen_kubernetes_config_dora_execution_endpoints_url: "https://raw.githubusercontent.com/ethpandaops/{{ devnet_name }}-devnets/refs/heads/master/kubernetes/{{ network_iteration }}/dora/endpoints-el.yaml"
-gen_kubernetes_config_dora_consensus_endpoints_url: "https://raw.githubusercontent.com/ethpandaops/{{ devnet_name }}-devnets/refs/heads/master/kubernetes/{{ network_iteration }}/dora/endpoints-cl.yaml"
-gen_kubernetes_config_dora_api_secret: "{{ secret_dora_api_key }}"
-# Dora block-arrival views from the per-devnet xatu databases.
-gen_kubernetes_config_dora_xatu_enabled: true
 
 # role: ethpandaops.general.xatu_sentry
 xatu_sentry_container_image: "{{ default_tooling_images.xatu_sentry }}"
@@ -307,7 +216,6 @@ ethereum_metrics_exporter_config: |
 # role: eth_testnet_config
 eth_testnet_config_dir: /data/ethereum-network-config/metadata
 eth_testnet_config_local_dir_enabled: true
-eth_testnet_config_local_dir_src: "{{ ethereum_genesis_generator_output_dir }}/metadata/"
 
 # role: gen_basic_auth_nginx
 gen_basic_auth_nginx_name: "{{ secret_nginx_shared_basic_auth.name }}"

@@ -3,10 +3,6 @@ ansible_python_interpreter: /usr/bin/python3
 # Header for templated files. A variable, not ansible.cfg's ansible_managed key:
 # ansible-core 2.21 deprecates that key and 2.23 removes it. Renders the same text.
 ansible_managed: "Ansible managed. Don't change this file manually. Template info: {{ template_fullpath | replace(playbook_dir, '') }}"
-# Template name refers to the name of the devnet without number
-# Generally refer to the first word of the repository name
-# e.g. peerdas, or pectra
-# devnet_name: set per network by devnetctl render (the network's family)
 
 # IPv6 Specific configuration
 global_ipv6_enabled: true
@@ -44,14 +40,6 @@ bootstrap_default_user_authorized_keys_github:
   - pk910
   - mattevans
   - qu0b
-
-# role: robertdebock.fail2ban
-fail2ban_loglevel: INFO
-fail2ban_logtarget: /var/log/fail2ban.log
-fail2ban_maxretry: 10
-fail2ban_bantime: 600
-fail2ban_ignoreips:
-  - "127.0.0.1/8 ::1"
 
 
 # role: ethpandaops.general.docker_network

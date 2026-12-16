@@ -1,13 +1,10 @@
 group_vars copied from ethpandaops/template-devnets at b03c195 (2026-12-14),
 ansible/inventories/devnet-0/group_vars, without the SOPS files and images.yaml.
-Network-specific values (devnet_name, ethereum_genesis_network_seed,
-upgradoor_signer_public_key) are set per network by devnetctl render.
-fail2ban_ignoreips no longer whitelists the controller's IP (an ifconfig.me
-lookup): nodes run Ansible on themselves, so there is no controller.
+Network-specific values (ethereum_network_name, upgradoor_signer_public_key)
+are set per network by devnetctl render.
 Bootnodes: ethereum_node.yaml lists every bootnode instead of the primary
 one; bootnode.yaml reads each bootnode's own key from a mounted secret file
-instead of deriving one shared key from secret_bootnodoor_seed; chain ID and
-fork version suffix come from devnetctl render.
+instead of deriving one shared key from secret_bootnodoor_seed.
 Validator key sources read from validator_keys_local_dir, which render points
 at the node's decrypted secrets, instead of files/validator_keys next to the
 inventory. prysm_wallet_pass.txt sits in each node's key directory.
@@ -17,8 +14,7 @@ ZeroSSL key to every node. Only the DNS host's wildcard_cert_issuer needs it.
 Hosts have validator ranges, several per node, from each node's
 validators in network.yaml instead of one validator_start/validator_end pair. Render sets
 validator_keys_expected_range ("100-200,300-400") and
-ethereum_node_cl_validator_enabled per host. ethereum_genesis_validator_keyranges
-and the inventory web segments still read validator_start; nodes run neither.
+ethereum_node_cl_validator_enabled per host.
 mev_boost.yaml is gone, as on glamsterdam-devnet-8: it pointed every
 consensus node at a mev-relay-1 host no network has. Builders are
 buildoor-* nodes instead; render puts them in the buildoor group
@@ -26,3 +22,9 @@ buildoor-* nodes instead; render puts them in the buildoor group
 client flags win) and sets builder_index. buildoor.yaml passes the builder
 mnemonic and wallet key in the environment, not on the command line, and adds
 --lifecycle and the retention flags from glamsterdam-devnet-8.
+Removed because nodes never read them: the vars of roles that run elsewhere
+or not at all (ethereum_genesis, which devnetctl genesis replaces;
+generate_kubernetes_config, which devnetctl's chart rendering replaces;
+fail2ban; eth_inventory_web), blobber.yaml (no node is in a blobber group),
+and grandine_validator_container_volumes and nimbus_container_validator_volumes,
+misspelled names of role vars whose defaults already mount the same paths.

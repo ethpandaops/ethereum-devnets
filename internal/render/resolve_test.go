@@ -30,7 +30,6 @@ func TestLoadGroupVars(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "geth.yaml"), []byte(
 		"ok: \"{{ lookup('file', eth_testnet_config_local_dir_src + '/genesis.json') }}\"\n"+
-			"ethereum_genesis_timestamp: \"{{ lookup('pipe', 'date') }}\"\n"+
 			"bad:\n  - \"{{ lookup('ansible.builtin.url', 'http://ifconfig.me/ip') }}\"\n"), 0o644)
 	_, err = LoadGroupVars(dir)
 	if err == nil || !strings.Contains(err.Error(), "bad uses a controller lookup") || strings.Contains(err.Error(), "ok uses") {

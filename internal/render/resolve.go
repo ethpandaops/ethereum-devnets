@@ -68,7 +68,7 @@ func LoadGroupVars(dir string, overrides ...string) (*GroupVars, error) {
 					}
 				}
 				s := flatten(v)
-				if !lookupRe.MatchString(s) || strings.HasPrefix(name, "ethereum_genesis_") {
+				if !lookupRe.MatchString(s) {
 					continue
 				}
 				if m := rosterQuery.FindStringSubmatch(strings.TrimSpace(s)); m != nil && i == 0 {

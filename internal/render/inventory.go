@@ -155,18 +155,12 @@ func NetworkVars(n *spec.Network, d *spec.Defaults) map[string]any {
 			clients[k] = v
 		}
 	}
-	family, _, _ := strings.Cut(n.Name, "-")
-	p := genesis.Derive(n.Name)
 	return map[string]any{
-		"ethereum_genesis_chain_id":            fmt.Sprint(p.ChainID),
-		"ethereum_genesis_fork_version_suffix": p.ForkSuffix,
-		"ethereum_network_name":                n.Name,
-		"devnet_name":                          family,
-		"ethereum_genesis_network_seed":        n.Name,
-		"default_ethereum_client_images":       clients,
-		"default_tooling_images":               tooling,
-		"devnet_remote_write_enabled":          n.Shipping.MetricsOn(),
-		"devnet_log_shipping_enabled":          n.Shipping.LogsOn(),
+		"ethereum_network_name":          n.Name,
+		"default_ethereum_client_images": clients,
+		"default_tooling_images":         tooling,
+		"devnet_remote_write_enabled":    n.Shipping.MetricsOn(),
+		"devnet_log_shipping_enabled":    n.Shipping.LogsOn(),
 		// Turning logs off removes the running Vector container.
 		"vector_cleanup": !n.Shipping.LogsOn(),
 		// Off, the ethereum_node role removes the xatu-sentry container.
@@ -233,7 +227,7 @@ func Inventory(n *spec.Network, d *spec.Defaults, hosts []Host, in *Infra, bootn
 		for k, x := range r {
 			v[k] = x
 		}
-		// group_vars/all sets these, and only host vars outrank it.
+		// Host vars, so no group_vars override can point them elsewhere.
 		v["eth_testnet_config_local_dir_src"] = NodeNetworkConfigDir
 		v["validator_keys_local_dir"] = NodeValidatorKeysDir
 		if h.Bootnode {

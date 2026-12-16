@@ -50,7 +50,4 @@ grandine_container_command_extra_simple_args:
   - --graffiti={{ inventory_hostname }}
   - --features=LogHttpRequests
 
-grandine_validator_container_volumes:
-  - "{{ grandine_validator_datadir }}:/validator-data"
-  - "{{ eth_testnet_config_dir }}:/network-config:ro"
 grandine_validator_datadir: /data/grandine-validator
