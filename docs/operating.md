@@ -198,9 +198,10 @@ first.
 - **A node keeps failing.** The applier retries with backoff up to every 30
   minutes, give or take half, so a flaky mirror heals by itself. If
   `status.json` names the same task over and over, the change is broken: fix
-  it in a new commit. A failed node only picks up the fix at its
-  `next_retry`; to retry now, run `sudo systemctl restart devnet-applier`
-  on it.
+  it in a new commit. While it waits for `next_retry`, a failed node keeps
+  checking for a new revision and retries within a minute of the fix's
+  deploy. To retry the same revision now, run
+  `sudo systemctl restart devnet-applier` on it.
 - **The check job fails with "Rendered files are out of date".** Run
   `devnetctl render` and commit what it changes.
 - **`up` or `infra plan` fails with 401.** A token expired. Run

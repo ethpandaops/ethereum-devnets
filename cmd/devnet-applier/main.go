@@ -58,10 +58,12 @@ const (
 	validatorsDir = stateDir + "/validator_keys"
 	validatorsSHA = stateDir + "/validator_keys.sha256"
 	stateFile     = stateDir + "/applier.json"
-	pollInterval  = 30 * time.Second
 	maxBackoff    = 30 * time.Minute
 	maxObjectSize = 512 << 20
 )
+
+// pollInterval is how often an idle node checks the pointer, on average.
+var pollInterval = 30 * time.Second
 
 type config struct {
 	network, node, signingKey string
@@ -102,7 +104,7 @@ func main() {
 
 	failures := 0
 	for {
-		wait, err := step(ctx, cfg)
+		wait, rev, err := step(ctx, cfg)
 		if ctx.Err() != nil {
 			return
 		}
@@ -126,12 +128,67 @@ func main() {
 			}
 			return
 		}
+		if err != nil && rev != "" {
+			// A fix shouldn't wait out the backoff: a new revision ends it.
+			if newRevision(ctx, cfg, rev, wait) {
+				failures = 0
+			}
+			continue
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
 		}
 	}
+}
+
+// newRevision waits up to wait, polling the pointer as an idle node does,
+// and reports whether it named a revision for this node other than failed.
+// A pointer it can't read just keeps it waiting.
+func newRevision(ctx context.Context, c *config, failed string, wait time.Duration) bool {
+	deadline := time.Now().Add(wait)
+	for {
+		left := time.Until(deadline)
+		if left <= 0 {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(min(left, pollInterval/2+rand.N(pollInterval))):
+		}
+		p, err := readPointer(ctx, c)
+		if err != nil || p == nil {
+			continue
+		}
+		if rev := p.For(c.node); rev != failed {
+			log.Printf("revision %s replaces failed revision %s; retrying now", rev, failed)
+			return true
+		}
+	}
+}
+
+// readPointer fetches and verifies the network's pointer. It returns nil
+// before CI has published one.
+func readPointer(ctx context.Context, c *config) (*bundle.Pointer, error) {
+	raw, err := c.bucket.Get(ctx, bundle.PointerKey(c.network), 1<<20)
+	if errors.Is(err, s3.ErrNotFound) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	var p bundle.Pointer
+	if err := sign.Open(c.signingKey, "pointer", raw, &p); err != nil {
+		return nil, err
+	}
+	if p.Network != c.network {
+		return nil, fmt.Errorf("pointer is for %s, not %s", p.Network, c.network)
+	}
+	if st := readState(); p.Serial < st.Serial {
+		return nil, fmt.Errorf("pointer serial %d is older than %d, which this node already saw", p.Serial, st.Serial)
+	}
+	return &p, nil
 }
 
 func load() (*config, error) {
@@ -165,27 +222,19 @@ func backoff(failures int) time.Duration {
 	return d/2 + rand.N(d)
 }
 
-// step makes one attempt and says how long to wait before the next.
-func step(ctx context.Context, c *config) (time.Duration, error) {
+// step makes one attempt and says how long to wait before the next. On a
+// failure it also returns the revision it tried, if it got that far.
+func step(ctx context.Context, c *config) (time.Duration, string, error) {
 	idle := pollInterval/2 + rand.N(pollInterval)
 	st := readState()
-	raw, err := c.bucket.Get(ctx, bundle.PointerKey(c.network), 1<<20)
-	if errors.Is(err, s3.ErrNotFound) {
+	p, err := readPointer(ctx, c)
+	if err != nil {
+		return 0, "", err
+	}
+	if p == nil {
 		log.Printf("no pointer for %s yet", c.network)
 		updateStatus(func(s *status) { s.Phase = phaseWaiting })
-		return idle, nil
-	} else if err != nil {
-		return 0, err
-	}
-	var p bundle.Pointer
-	if err := sign.Open(c.signingKey, "pointer", raw, &p); err != nil {
-		return 0, err
-	}
-	if p.Network != c.network {
-		return 0, fmt.Errorf("pointer is for %s, not %s", p.Network, c.network)
-	}
-	if p.Serial < st.Serial {
-		return 0, fmt.Errorf("pointer serial %d is older than %d, which this node already saw", p.Serial, st.Serial)
+		return idle, "", nil
 	}
 	rev := p.For(c.node)
 	if rev == st.Applied {
@@ -198,7 +247,7 @@ func step(ctx context.Context, c *config) (time.Duration, error) {
 				s.Phase, s.Desired, s.Applied, s.Attempt, s.Error, s.NextRetry = phaseIdle, rev, rev, 0, "", time.Time{}
 			}
 		})
-		return idle, nil
+		return idle, "", nil
 	}
 	log.Printf("applying revision %s (pointer %d, last applied %q)", rev, p.Serial, st.Applied)
 	updateStatus(func(s *status) {
@@ -210,7 +259,7 @@ func step(ctx context.Context, c *config) (time.Duration, error) {
 		s.StartedAt = time.Now().UTC().Truncate(time.Second)
 	})
 	if err := apply(ctx, c, rev, st.Applied == ""); err != nil {
-		return 0, err
+		return 0, rev, err
 	}
 	writeState(state{Serial: p.Serial, Applied: rev})
 	log.Printf("applied revision %s", rev)
@@ -218,7 +267,7 @@ func step(ctx context.Context, c *config) (time.Duration, error) {
 		s.Phase, s.Applied, s.Task, s.Attempt, s.Error = phaseIdle, rev, "", 0, ""
 		s.LastSuccess = time.Now().UTC().Truncate(time.Second)
 	})
-	return idle, nil
+	return idle, "", nil
 }
 
 // apply runs revision rev. first is true until the node completes a run.
