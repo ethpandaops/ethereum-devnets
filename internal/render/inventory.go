@@ -163,7 +163,7 @@ func NetworkVars(n *spec.Network, d *spec.Defaults) map[string]any {
 			clients[k] = v
 		}
 	}
-	return map[string]any{
+	vars := map[string]any{
 		"ethereum_network_name":          n.Name,
 		"default_ethereum_client_images": clients,
 		"default_tooling_images":         tooling,
@@ -174,6 +174,11 @@ func NetworkVars(n *spec.Network, d *spec.Defaults) map[string]any {
 		// Off, the ethereum_node role removes the xatu-sentry container.
 		"ethereum_node_xatu_sentry_enabled": n.Shipping.XatuOn(),
 	}
+	if pq := n.Genesis.PQ; pq != nil {
+		vars["pq_xmss_leaves"] = pq.XMSSLeaves
+		vars["pq_vrf_slots"] = pq.VRFSlots
+	}
+	return vars
 }
 
 // inventoryYAML builds an Ansible YAML inventory. vars holds each host's

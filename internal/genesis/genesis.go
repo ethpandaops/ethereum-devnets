@@ -122,6 +122,10 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
 	w("GENESIS_DELAY", "60")
 	w("WITHDRAWAL_TYPE", "0x02")
+	if pq := n.Genesis.PQ; pq != nil {
+		w("XMSS_LEAVES", pq.XMSSLeaves)
+		w("VRF_SLOTS", pq.VRFSlots)
+	}
 	if t := n.Genesis.BalanceTiers; t != "" {
 		w("VALIDATOR_BALANCE_TIERS", t)
 	}

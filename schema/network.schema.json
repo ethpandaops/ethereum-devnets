@@ -43,6 +43,16 @@
           "type": "integer",
           "minimum": 1
         },
+        "pq": {
+          "description": "Ranges the leanXMSS keys and VRF keys of a pq network are built over, first:last or full. Keys over other ranges are other keys, so these must match the key set and every client.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["xmss_leaves", "vrf_slots"],
+          "properties": {
+            "xmss_leaves": { "type": "string", "pattern": "^([0-9]+:[0-9]+|full)$" },
+            "vrf_slots": { "type": "string", "pattern": "^([0-9]+:[0-9]+|full)$" }
+          }
+        },
         "balance_tiers": {
           "description": "Genesis balances by tier, the generator's VALIDATOR_BALANCE_TIERS: <min>-<max>[:<weight>],... in ETH. Validators are dealt to the tiers in chunks of 25 in mnemonic order. Needs a generator image that supports it, such as ethpandaops/ethereum-genesis-generator:pq-orb. Left out, every validator gets 32 ETH.",
           "type": "string",
