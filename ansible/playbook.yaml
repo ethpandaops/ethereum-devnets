@@ -112,6 +112,27 @@
           ClientAliveInterval 120
           ClientAliveCountMax 3
       notify: Reload sshd
+    # Secrets reach containers as mounted files, never as flags, which show in
+    # ps, docker inspect and upgradoor. A group's group_vars define
+    # devnet_secret_file_<x>: {name, content}, so only its nodes get the secret.
+    # The directory is root-only; the files are world-readable inside it
+    # because containers run as their own users.
+    - name: Create the secret files directory
+      ansible.builtin.file:
+        path: "{{ devnet_secret_files_dir }}"
+        state: directory
+        mode: "0700"
+        owner: root
+        group: root
+    - name: Write secret files
+      ansible.builtin.copy:
+        dest: "{{ devnet_secret_files_dir }}/{{ lookup('ansible.builtin.vars', item).name }}"
+        content: "{{ lookup('ansible.builtin.vars', item).content }}"
+        mode: "0444"
+        owner: root
+        group: root
+      loop: "{{ lookup('ansible.builtin.varnames', '^devnet_secret_file_.+', wantlist=True) }}"
+      no_log: true
     - name: Run the host roles
       ansible.builtin.include_role:
         name: "{{ item }}"

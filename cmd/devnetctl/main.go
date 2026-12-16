@@ -362,7 +362,29 @@ func checkOverrides(n *spec.Network, d *spec.Defaults, path string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
-	return render.CheckOverrides(filepath.Dir(path), inv)
+	if err := render.CheckOverrides(filepath.Dir(path), inv); err != nil {
+		return err
+	}
+	// SOPS leaves keys in plaintext, so this reads the names without decrypting.
+	var keys map[string]any
+	if raw, err := os.ReadFile(filepath.Join(filepath.Dir(path), "secrets.sops.yaml")); err == nil {
+		if err := yaml.Unmarshal(raw, &keys); err != nil {
+			return fmt.Errorf("%s: %w", filepath.Join(filepath.Dir(path), "secrets.sops.yaml"), err)
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	names := make([]string, 0, len(keys))
+	for k := range keys {
+		if k != "sops" {
+			names = append(names, k)
+		}
+	}
+	dirs := append([]string{filepath.Join(repoRoot(path), "ansible", "group_vars")}, render.OverrideDirs(filepath.Dir(path))...)
+	if err := render.CheckCommandSecrets(dirs, names); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
 }
 
 // repoRoot is the repository root for networks/<family>/<name>/network.yaml.

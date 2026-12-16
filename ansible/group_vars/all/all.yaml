@@ -25,6 +25,9 @@ ethereum_node_beacon_hostname: "{{ ethereum_node_beacon_prefix }}{{ server_fqdn 
 
 primary_bootnode: bootnode-1
 
+# Where the setup play writes each devnet_secret_file_<x> (see playbook.yaml).
+devnet_secret_files_dir: /etc/devnet/secrets
+
 ### Checkpoint sync specific for Ansible & Kubernetes
 checkpoint_sync_node: "{{ primary_bootnode }}"
 # Enable once the network is past genesis and checkpointz is serving.

@@ -278,13 +278,12 @@ Today every secret in `all.sops.yaml` is decrypted on the operator's laptop, and
 | `secret_genesis_mnemonic` | genesis, validator keystores | CI only; nodes get only the passwords for the keystores assigned to them |
 | `secret_bootnodoor_seed` | bootnode key, `sha256(seed:chain_id)` | CI only; bootnodes get only their derived key |
 | `secret_upgradoor_seed` | upgradoor host certificates | CI only; nodes get only their certificate |
-| `secret_nginx_shared_basic_auth` | nginx proxy, snooper API, tx-fuzz RPC URL | every node |
+| `secret_nginx_shared_basic_auth` | nginx proxy, snooper API | every node |
 | `secret_xatu_sentry` | xatu-sentry, snooper | every node |
 | `secret_prometheus_remote_write`, `secret_loki` | Prometheus, Vector | every node; generated per network in `ingress.sops.yaml`, which platform also reads to create the network's ingress users, so that file alone is also encrypted to platform's classic age key |
 | `secret_dockerhub` | registry login in `bootstrap` | every node |
-| `nethermind_seq_api_key`, `_seq_server`, `_push_gateway` | Nethermind flags | Nethermind nodes |
-| `secret_zerossl`, `secret_cert_encryption_psk` | `wildcard_cert_issuer` | the DNS host |
-| `tx_fuzz_txs_privkey`, `tx_fuzz_blobs_privkey` | tx-fuzz | tx-fuzz hosts |
+| `nethermind_seq_api_key`, `_seq_server`, `_push_gateway` | Nethermind flags | Nethermind nodes, in a mounted `--config` file |
+| `secret_zerossl`, `secret_cert_encryption_psk` | `wildcard_cert_issuer` | the DNS host; the EAB pair in a mounted certbot `--config` file |
 | `secret_buildoor_wallet_privkey`, `_builder_mnemonic` | buildoor | buildoor hosts |
 | `secret_mev_*` (6 keys) | MEV relay and builder | the MEV relay host, when enabled |
 | `secret_r2` | `s3_playbook.yaml` uploads | CI only |

@@ -752,7 +752,6 @@ all:
             syncoor_server: ghcr.io/ethpandaops/syncoor:master
             syncoor_web: ghcr.io/ethpandaops/syncoor-web:master
             tracoor: ethpandaops/tracoor:latest
-            tx_fuzz: ethpandaops/tx-fuzz:latest
             vector: timberio/vector:0.56.0-alpine
             xatu_cannon: ethpandaops/xatu:latest
             xatu_cl_mimicry: ethpandaops/xatu:latest

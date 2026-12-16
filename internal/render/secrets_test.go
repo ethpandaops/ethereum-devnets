@@ -1,6 +1,8 @@
 package render
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -65,5 +67,33 @@ func TestNodeSecrets(t *testing.T) {
 	}
 	if _, ok := got("lighthouse-geth-1")["secret_zerossl"]; ok {
 		t.Error("an Ethereum node got the DNS server's secret_zerossl")
+	}
+}
+
+// A secret may reach a container's environment or a file, never its command
+// line, whether a command names it directly or through another variable. The
+// real group_vars must pass.
+func TestCheckCommandSecrets(t *testing.T) {
+	names := []string{"tx_fuzz_txs_privkey", "nethermind_seq_api_key", "nethermind_seq_server", "nethermind_push_gateway"}
+	if err := CheckCommandSecrets([]string{"../../ansible/group_vars"}, names); err != nil {
+		t.Fatalf("real group_vars: %v", err)
+	}
+	for name, c := range map[string]struct {
+		vars string
+		ok   bool
+	}{
+		"direct":         {"x_container_command: ['--pw={{ secret_a.password }}']\n", false},
+		"network secret": {"x_command_extra_args: ['--sk={{ tx_fuzz_txs_privkey }}']\n", false},
+		"through a var":  {"x_entrypoint: ['run', '{{ url }}']\nurl: '{{ user }}@h'\nuser: 'u:{{ secret_a.password }}'\n", false},
+		"environment":    {"x_container_env: {K: '{{ secret_a.password }}'}\nx_container_command: [run]\n", true},
+		"file":           {"devnet_secret_file_x: {name: x, content: '{{ secret_a.password }}'}\nx_container_command: ['--pw-file=/x']\n", true},
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "x.yaml"), []byte(c.vars), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := CheckCommandSecrets([]string{dir}, names); (err == nil) != c.ok {
+			t.Errorf("%s: got %v", name, err)
+		}
 	}
 }
