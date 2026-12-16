@@ -1215,6 +1215,7 @@ all:
                 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDaibdNy6k0CHVQDn5Vr2pIIs53odS19UR7pETWJjNTJjjPGd0VxIsne3eAM+LAvMTAvTiXtf4U4J59HADaVD/RWbZDqk4I77PzWr8lWIqeS/t5Rh0m7bJVfoGpocBzdd/TX4z6d4pqbHh4lbTBx2K5SezMdJAq/6hI2Pd1F+PA1PA+jyFlknVOngL87rN3BSlAI9/Pas+doEL74bgYR/xdtCbECJGZQ7dgIHIrSAv5jh5RWMubaiwR4uy/qCUoHGSxTaOPMSlrik0I39GuPeuZPU3knAo+ZBgHLkZBFLRST9C3Ad9OoFFZmizjdw2g1+bNRfYQHTqgrqOg+IA4yRrDm1i2yiSTvuvtrc4Jqqlzx9amr9HSrIHP0ULvtcaPIzEpC8+bvcGsxCFsH6gwJG15Ds/0YuboWrBCxijAJlt3KtmXxK6ZSN5PzjNq1Oyv1tamF9LVivVqO0IbX4li75EAt85qqEIaL7yQG1b+lHpq5Y3q8TknSTVKQLplaLxdadCvnylK3VsjksTJ/hinPHz/6c5vSyLUonmB0b7TiqOnkWElMHB/VRecIkataSVfnQFsuMJa4RUSzLswhqzltKYDUfg5F+a+kUjcc7l+od+t3Ao4Necp2W7nvKE0P3pLfFhoRP8gl6EEKE/MVk2B+KmUgRh2sdqCRpzk/jd0koVDPw==
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIOV/tH6s5xex2UjcHdPM96jJxWyjs06wLT/L4VoEVdm
                 sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIPLHvhcwHV5mdq6aUCAj22RPaPZnrXiRbHRKW4GCzs0qAAAACnNzaDpnaXRodWI=
+                sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAILm7wczrwiISs0G+4vZwJaxiqOD3YUq/fZc78bECmYnlAAAACnNzaDpnaXRodWI=
             shane-moore: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHQt2GigElr6AD30itCNK2EcQuP3fziRUbC9k+RTwXxJ
             siladu: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDUPG8AD74VRwyyIyPVBmr5NPHPbC7hNjCcS8TETuXEW
             skylenet: !unsafe |-
