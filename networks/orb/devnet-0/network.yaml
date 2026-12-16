@@ -1,0 +1,87 @@
+# orb-devnet-0: a mainnet-shaped PQ devnet. 50 nodes, all geth, 10 per CL,
+# in four operator classes after xatu's mainnet snapshot at epoch 496,355.
+# Starts on the pq fork; its validator keys are the precomputed leanVM 0.24
+# set in pq-keys-65536-private/orb-708091751/, built for chain ID 708091751.
+
+name: orb-devnet-0
+genesis:
+  validators: 45116
+  forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, pq: 0}
+  chain_id: 708091751
+  pq_keys: orb-708091751/a7e8b3b74ee07fec-708091751-validator
+  pq: {xmss_leaves: "0:1048575", vrf_slots: "0:1048575"}
+  # Every validator is 0x02. Chunks of 25 rotate through the tiers, 1,550
+  # validators a round, so every node's range gets the whole mix.
+  balance_tiers: "32-32:35,33-64:4,65-128:2,129-256:2,257-512:2,513-1024:2,1025-1792:3,1793-2048:12"
+bootnodes: {count: 2, regions: [ams3, nyc1]}
+node_defaults: {cloud: digitalocean}
+# Every node by name. Adding or removing one never renames another; use
+# devnetctl nodes add/remove. Validator ranges are half-open: 0-250 is
+# validators 0 to 249. Every genesis validator is on exactly one node or in
+# unassigned.
+nodes:
+  # A: big operators, 1,025-2,048 ETH: supernodes. 10,867 validators on 10 nodes, c-8-intel.
+  lighthouse-geth-1: {size: c-8-intel, validators: [0-1087]}
+  lighthouse-geth-2: {size: c-8-intel, validators: [1087-2174]}
+  prysm-geth-1: {size: c-8-intel, validators: [2174-3261]}
+  prysm-geth-2: {size: c-8-intel, validators: [3261-4348]}
+  teku-geth-1: {size: c-8-intel, validators: [4348-5435]}
+  teku-geth-2: {size: c-8-intel, validators: [5435-6522]}
+  lodestar-geth-1: {size: c-8-intel, validators: [6522-7609]}
+  lodestar-geth-2: {size: c-8-intel, validators: [7609-8695]}
+  silver-geth-1: {size: c-8-intel, validators: [8695-9781]}
+  silver-geth-2: {size: c-8-intel, validators: [9781-10867]}
+  # B: mid compounding operators, 32-1,024 ETH. 18,249 validators on 15 nodes, c-8-intel.
+  lighthouse-geth-3: {size: c-8-intel, supernode: false, validators: [10867-12084]}
+  lighthouse-geth-4: {size: c-8-intel, supernode: false, validators: [12084-13301]}
+  lighthouse-geth-5: {size: c-8-intel, supernode: false, validators: [13301-14518]}
+  prysm-geth-3: {size: c-8-intel, supernode: false, validators: [14518-15735]}
+  prysm-geth-4: {size: c-8-intel, supernode: false, validators: [15735-16952]}
+  prysm-geth-5: {size: c-8-intel, supernode: false, validators: [16952-18169]}
+  teku-geth-3: {size: c-8-intel, supernode: false, validators: [18169-19386]}
+  teku-geth-4: {size: c-8-intel, supernode: false, validators: [19386-20603]}
+  teku-geth-5: {size: c-8-intel, supernode: false, validators: [20603-21820]}
+  lodestar-geth-3: {size: c-8-intel, supernode: false, validators: [21820-23036]}
+  lodestar-geth-4: {size: c-8-intel, supernode: false, validators: [23036-24252]}
+  lodestar-geth-5: {size: c-8-intel, supernode: false, validators: [24252-25468]}
+  silver-geth-3: {size: c-8-intel, supernode: false, validators: [25468-26684]}
+  silver-geth-4: {size: c-8-intel, supernode: false, validators: [26684-27900]}
+  silver-geth-5: {size: c-8-intel, supernode: false, validators: [27900-29116]}
+  # C: staking operators, 32 ETH. 15,000 validators on 15 nodes, c-4-intel.
+  lighthouse-geth-6: {size: c-4-intel, supernode: false, validators: [29116-30116]}
+  lighthouse-geth-7: {size: c-4-intel, supernode: false, validators: [30116-31116]}
+  lighthouse-geth-8: {size: c-4-intel, supernode: false, validators: [31116-32116]}
+  prysm-geth-6: {size: c-4-intel, supernode: false, validators: [32116-33116]}
+  prysm-geth-7: {size: c-4-intel, supernode: false, validators: [33116-34116]}
+  prysm-geth-8: {size: c-4-intel, supernode: false, validators: [34116-35116]}
+  teku-geth-6: {size: c-4-intel, supernode: false, validators: [35116-36116]}
+  teku-geth-7: {size: c-4-intel, supernode: false, validators: [36116-37116]}
+  teku-geth-8: {size: c-4-intel, supernode: false, validators: [37116-38116]}
+  lodestar-geth-6: {size: c-4-intel, supernode: false, validators: [38116-39116]}
+  lodestar-geth-7: {size: c-4-intel, supernode: false, validators: [39116-40116]}
+  lodestar-geth-8: {size: c-4-intel, supernode: false, validators: [40116-41116]}
+  silver-geth-6: {size: c-4-intel, supernode: false, validators: [41116-42116]}
+  silver-geth-7: {size: c-4-intel, supernode: false, validators: [42116-43116]}
+  silver-geth-8: {size: c-4-intel, supernode: false, validators: [43116-44116]}
+  # D: home stakers, 32 ETH. 1,000 validators on 10 nodes, c-4-intel.
+  lighthouse-geth-9: {size: c-4-intel, validators: [44116-44216]}
+  lighthouse-geth-10: {size: c-4-intel, validators: [44216-44316]}
+  prysm-geth-9: {size: c-4-intel, validators: [44316-44416]}
+  prysm-geth-10: {size: c-4-intel, validators: [44416-44516]}
+  teku-geth-9: {size: c-4-intel, validators: [44516-44616]}
+  teku-geth-10: {size: c-4-intel, validators: [44616-44716]}
+  lodestar-geth-9: {size: c-4-intel, validators: [44716-44816]}
+  lodestar-geth-10: {size: c-4-intel, validators: [44816-44916]}
+  silver-geth-9: {size: c-4-intel, validators: [44916-45016]}
+  silver-geth-10: {size: c-4-intel, validators: [45016-45116]}
+# Kubernetes tools; devnetctl render always adds config.<network>.
+tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, forkmon, forky, tracoor, syncoor, slashoor]
+images:
+  lighthouse: ethpandaops/lighthouse:orb-devnet-0
+  prysm: ethpandaops/prysm-beacon-chain:orb-devnet-0
+  prysm_validator: ethpandaops/prysm-validator:orb-devnet-0
+  teku: ethpandaops/teku:orb-devnet-0
+  lodestar: ethpandaops/lodestar:orb-devnet-0
+  silver: ethpandaops/silver:orb-devnet-0
+  geth: ethpandaops/geth:hegota-devnet-0
+  ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:pq-orb

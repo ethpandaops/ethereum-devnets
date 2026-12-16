@@ -1,8 +1,7 @@
-# From hegota-devnets' group_vars/silver.yaml. silver's image has no validator
-# client, so a silver node's validators run Lighthouse's: render turns off
-# ethereum_node_cl_validator_enabled for silver hosts and sets
-# lighthouse_validator_enabled instead, and playbook.yaml's "Run silver's
-# validators" play starts it with the Lighthouse key layout.
+# From hegota-devnets' group_vars/silver.yaml. A silver node's validators run
+# Lighthouse's validator client while silver_lighthouse_validator_enabled is
+# true (playbook.yaml's "Run silver's validators" play), and silver's own
+# silver-vc when a network sets it false.
 
 # role: ethpandaops.general.bootstrap
 silver_extra_github_users: []  # handles not yet in the coredevs registry

@@ -126,9 +126,6 @@ func HostVars(h Host, in InfraHost) map[string]any {
 	// playbook.yaml runs validator_keys on these, silver's included.
 	v["devnet_validators_enabled"] = len(h.Validators) > 0
 	if h.CL == "silver" {
-		// silver's image has no validator client; playbook.yaml runs
-		// Lighthouse's instead (see ansible/group_vars/silver.yaml).
-		v["ethereum_node_cl_validator_enabled"] = false
 		v["lighthouse_validator_enabled"] = len(h.Validators) > 0
 	}
 	if len(h.Validators) > 0 {
