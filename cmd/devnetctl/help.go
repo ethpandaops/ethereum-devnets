@@ -56,7 +56,7 @@ what deploys to the nodes.
 Examples:
   devnetctl up -network pilot-devnet-0
   devnetctl up -network pilot-devnet-0 && git push`},
-		{"status", "status [-network <network>]... [-i key] [-json] [-watch [-interval 15s]]",
+		{"status", "status [-network <network>]... [-node n,...] [-state s] [-all] [-i key] [-json] [-watch [-interval 15s]]",
 			"Show what every node's applier is doing, read over SSH",
 			`Reads each node's /var/lib/devnet/status.json over SSH as devops, 64 at a
 time, so it works with metrics and logs shipping off. Every node network.yaml
@@ -64,8 +64,12 @@ expects is listed: not created (no host in config/infra.json), unreachable,
 bootstrapping (no status yet, with its uptime), silent (no update in 5
 minutes: the applier isn't running), or the applier's phase, with the failing
 task and next retry. A running task shows as task 120/413, the total being
-what the node's last successful run took. Nodes that need attention come
-first. -watch redraws every -interval until Ctrl-C. Otherwise it exits non-zero
+what the node's last successful run took. The header names the newest
+revision's commit and age and counts nodes per state. Only nodes that need
+attention get a row, and failed nodes collapse into one line per failing
+task; -all lists every node. -node limits it to some nodes, -state lists only
+nodes in one state. -watch redraws every -interval until Ctrl-C. Otherwise
+it exits non-zero
 unless every node is idle on its network's newest revision. Without -network
 it checks every network.
 
@@ -73,6 +77,8 @@ Examples:
   devnetctl status -network pilot-devnet-0
   devnetctl status -network pilot-devnet-0 -i ~/.ssh/id_ed25519
   devnetctl status -network pilot-devnet-0 -watch
+  devnetctl status -network pilot-devnet-0 -state failed
+  devnetctl status -network pilot-devnet-0 -node lighthouse-geth-3,lighthouse-geth-4 -all
   devnetctl status -json | jq '.[].nodes[] | select(.state != "idle")'`},
 		{"nodes", "nodes add|remove -network <network> ...",
 			"Add or remove nodes in network.yaml, with names that never clash",

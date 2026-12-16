@@ -187,10 +187,14 @@ first: not created, unreachable, bootstrapping, silent, or failed with the
 task that failed. It exits non-zero until every node is idle on the newest
 revision, so `devnetctl status -network pilot-devnet-0 && echo rolled out`
 works after a push. Add `-i <key>` if your SSH key isn't the default.
-A running node shows `task 120/413: <task>`, where 413 is how many tasks its
-last successful run took, so the total is an estimate. To follow a rollout,
-add `-watch`, which redraws every 15 seconds (`-interval` changes it) until
-Ctrl-C.
+The header names the newest revision's commit and age, and counts nodes per
+state. Only nodes that need attention get a row: failed nodes collapse into
+one line per failing task, and a running node shows how long it has been
+applying and `task 120/413: <task>`, where 413 is how many tasks its last
+successful run took, so the total is an estimate. `-all` lists every node,
+`-node a,b` limits it to some nodes, and `-state failed` lists only nodes in
+one state. To follow a rollout, add `-watch`, which redraws every 15 seconds
+(`-interval` changes it) until Ctrl-C.
 
 Nodes are `<node>.<network>.ethpandaops.io`; their IPs are also in
 `config/infra.json`. SSH in as `devops`, which has passwordless sudo. Your

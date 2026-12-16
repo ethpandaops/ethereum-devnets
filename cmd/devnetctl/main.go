@@ -130,6 +130,12 @@ func main() {
 		fs.BoolVar(&o.json, "json", false, "print JSON instead of a table")
 		fs.BoolVar(&o.watch, "watch", false, "redraw every -interval until Ctrl-C")
 		fs.DurationVar(&o.interval, "interval", 15*time.Second, "how often -watch redraws")
+		fs.BoolVar(&o.all, "all", false, "list every node, not just those that need attention")
+		fs.Func("node", "only this node; repeat or separate with commas", func(v string) error {
+			o.nodes = append(o.nodes, strings.Split(v, ",")...)
+			return nil
+		})
+		fs.StringVar(&o.state, "state", "", "list only nodes in this state, such as failed or applying")
 		paths, rest, err := parseNetworkArgs(fs, args, true)
 		if err == nil && len(rest) > 0 {
 			err = unexpected(rest)

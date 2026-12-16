@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,6 +31,12 @@ type statusOpts struct {
 	json           bool
 	watch          bool
 	interval       time.Duration
+	// all lists every node; by default only nodes that need attention get a
+	// row, and failed ones are grouped by the task they failed at.
+	all bool
+	// nodes limits status to these nodes; state shows only nodes in it.
+	nodes []string
+	state string
 }
 
 // nodeStatus is one node as status reports it: the applier's status.json,
@@ -40,6 +48,7 @@ type nodeStatus struct {
 	// unreachable (SSH failed), bootstrapping (no status.json yet) or silent
 	// (status.json older than silentAfter: the applier isn't running).
 	State     string    `json:"state"`
+	StartedAt time.Time `json:"started_at,omitzero"`
 	Applied   string    `json:"applied,omitempty"`
 	Desired   string    `json:"desired,omitempty"`
 	Attempt   int       `json:"attempt,omitempty"`
@@ -95,7 +104,19 @@ func runStatus(paths []string, d *spec.Defaults, o statusOpts, w io.Writer) erro
 		if err != nil {
 			return err
 		}
-		nodes := readStatuses(render.Hosts(n, d), in, o)
+		hosts := render.Hosts(n, d)
+		if len(o.nodes) > 0 {
+			var picked []render.Host
+			for _, name := range o.nodes {
+				i := slices.IndexFunc(hosts, func(h render.Host) bool { return h.Name == name })
+				if i < 0 {
+					return fmt.Errorf("%s: no node %s", n.Name, name)
+				}
+				picked = append(picked, hosts[i])
+			}
+			hosts = picked
+		}
+		nodes := readStatuses(hosts, in, o)
 		latest := ""
 		for _, s := range nodes {
 			if s.Desired > latest {
@@ -109,14 +130,19 @@ func runStatus(paths []string, d *spec.Defaults, o statusOpts, w io.Writer) erro
 			}
 		}
 		behind += len(nodes) - current
+		subject := revisionSubject(latest)
 		if o.json {
-			all = append(all, map[string]any{"network": n.Name, "revision": latest, "nodes": nodes})
+			shown := nodes
+			if o.state != "" {
+				shown = slices.DeleteFunc(slices.Clone(nodes), func(s nodeStatus) bool { return s.State != o.state })
+			}
+			all = append(all, map[string]any{"network": n.Name, "revision": latest, "revision_subject": subject, "nodes": shown})
 			continue
 		}
 		if i > 0 {
 			fmt.Fprintln(w)
 		}
-		printStatus(w, n.Name, latest, current, nodes)
+		printStatus(w, n.Name, latest, subject, current, nodes, o, time.Now())
 	}
 	if o.json {
 		enc := json.NewEncoder(w)
@@ -197,6 +223,7 @@ func readStatus(node, ip string, o statusOpts, now time.Time) nodeStatus {
 		Error     string    `json:"error"`
 		Attempt   int       `json:"attempt"`
 		NextRetry time.Time `json:"next_retry"`
+		StartedAt time.Time `json:"started_at"`
 		UpdatedAt time.Time `json:"updated_at"`
 	}
 	if err := json.Unmarshal([]byte(rest), &st); err != nil {
@@ -205,40 +232,108 @@ func readStatus(node, ip string, o statusOpts, now time.Time) nodeStatus {
 	}
 	s.State, s.Desired, s.Applied, s.Task, s.Error = st.Phase, st.Desired, st.Applied, st.Task, st.Error
 	s.Attempt, s.NextRetry, s.UpdatedAt = st.Attempt, st.NextRetry, st.UpdatedAt
-	s.TaskNum, s.TaskTotal = st.TaskNum, st.TaskTotal
+	s.TaskNum, s.TaskTotal, s.StartedAt = st.TaskNum, st.TaskTotal, st.StartedAt
 	if now.Sub(st.UpdatedAt) > silentAfter {
 		s.State = "silent"
 	}
 	return s
 }
 
-// printStatus prints a summary line, then one row per node, nodes that need
-// attention first.
-func printStatus(w io.Writer, network, latest string, current int, nodes []nodeStatus) {
-	rev := latest
-	if rev == "" {
-		rev = "no revision yet"
+// printStatus prints a summary of the network, then the nodes that need
+// attention: failed nodes grouped by the task they failed at, one line per
+// task, and a row for each other node. o.all lists every node in rows;
+// o.state lists only nodes in that state.
+func printStatus(w io.Writer, network, latest, subject string, current int, nodes []nodeStatus, o statusOpts, now time.Time) {
+	if latest == "" {
+		fmt.Fprintf(w, "%s: %d of %d nodes idle, no revision yet\n", network, current, len(nodes))
+	} else {
+		fmt.Fprintf(w, "%s: %d of %d nodes idle on %s%s\n", network, current, len(nodes), latest, revisionAge(latest, now))
+		if subject != "" {
+			fmt.Fprintf(w, "  %s\n", subject)
+		}
 	}
-	fmt.Fprintf(w, "%s: %d of %d nodes idle on %s\n", network, current, len(nodes), rev)
-	sorted := append([]nodeStatus(nil), nodes...)
 	ok := func(s nodeStatus) bool { return s.State == "idle" && s.Applied == latest }
-	sort.SliceStable(sorted, func(i, j int) bool { return !ok(sorted[i]) && ok(sorted[j]) })
+	counts := map[string]int{}
+	for _, s := range nodes {
+		state := s.State
+		if s.State == "idle" && !ok(s) {
+			state = "idle behind"
+		}
+		counts[state]++
+	}
+	var summary []string
+	for _, state := range slices.Sorted(maps.Keys(counts)) {
+		summary = append(summary, fmt.Sprintf("%s %d", state, counts[state]))
+	}
+	fmt.Fprintf(w, "  %s\n", strings.Join(summary, ", "))
+
+	var rows []nodeStatus
+	groups := map[string][]string{}
+	for _, s := range nodes {
+		switch {
+		case o.state != "":
+			if s.State == o.state {
+				rows = append(rows, s)
+			}
+		case o.all:
+			rows = append(rows, s)
+		case s.State == "failed":
+			key := s.Task
+			if key == "" {
+				key = firstLine(s.Error)
+			}
+			groups[key] = append(groups[key], s.Node)
+		case !ok(s):
+			rows = append(rows, s)
+		}
+	}
+	for _, task := range slices.Sorted(maps.Keys(groups)) {
+		fmt.Fprintf(w, "  failed at %s (%d): %s\n", task, len(groups[task]), strings.Join(groups[task], ", "))
+	}
+	if len(rows) == 0 {
+		return
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return !ok(rows[i]) && ok(rows[j]) })
+	fmt.Fprintln(w)
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "NODE\tSTATE\tAPPLIED\tDETAIL")
-	for _, s := range sorted {
+	for _, s := range rows {
 		applied := s.Applied
 		if applied == "" {
 			applied = "-"
 		} else if applied == latest {
 			applied = "newest"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", s.Node, s.State, applied, statusDetail(s, latest))
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", s.Node, s.State, applied, statusDetail(s, latest, now))
 	}
 	tw.Flush()
 }
 
+// revisionAge is " (4m ago)" for a revision named <UTC time>-<commit>.
+func revisionAge(rev string, now time.Time) string {
+	t, err := time.Parse("20060102T150405Z", strings.SplitN(rev, "-", 2)[0])
+	if err != nil {
+		return ""
+	}
+	return " (" + now.Sub(t).Round(time.Second).String() + " ago)"
+}
+
+// revisionSubject is the subject of the commit a revision was built from, if
+// the local checkout has it.
+func revisionSubject(rev string) string {
+	_, sha, ok := strings.Cut(rev, "-")
+	if !ok || sha == "" {
+		return ""
+	}
+	out, err := exec.Command("git", "log", "-1", "--format=%h %s", sha, "--").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
 // statusDetail is what a person needs next about a node that isn't done.
-func statusDetail(s nodeStatus, latest string) string {
+func statusDetail(s nodeStatus, latest string, now time.Time) string {
 	var parts []string
 	switch s.State {
 	case "unreachable":
@@ -247,6 +342,9 @@ func statusDetail(s nodeStatus, latest string) string {
 		parts = append(parts, "up "+(time.Duration(s.UptimeSec)*time.Second).String()+", no status.json yet")
 	case "silent":
 		parts = append(parts, "last update "+time.Since(s.UpdatedAt).Round(time.Second).String()+" ago")
+	}
+	if s.State == "applying" && !s.StartedAt.IsZero() {
+		parts = append(parts, "for "+now.Sub(s.StartedAt).Round(time.Second).String())
 	}
 	if s.Attempt > 0 {
 		parts = append(parts, fmt.Sprintf("attempt %d", s.Attempt))
