@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"golang.org/x/term"
 	"io"
 	"io/fs"
 	"maps"
@@ -13,11 +14,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
-	"text/tabwriter"
 	"time"
 
 	"github.com/ethpandaops/ethereum-devnets/internal/render"
@@ -37,6 +36,23 @@ type statusOpts struct {
 	// nodes limits status to these nodes; state shows only nodes in it.
 	nodes []string
 	state string
+	// tty is set when stdout is a terminal, so -watch redraws in place;
+	// color when it may also use colors (no NO_COLOR, TERM isn't dumb).
+	tty, color bool
+}
+
+// setTerminal sets o.tty and o.color for f.
+func (o *statusOpts) setTerminal(f *os.File) {
+	o.tty = term.IsTerminal(int(f.Fd()))
+	o.color = o.tty && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
+}
+
+// notIdleError is runStatus's error when nodes aren't idle on their
+// network's newest revision; the header already says so.
+type notIdleError int
+
+func (e notIdleError) Error() string {
+	return fmt.Sprintf("%d node(s) not idle on their network's newest revision", int(e))
 }
 
 // nodeStatus is one node as status reports it: the applier's status.json,
@@ -68,15 +84,44 @@ const silentAfter = 5 * time.Minute
 // statusScript prints the node's uptime, then its status.json if it has one.
 const statusScript = "cat /proc/uptime; cat /var/lib/devnet/status.json 2>/dev/null || true"
 
-// watchStatus redraws the status every o.interval until interrupted.
-func watchStatus(paths []string, d *spec.Defaults, o statusOpts, w io.Writer) error {
-	for {
+// watchStatus redraws the status every o.interval until interrupted. On a
+// terminal it draws over the last frame in place, cut to the window, and
+// says when it is reading the nodes; otherwise it prints one frame after
+// another.
+func watchStatus(paths []string, d *spec.Defaults, o statusOpts, f *os.File) error {
+	p := painter(o.color)
+	updated := ""
+	for first := true; ; first = false {
+		if o.tty {
+			if first {
+				fmt.Fprint(f, "\033[H\033[2J")
+			}
+			fmt.Fprintf(f, "\033[H%s\033[K", p.paint(dim, strings.TrimPrefix(updated+", refreshing…", ", ")))
+		}
 		var b bytes.Buffer
 		err := runStatus(paths, d, o, &b)
-		// Clear the screen and draw the new table at once, so it doesn't flicker.
-		fmt.Fprintf(w, "\033[H\033[2J%s  every %s, Ctrl-C to stop\n\n%s", time.Now().Format("15:04:05"), o.interval, b.String())
-		if err != nil {
-			fmt.Fprintln(w, err)
+		if err != nil && !errors.As(err, new(notIdleError)) {
+			fmt.Fprintln(&b, p.paint(red, err.Error()))
+		}
+		updated = "updated " + time.Now().Format("15:04:05")
+		frame := p.paint(dim, fmt.Sprintf("%s, every %s, Ctrl-C to stop", updated, o.interval)) + "\n\n" + b.String()
+		if !o.tty {
+			fmt.Fprintln(f, frame)
+		} else {
+			lines := strings.Split(strings.TrimRight(frame, "\n"), "\n")
+			width, height, err := term.GetSize(int(f.Fd()))
+			if err == nil && height > 2 && len(lines) > height {
+				more := len(lines) - height + 1
+				lines = append(lines[:height-1], p.paint(dim, fmt.Sprintf("… %d more lines; -state or -node narrows the list", more)))
+			}
+			for i, line := range lines {
+				if err == nil {
+					lines[i] = fitWidth(line, width)
+				}
+			}
+			// Overwrite the last frame line by line and clear what's left of
+			// it, so the screen never goes blank between frames.
+			fmt.Fprint(f, "\033[H"+strings.Join(lines, "\033[K\n")+"\033[K\033[J")
 		}
 		time.Sleep(o.interval)
 	}
@@ -152,7 +197,7 @@ func runStatus(paths []string, d *spec.Defaults, o statusOpts, w io.Writer) erro
 		}
 	}
 	if behind > 0 {
-		return fmt.Errorf("%d node(s) not idle on their network's newest revision", behind)
+		return notIdleError(behind)
 	}
 	return nil
 }
@@ -241,34 +286,44 @@ func readStatus(node, ip string, o statusOpts, now time.Time) nodeStatus {
 
 // printStatus prints a summary of the network, then the nodes that need
 // attention: failed nodes grouped by the task they failed at, one line per
-// task, and a row for each other node. o.all lists every node in rows;
-// o.state lists only nodes in that state.
+// task, and a row for each other node, most urgent first. o.all lists every
+// node in rows; o.state lists only nodes in that state.
 func printStatus(w io.Writer, network, latest, subject string, current int, nodes []nodeStatus, o statusOpts, now time.Time) {
-	if latest == "" {
-		fmt.Fprintf(w, "%s: %d of %d nodes idle, no revision yet\n", network, current, len(nodes))
-	} else {
-		fmt.Fprintf(w, "%s: %d of %d nodes idle on %s%s\n", network, current, len(nodes), latest, revisionAge(latest, now))
-		if subject != "" {
-			fmt.Fprintf(w, "  %s\n", subject)
-		}
+	p := painter(o.color)
+	switch {
+	case latest == "":
+		fmt.Fprintf(w, "%s: %d of %d nodes idle, no revision yet\n", p.paint(bold, network), current, len(nodes))
+	case current == len(nodes):
+		fmt.Fprintf(w, "%s: %s\n", p.paint(bold, network), p.paint(green, fmt.Sprintf("all %d nodes idle on the newest revision", len(nodes))))
+	default:
+		fmt.Fprintf(w, "%s: %d of %d nodes idle on the newest revision\n", p.paint(bold, network), current, len(nodes))
 	}
-	ok := func(s nodeStatus) bool { return s.State == "idle" && s.Applied == latest }
+	if latest != "" {
+		sha, rest := shortRev(latest), ""
+		if subject != "" {
+			sha, rest, _ = strings.Cut(subject, " ")
+			rest = " " + rest
+		}
+		fmt.Fprintf(w, "  %s%s%s\n", p.paint(yellow, sha), rest, p.paint(dim, revisionAge(latest, now)))
+	}
+
 	counts := map[string]int{}
 	for _, s := range nodes {
-		state := s.State
-		if s.State == "idle" && !ok(s) {
-			state = "idle behind"
-		}
-		counts[state]++
+		counts[displayState(s, latest)]++
 	}
+	states := slices.SortedFunc(maps.Keys(counts), byUrgency)
 	var summary []string
-	for _, state := range slices.Sorted(maps.Keys(counts)) {
-		summary = append(summary, fmt.Sprintf("%s %d", state, counts[state]))
+	for _, state := range states {
+		summary = append(summary, p.paint(stateStyle(state), fmt.Sprintf("%s %d", state, counts[state])))
 	}
-	fmt.Fprintf(w, "  %s\n", strings.Join(summary, ", "))
+	bar := ""
+	if o.color {
+		bar = stateBar(states, counts, len(nodes)) + "  "
+	}
+	fmt.Fprintf(w, "  %s%s\n", bar, strings.Join(summary, ", "))
 
 	var rows []nodeStatus
-	groups := map[string][]string{}
+	groups := map[string][]nodeStatus{}
 	for _, s := range nodes {
 		switch {
 		case o.state != "":
@@ -282,40 +337,247 @@ func printStatus(w io.Writer, network, latest, subject string, current int, node
 			if key == "" {
 				key = firstLine(s.Error)
 			}
-			groups[key] = append(groups[key], s.Node)
-		case !ok(s):
+			groups[key] = append(groups[key], s)
+		case displayState(s, latest) != "idle":
 			rows = append(rows, s)
 		}
 	}
-	for _, task := range slices.Sorted(maps.Keys(groups)) {
-		fmt.Fprintf(w, "  failed at %s (%d): %s\n", task, len(groups[task]), strings.Join(groups[task], ", "))
+	if len(groups) > 0 {
+		fmt.Fprintln(w)
+	}
+	for _, key := range slices.Sorted(maps.Keys(groups)) {
+		printFailedGroup(w, p, key, groups[key], now)
 	}
 	if len(rows) == 0 {
 		return
 	}
-	sort.SliceStable(rows, func(i, j int) bool { return !ok(rows[i]) && ok(rows[j]) })
-	fmt.Fprintln(w)
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "NODE\tSTATE\tAPPLIED\tDETAIL")
+	slices.SortStableFunc(rows, func(a, b nodeStatus) int {
+		return byUrgency(displayState(a, latest), displayState(b, latest))
+	})
+	table := [][]string{{"NODE", "STATE", "FOR", "PROGRESS", "DETAIL"}}
 	for _, s := range rows {
-		applied := s.Applied
-		if applied == "" {
-			applied = "-"
-		} else if applied == latest {
-			applied = "newest"
-		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", s.Node, s.State, applied, statusDetail(s, latest, now))
+		state := displayState(s, latest)
+		table = append(table, []string{s.Node, p.paint(stateStyle(state), state), elapsed(s, now), progress(s, p), statusDetail(s, latest, now, p)})
 	}
-	tw.Flush()
+	fmt.Fprintln(w)
+	writeTable(w, p, table)
 }
 
-// revisionAge is " (4m ago)" for a revision named <UTC time>-<commit>.
+// printFailedGroup prints the nodes that failed at one task, with the first
+// one's error and the soonest retry.
+func printFailedGroup(w io.Writer, p painter, key string, g []nodeStatus, now time.Time) {
+	var names []string
+	var retry time.Time
+	sameError := true
+	for _, s := range g {
+		names = append(names, s.Node)
+		if !s.NextRetry.IsZero() && (retry.IsZero() || s.NextRetry.Before(retry)) {
+			retry = s.NextRetry
+		}
+		sameError = sameError && firstLine(s.Error) == firstLine(g[0].Error)
+	}
+	fmt.Fprintf(w, "  %s at %s (%d): %s\n", p.paint(red, "failed"), shortTask(key), len(g), strings.Join(names, ", "))
+	var parts []string
+	// A group without a task is keyed by its error, so it's printed already.
+	if g[0].Task != "" && g[0].Error != "" {
+		e := firstLine(g[0].Error)
+		if !sameError {
+			e = g[0].Node + ": " + e
+		}
+		parts = append(parts, p.paint(red, e))
+	}
+	if !retry.IsZero() {
+		parts = append(parts, p.paint(dim, retryIn(retry, now)))
+	}
+	if len(parts) > 0 {
+		fmt.Fprintf(w, "    %s\n", strings.Join(parts, "; "))
+	}
+}
+
+// urgency orders the states nodes show in, most in need of a person first.
+var urgency = []string{"failed", "unreachable", "silent", "not created", "bootstrapping",
+	"starting", "waiting", "rebooting", "applying", "idle behind", "idle"}
+
+// byUrgency compares two states by urgency, then by name for states the
+// applier may add later.
+func byUrgency(a, b string) int {
+	rank := func(s string) int {
+		if i := slices.Index(urgency, s); i >= 0 {
+			return i
+		}
+		return len(urgency)
+	}
+	if c := rank(a) - rank(b); c != 0 {
+		return c
+	}
+	return strings.Compare(a, b)
+}
+
+// displayState is s.State, or "idle behind" for a node idle on an older
+// revision than its network's newest.
+func displayState(s nodeStatus, latest string) string {
+	if s.State == "idle" && s.Applied != latest {
+		return "idle behind"
+	}
+	return s.State
+}
+
+func stateStyle(state string) string {
+	switch state {
+	case "failed", "unreachable", "silent":
+		return red
+	case "idle behind":
+		return yellow
+	case "idle":
+		return green
+	case "not created":
+		return dim
+	}
+	return cyan
+}
+
+// stateBar is a bar of the network's nodes, one color per state.
+func stateBar(states []string, counts map[string]int, total int) string {
+	const width = 24
+	cells := make([]int, len(states))
+	sum, largest := 0, 0
+	for i, state := range states {
+		// Every state present gets a cell, so one failed node shows.
+		cells[i] = max(1, (counts[state]*width+total/2)/total)
+		sum += cells[i]
+		if cells[i] > cells[largest] {
+			largest = i
+		}
+	}
+	cells[largest] += width - sum
+	var b strings.Builder
+	for i, state := range states {
+		b.WriteString(painter(true).paint(stateStyle(state), strings.Repeat("━", max(cells[i], 0))))
+	}
+	return b.String()
+}
+
+// elapsed is how long a node has been in its state, where it knows.
+func elapsed(s nodeStatus, now time.Time) string {
+	switch {
+	case s.State == "applying" && !s.StartedAt.IsZero():
+		return duration(now.Sub(s.StartedAt))
+	case s.State == "silent":
+		return duration(now.Sub(s.UpdatedAt))
+	case s.State == "bootstrapping":
+		return duration(time.Duration(s.UptimeSec) * time.Second)
+	}
+	return ""
+}
+
+// progress is "120/413", with a bar on a terminal, or "120" when the node
+// has no earlier successful run to estimate the total from, or this run went
+// past it.
+func progress(s nodeStatus, p painter) string {
+	switch {
+	case s.TaskNum > 0 && s.TaskTotal >= s.TaskNum:
+		n := fmt.Sprintf("%d/%d", s.TaskNum, s.TaskTotal)
+		if !p {
+			return n
+		}
+		const width = 12
+		done := s.TaskNum * width / s.TaskTotal
+		return p.paint(cyan, strings.Repeat("━", done)) + p.paint(dim, strings.Repeat("─", width-done)) + " " + n
+	case s.TaskNum > 0:
+		return strconv.Itoa(s.TaskNum)
+	}
+	return ""
+}
+
+// statusDetail is what a person needs next about a node that isn't done.
+func statusDetail(s nodeStatus, latest string, now time.Time, p painter) string {
+	var parts []string
+	switch s.State {
+	case "unreachable":
+		parts = append(parts, p.paint(red, sshError(s.Error)))
+	case "bootstrapping":
+		parts = append(parts, "booted, no status.json yet")
+	case "silent":
+		parts = append(parts, "status.json not updated: the applier isn't running")
+	}
+	if s.Attempt > 0 {
+		parts = append(parts, fmt.Sprintf("attempt %d", s.Attempt))
+	}
+	if s.Task != "" {
+		parts = append(parts, shortTask(s.Task))
+	}
+	if s.Error != "" && s.State != "unreachable" {
+		parts = append(parts, p.paint(red, firstLine(s.Error)))
+	}
+	if !s.NextRetry.IsZero() && s.State == "failed" {
+		parts = append(parts, p.paint(dim, retryIn(s.NextRetry, now)))
+	}
+	switch {
+	case s.State == "idle" && s.Applied != latest && s.Desired != latest:
+		parts = append(parts, "its pointer names "+shortRev(s.Desired))
+	case s.State == "idle" && s.Applied != latest:
+		parts = append(parts, "on "+shortRev(s.Applied))
+	case s.State != "idle" && s.Desired != "" && s.Desired != latest:
+		parts = append(parts, p.paint(yellow, "on older revision "+shortRev(s.Desired)))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// shortTask drops the collection from a task's role, so
+// "ethpandaops.general.geth : Run geth" is "geth : Run geth".
+func shortTask(task string) string {
+	role, name, ok := strings.Cut(task, " : ")
+	if !ok || strings.Count(role, ".") < 2 {
+		return task
+	}
+	return role[strings.LastIndex(role, ".")+1:] + " : " + name
+}
+
+// sshError drops ssh's "user@host: " prefix, since the row names the node.
+func sshError(e string) string {
+	at, colon := strings.Index(e, "@"), strings.Index(e, ": ")
+	if at > 0 && colon > at && !strings.Contains(e[:colon], " ") {
+		return e[colon+2:]
+	}
+	return e
+}
+
+// shortRev is the commit of a revision named <UTC time>-<commit>.
+func shortRev(rev string) string {
+	if _, sha, ok := strings.Cut(rev, "-"); ok && sha != "" {
+		return sha
+	}
+	return rev
+}
+
+// revisionAge is " (4m00s ago)" for a revision named <UTC time>-<commit>.
 func revisionAge(rev string, now time.Time) string {
 	t, err := time.Parse("20060102T150405Z", strings.SplitN(rev, "-", 2)[0])
 	if err != nil {
 		return ""
 	}
-	return " (" + now.Sub(t).Round(time.Second).String() + " ago)"
+	return " (" + duration(now.Sub(t)) + " ago)"
+}
+
+func retryIn(t, now time.Time) string {
+	if !t.After(now) {
+		return "retrying now"
+	}
+	return "retry in " + duration(t.Sub(now))
+}
+
+// duration is d in at most two units, such as 42s, 6m07s, 3h12m or 2d04h.
+func duration(d time.Duration) string {
+	sec := int(max(d, 0).Round(time.Second) / time.Second)
+	switch {
+	case sec < 60:
+		return fmt.Sprintf("%ds", sec)
+	case sec < 3600:
+		return fmt.Sprintf("%dm%02ds", sec/60, sec%60)
+	case sec < 86400:
+		return fmt.Sprintf("%dh%02dm", sec/3600, sec%3600/60)
+	}
+	return fmt.Sprintf("%dd%02dh", sec/86400, sec%86400/3600)
 }
 
 // revisionSubject is the subject of the commit a revision was built from, if
@@ -332,48 +594,95 @@ func revisionSubject(rev string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// statusDetail is what a person needs next about a node that isn't done.
-func statusDetail(s nodeStatus, latest string, now time.Time) string {
-	var parts []string
-	switch s.State {
-	case "unreachable":
-		parts = append(parts, s.Error)
-	case "bootstrapping":
-		parts = append(parts, "up "+(time.Duration(s.UptimeSec)*time.Second).String()+", no status.json yet")
-	case "silent":
-		parts = append(parts, "last update "+time.Since(s.UpdatedAt).Round(time.Second).String()+" ago")
+// writeTable writes rows as aligned columns under a dimmed header row,
+// leaving out columns no row fills.
+func writeTable(w io.Writer, p painter, rows [][]string) {
+	widths := make([]int, len(rows[0]))
+	filled := make([]bool, len(rows[0]))
+	for i, row := range rows {
+		for j, cell := range row {
+			widths[j] = max(widths[j], visibleLen(cell))
+			filled[j] = filled[j] || i > 0 && cell != ""
+		}
 	}
-	if s.State == "applying" && !s.StartedAt.IsZero() {
-		parts = append(parts, "for "+now.Sub(s.StartedAt).Round(time.Second).String())
+	for i, row := range rows {
+		var b strings.Builder
+		for j, cell := range row {
+			if !filled[j] {
+				continue
+			}
+			if b.Len() > 0 {
+				b.WriteString("  ")
+			}
+			if i == 0 {
+				cell = p.paint(dim, cell)
+			}
+			b.WriteString(cell)
+			b.WriteString(strings.Repeat(" ", max(widths[j]-visibleLen(cell), 0)))
+		}
+		fmt.Fprintln(w, strings.TrimRight(b.String(), " "))
 	}
-	if s.Attempt > 0 {
-		parts = append(parts, fmt.Sprintf("attempt %d", s.Attempt))
-	}
-	if s.Task != "" {
-		parts = append(parts, taskProgress(s)+s.Task)
-	}
-	if s.Error != "" && s.State != "unreachable" {
-		parts = append(parts, firstLine(s.Error))
-	}
-	if !s.NextRetry.IsZero() && s.State == "failed" {
-		parts = append(parts, "retry in "+time.Until(s.NextRetry).Round(time.Second).String())
-	}
-	if s.State == "idle" && s.Applied != latest && s.Desired != latest {
-		parts = append(parts, "its pointer names "+s.Desired)
-	}
-	return strings.Join(parts, "; ")
 }
 
-// taskProgress is "task 120/413: ", or "task 120: " when the node has no
-// earlier successful run to estimate the total from, or this run went past it.
-func taskProgress(s nodeStatus) string {
-	switch {
-	case s.TaskNum > 0 && s.TaskTotal >= s.TaskNum:
-		return fmt.Sprintf("task %d/%d: ", s.TaskNum, s.TaskTotal)
-	case s.TaskNum > 0:
-		return fmt.Sprintf("task %d: ", s.TaskNum)
+// Terminal styles, applied only when stdout is a terminal.
+const (
+	bold   = "\033[1m"
+	dim    = "\033[2m"
+	red    = "\033[31m"
+	green  = "\033[32m"
+	yellow = "\033[33m"
+	cyan   = "\033[36m"
+	reset  = "\033[0m"
+)
+
+// painter styles text when it is true.
+type painter bool
+
+func (p painter) paint(style, s string) string {
+	if !p || s == "" {
+		return s
 	}
-	return "task: "
+	return style + s + reset
+}
+
+// visibleLen is how many columns s takes, leaving out terminal styles.
+func visibleLen(s string) int {
+	n, esc := 0, false
+	for _, r := range s {
+		switch {
+		case r == '\033':
+			esc = true
+		case esc:
+			esc = r != 'm'
+		default:
+			n++
+		}
+	}
+	return n
+}
+
+// fitWidth cuts line to width columns, ending it with "…" when it's longer.
+func fitWidth(line string, width int) string {
+	if width <= 0 || visibleLen(line) <= width {
+		return line
+	}
+	var b strings.Builder
+	n, esc := 0, false
+	for _, r := range line {
+		switch {
+		case r == '\033':
+			esc = true
+		case esc:
+			esc = r != 'm'
+		case n == width-1:
+			b.WriteString("…" + reset)
+			return b.String()
+		default:
+			n++
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 func firstLine(s string) string {

@@ -127,6 +127,7 @@ func main() {
 		fs := flag.NewFlagSet("status", flag.ExitOnError)
 		setUsage(fs, "status")
 		var o statusOpts
+		o.setTerminal(os.Stdout)
 		fs.StringVar(&o.user, "user", "devops", "SSH user on the nodes")
 		fs.StringVar(&o.identity, "i", "", "SSH identity file; default: your SSH agent and config")
 		fs.IntVar(&o.parallel, "parallel", 64, "nodes to read at once")

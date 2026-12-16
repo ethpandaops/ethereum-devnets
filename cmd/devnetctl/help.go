@@ -74,13 +74,15 @@ time, so it works with metrics and logs shipping off. Every node network.yaml
 expects is listed: not created (no host in config/infra.json), unreachable,
 bootstrapping (no status yet, with its uptime), silent (no update in 5
 minutes: the applier isn't running), or the applier's phase, with the failing
-task and next retry. A running task shows as task 120/413, the total being
-what the node's last successful run took. The header names the newest
-revision's commit and age and counts nodes per state. Only nodes that need
-attention get a row, and failed nodes collapse into one line per failing
-task; -all lists every node. -node limits it to some nodes, -state lists only
-nodes in one state. -watch redraws every -interval until Ctrl-C. Otherwise
-it exits non-zero
+task and next retry. The header names the newest revision's commit and age
+and counts nodes per state, most urgent first. Only nodes that need attention
+get a row, most urgent first, and failed nodes collapse into one line per
+failing task with its error; -all lists every node. A row shows how long the
+node has been applying, silent or booted, and its progress as 120/413, the
+total being what its last successful run took. -node limits it to some
+nodes, -state lists only nodes in one state. On a terminal it uses colors
+(set NO_COLOR to turn them off). -watch redraws every -interval until Ctrl-C,
+in place and cut to the window on a terminal. Otherwise it exits non-zero
 unless every node is idle on its network's newest revision. Without -network
 it checks every network.
 
