@@ -66,19 +66,15 @@ var credentialChecks = []struct {
 func runInit(envFile string) error {
 	ready := true
 	fmt.Println("== Tools")
-	for _, t := range []struct{ name, install string }{
-		{"git", "brew bundle (Brewfile)"},
-		{"sops", "brew bundle (Brewfile); SOPS 3.12.1 or later"},
-		{"tofu", "brew bundle (Brewfile)"},
-		{"docker", "install Docker Desktop or OrbStack; only genesis needs it"},
-		{"gitleaks", "brew bundle (Brewfile); the pre-commit hook runs gitleaks"},
-	} {
-		if _, err := exec.LookPath(t.name); err != nil {
-			fmt.Printf("  missing  %s: %s\n", t.name, t.install)
-			ready = false
-		} else {
-			fmt.Printf("  ok       %s\n", t.name)
-		}
+	if err := exec.Command("brew", "bundle", "check", "--no-upgrade", "--file", "Brewfile").Run(); err != nil {
+		fmt.Println("  missing  Brewfile tools: run brew bundle in the repository root (brew bundle check --verbose lists them)")
+		ready = false
+	} else {
+		fmt.Println("  ok       every Brewfile tool")
+	}
+	if _, err := exec.LookPath("docker"); err != nil {
+		fmt.Println("  missing  docker: install Docker Desktop or OrbStack; only genesis needs it")
+		ready = false
 	}
 
 	// The hook runs gitleaks on every commit, so a secret pasted into a
