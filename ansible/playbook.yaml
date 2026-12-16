@@ -19,12 +19,6 @@
           - ansible_facts.distribution == 'Debian'
           - ansible_facts.distribution_major_version == '13'
         fail_msg: ethereum-devnets nodes run Debian 13 only.
-    - name: Fail if validator keys would be reshuffled
-      ansible.builtin.assert:
-        that: not (validator_keys_reshuffle | default(false) | bool)
-        fail_msg: >-
-          Reshuffling relies on every host pausing together, which nodes running
-          alone can't do. Validators move through the rollout's two phases.
 
 # The first run brings stock Debian up to date. If that needs a reboot, the
 # applier reboots once before any client starts; later upgrades and reboots

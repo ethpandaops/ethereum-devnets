@@ -151,6 +151,17 @@ prometheus_container_image: "{{ default_tooling_images.prometheus }}"
 vector_container_image: "{{ default_tooling_images.vector }}"
 json_rpc_snooper_container_image: "{{ default_tooling_images.json_rpc_snooper }}"
 
+# role: ethpandaops.general.validator_keys
+# Outside reshuffle mode the role copies keys only into an empty client
+# directory, so a node whose range changed kept signing with its old keys.
+# In reshuffle mode a node whose deployed range differs from its new one
+# stops the client that holds them, removes them, waits two epochs, then
+# loads the new range; a node whose range is unchanged does nothing. Each
+# node does this alone. Ordering across nodes comes from the two-phase move
+# in docs/operating.md: the donor drops the range in one revision, the
+# recipient gets it in a later one.
+validator_keys_reshuffle: true
+
 # role: ethpandaops.general.ethereum_node
 ethereum_node_images_always_pull: true
 ethereum_node_metrics_exporter_enabled: true
