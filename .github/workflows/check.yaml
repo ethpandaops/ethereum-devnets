@@ -1,4 +1,7 @@
-# Runs on GitHub's runners with no secrets: pull requests may come from forks.
+# Needs no secrets. Pushes and pull requests from this repository's own
+# branches run on the dedicated ethereum-devnets runners; a pull request from
+# a fork runs on GitHub's, so code from outside the team never runs on the
+# machines that hold the deploy secrets.
 name: check
 
 on:
@@ -11,7 +14,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "ethereum-devnets"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
