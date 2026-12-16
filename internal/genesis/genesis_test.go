@@ -1,7 +1,9 @@
 package genesis
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -89,5 +91,39 @@ func TestGasLimit(t *testing.T) {
 	}
 	if got := sourced(0); got != "unset|unset" {
 		t.Errorf("without gas_limit, sourced = %s, want both unset", got)
+	}
+}
+
+// A generator that can't find a hash in the genesis state writes "null",
+// as the pq-orb generator did for a state without eth1_data; genesis must
+// stop there instead of keeping the files.
+func TestCheckHashes(t *testing.T) {
+	const root = "0x4bb96fad7011852229832545e0281d72a3ae728467b52413ae7a23ef53359e5e"
+	const hash = "0x6a6c6a1a1fa46ace01b9f703ec1ba5692c2c13ab58fc68cbacb2c7ef84257427"
+	for _, tc := range []struct{ name, blockHash, wantErr string }{
+		{"hashes", hash, ""},
+		{"trailing newline", hash + "\n", ""},
+		{"null", "null", `wrote "null" to deposit_contract_block_hash.txt`},
+		{"short", hash[:65], "not a 32-byte hash"},
+		{"missing", "", "wrote no deposit_contract_block_hash.txt"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "genesis_validators_root.txt"), []byte(root), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if tc.blockHash != "" {
+				if err := os.WriteFile(filepath.Join(dir, "deposit_contract_block_hash.txt"), []byte(tc.blockHash), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := checkHashes(dir)
+			switch {
+			case tc.wantErr == "" && err != nil:
+				t.Fatalf("unexpected error: %v", err)
+			case tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)):
+				t.Fatalf("error %v, want one containing %q", err, tc.wantErr)
+			}
+		})
 	}
 }

@@ -240,6 +240,10 @@ func Generate(image, env, dest string, secrets []string, pqCache map[string][]by
 		return fmt.Errorf("genesis generator failed (%v):\n%s", err, Redact(lastLines(log.String(), 30), secrets))
 	}
 
+	// Checked before anything reaches dest, which up keeps once it exists.
+	if err := checkHashes(filepath.Join(out, "metadata")); err != nil {
+		return fmt.Errorf("%w; %s may not support this network's genesis fork", err, image)
+	}
 	if err := os.MkdirAll(dest, 0o755); err != nil {
 		return err
 	}
@@ -255,6 +259,28 @@ func Generate(image, env, dest string, secrets []string, pqCache map[string][]by
 	if err := CheckLeaks(dest, secrets); err != nil {
 		os.RemoveAll(dest)
 		return err
+	}
+	return nil
+}
+
+var hash32 = regexp.MustCompile(`^0x[0-9a-fA-F]{64}$`)
+
+// checkHashes fails unless the generator's hash files in dir each hold one
+// 32-byte hash. It reads them from the parsed state with jq, which writes
+// "null" for a field the state lacks, and bootnode ENRs and the clients
+// need both hashes.
+func checkHashes(dir string) error {
+	for _, f := range []string{"deposit_contract_block_hash.txt", "genesis_validators_root.txt"} {
+		b, err := os.ReadFile(filepath.Join(dir, f))
+		if err != nil {
+			return fmt.Errorf("genesis generator wrote no %s", f)
+		}
+		if v := strings.TrimSpace(string(b)); !hash32.MatchString(v) {
+			if len(v) > 80 {
+				v = v[:80] + "..."
+			}
+			return fmt.Errorf("genesis generator wrote %q to %s, not a 32-byte hash", v, f)
+		}
 	}
 	return nil
 }
