@@ -83,6 +83,10 @@ prysm_validator_container_command_pq:
   - --datadir=/validator-data
   - --xmss-keys-dir=/validator-data/xmss-keys
   - --xmss-secrets-dir=/validator-data/xmss-secrets
+  # Without it the gRPC provider is the validator's own 127.0.0.1:4000, and
+  # the validator stalls at "Syncing with beacon node to align on chain
+  # genesis info" even with the REST API enabled.
+  - --beacon-rpc-provider={{ prysm_beacon_endpoint | replace('http://', '') }}
   - --enable-beacon-rest-api
   - --beacon-rest-api-provider={{ ethereum_node_cl_beacon_endpoint }}
   - --suggested-fee-recipient={{ prysm_validator_fee_recipient }}
