@@ -22,7 +22,8 @@ import (
 // network.yaml with its nodes, images and tooling, the network's ansible/ and
 // kubernetes/*.yaml overrides, infra/main.tf, and its three SOPS files. The
 // shared service credentials come from the source network's secrets; the
-// mnemonic, seeds and passwords only this network uses are always new. It
+// mnemonic, seeds, passwords and builder keys only this network uses are
+// always new. It
 // then offers to run devnetctl up. On any error it removes what it wrote.
 func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
 	if !exists(".sops.yaml") || !exists("networks") {

@@ -79,8 +79,8 @@ It asks which network to start from (the newest by default), the family and
 name (the next free `devnet-N` by default), the genesis validator count and
 the forks. It copies the source's nodes, images, tooling, `ansible/` and
 `kubernetes/*.yaml` overrides and `infra/main.tf`, and its shared service
-credentials. The mnemonic, seeds and passwords only this network uses are
-always new. Edit the new `network.yaml` if the nodes should differ, then let
+credentials. The mnemonic, seeds, passwords and builder keys only this
+network uses are always new. Edit the new `network.yaml` if the nodes should differ, then let
 `new` run `up`, or run it yourself.
 
 Every change after that, such as adding hosts or changing images, is: edit

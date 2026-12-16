@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"github.com/tyler-smith/go-bip39"
 	"gopkg.in/yaml.v3"
 
@@ -27,7 +28,9 @@ import (
 //
 // secrets.sops.yaml gets values only this network should have, generated,
 // and with -from the shared credentials the host playbook references, such as
-// Docker Hub or xatu, copied from another SOPS file.
+// Docker Hub or xatu, copied from another SOPS file. Builder keys are never
+// copied: the wallet is premined in genesis and the builder keys register on
+// chain, so each network gets its own.
 // ingress.sops.yaml gets the network's own Loki and remote-write passwords,
 // which platform also reads to create the network's ingress users.
 // kubernetes.sops.yaml gets the nodes' shared nginx login and the private
@@ -150,11 +153,25 @@ func networkSecrets(path string, src map[string]any) (out map[string]any, copied
 	if err != nil {
 		return nil, nil, err
 	}
+	builderEntropy, err := bip39.NewEntropy(256)
+	if err != nil {
+		return nil, nil, err
+	}
+	builderMnemonic, err := bip39.NewMnemonic(builderEntropy)
+	if err != nil {
+		return nil, nil, err
+	}
+	wallet, err := secp256k1.GeneratePrivateKey()
+	if err != nil {
+		return nil, nil, err
+	}
 	out = map[string]any{
-		"secret_genesis_mnemonic":    mnemonic,
-		"secret_bootnodoor_seed":     randomHex(32),
-		"secret_upgradoor_seed":      randomHex(32),
-		"secret_cert_encryption_psk": randomHex(32),
+		"secret_genesis_mnemonic":          mnemonic,
+		"secret_bootnodoor_seed":           randomHex(32),
+		"secret_upgradoor_seed":            randomHex(32),
+		"secret_cert_encryption_psk":       randomHex(32),
+		"secret_buildoor_builder_mnemonic": builderMnemonic,
+		"secret_buildoor_wallet_privkey":   hex.EncodeToString(wallet.Serialize()),
 	}
 	if len(src) > 0 {
 		ansibleDir := filepath.Join(repoRoot(path), "ansible")
