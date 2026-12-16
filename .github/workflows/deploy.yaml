@@ -143,10 +143,10 @@ jobs:
               echo "::notice::$n: skipped until devnetctl infra apply and genesis have run"
               continue
             fi
-            devnetctl sync pull -out "$out" "$n"
-            devnetctl keygen -out "$out" "$n"
-            devnetctl bundle -out "$out" -revision "$rev" -applier-dir "$RUNNER_TEMP/applier" "$n"
-            devnetctl sync push -out "$out" "$n"
+            devnetctl sync pull -out "$out" -network "$n"
+            devnetctl keygen -out "$out" -network "$n"
+            devnetctl bundle -out "$out" -revision "$rev" -applier-dir "$RUNNER_TEMP/applier" -network "$n"
+            devnetctl sync push -out "$out" -network "$n"
             echo "- \`$n\`: revision \`$rev\`" >> "$GITHUB_STEP_SUMMARY"
           done
 
@@ -163,7 +163,7 @@ jobs:
           set -eu
           for n in $NETWORKS; do
             if [ -d "$(dirname "$n")/config/network-config" ]; then
-              devnetctl publish "$n"
+              devnetctl publish -network "$n"
             fi
           done
 

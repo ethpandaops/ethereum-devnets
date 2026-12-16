@@ -18,11 +18,8 @@ import (
 
 // runNodes edits nodes in network.yaml:
 //
-//	nodes add [-count n] [-cloud c] [-builder] <cl>-<el> <network>
-//	nodes remove <name>... <network>
-//
-// <network> is its network.yaml, its directory, or its name, such as
-// pilot-devnet-0.
+//	nodes add -network <network> [-count n] [-cloud c] [-builder] <cl>-<el>
+//	nodes remove -network <network> <name>...
 //
 // add names new nodes one past the highest number their group has in
 // network.yaml or config/infra.json, so a new host never takes the name of
@@ -38,24 +35,24 @@ func runNodes(args []string, d *spec.Defaults) error {
 		count := fs.Int("count", 1, "nodes to add")
 		cloud := fs.String("cloud", "", "cloud (default: node_defaults.cloud)")
 		builder := fs.Bool("builder", false, "ePBS builders, named buildoor-<cl>-<el>-<n>")
-		fs.Parse(args[1:])
-		if fs.NArg() != 2 {
-			return errors.New(usage)
-		}
-		path, err := networkPath(fs.Arg(1))
+		paths, rest, err := parseNetworkArgs(fs, args[1:], false)
 		if err != nil {
 			return err
 		}
-		return addNodes(path, fs.Arg(0), *count, *cloud, *builder, d)
+		if len(rest) != 1 {
+			return errors.New(usage)
+		}
+		return addNodes(paths[0], rest[0], *count, *cloud, *builder, d)
 	case "remove":
-		if len(args) < 3 {
-			return errors.New(usage)
-		}
-		path, err := networkPath(args[len(args)-1])
+		fs := flag.NewFlagSet("nodes remove", flag.ExitOnError)
+		paths, rest, err := parseNetworkArgs(fs, args[1:], false)
 		if err != nil {
 			return err
 		}
-		return removeNodes(path, args[1:len(args)-1], d)
+		if len(rest) == 0 {
+			return errors.New(usage)
+		}
+		return removeNodes(paths[0], rest, d)
 	}
 	return errors.New(usage)
 }

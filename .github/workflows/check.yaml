@@ -25,13 +25,13 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - name: Validate networks
-        run: go run ./cmd/devnetctl validate networks/*/*/network.yaml
+        run: go run ./cmd/devnetctl validate
       # Deploy ships the committed config/ and kubernetes/ files, so a
       # network.yaml change without its render would silently deploy the old
       # hosts and tools. Render needs no secrets.
       - name: Rendered files are current
         run: |
-          go run ./cmd/devnetctl render networks/*/*/network.yaml >/dev/null
+          go run ./cmd/devnetctl render >/dev/null
           if [ -n "$(git status --porcelain -- networks)" ]; then
             echo "::error::Rendered files are out of date; run devnetctl render and commit the result"
             git status --short -- networks

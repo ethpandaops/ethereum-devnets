@@ -87,7 +87,7 @@ Every change after that, such as adding hosts or changing images, is: edit
 `network.yaml`, then
 
 ```bash
-go run ./cmd/devnetctl up networks/<family>/<name>/network.yaml
+go run ./cmd/devnetctl up -network <family>-<name>
 git push
 ```
 
@@ -95,9 +95,9 @@ Add and remove hosts with `nodes`, which picks names that never clash with a
 running host; the network is its name or its path:
 
 ```bash
-go run ./cmd/devnetctl nodes add -count 2 -cloud digitalocean lighthouse-geth pilot-devnet-0
-go run ./cmd/devnetctl nodes add -builder teku-nethermind pilot-devnet-0
-go run ./cmd/devnetctl nodes remove nimbus-ethrex-1 pilot-devnet-0
+go run ./cmd/devnetctl nodes add -network pilot-devnet-0 -count 2 -cloud digitalocean lighthouse-geth
+go run ./cmd/devnetctl nodes add -network pilot-devnet-0 -builder teku-nethermind
+go run ./cmd/devnetctl nodes remove -network pilot-devnet-0 nimbus-ethrex-1
 ```
 
 Removing a node that still holds validators fails; move its ranges to another
@@ -125,7 +125,7 @@ To skip the prompts, install `1password-cli`, turn on Settings > Developer >
 Integrate with 1Password CLI in the app, and run through `infra/admin.env`:
 
 ```bash
-op run --env-file infra/admin.env -- go run ./cmd/devnetctl up networks/pilot/devnet-0/network.yaml
+op run --env-file infra/admin.env -- go run ./cmd/devnetctl up -network pilot-devnet-0
 ```
 
 Once you approve `op` with Touch ID, anything run in that terminal session can

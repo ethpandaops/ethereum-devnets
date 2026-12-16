@@ -181,7 +181,7 @@ func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
 	}
 	ok, err := p.confirm("Run devnetctl up now?")
 	if err != nil || !ok {
-		fmt.Printf("Next: devnetctl up %s\n", destPath)
+		fmt.Printf("Next: devnetctl up -network %s\n", name)
 		return nil
 	}
 	return runUp(destPath, envFile, d, delay)
