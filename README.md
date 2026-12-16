@@ -30,8 +30,8 @@ go run ./cmd/devnetctl up -network <your-network>               # infra, genesis
 git push                                                        # deploy
 ```
 
-Every command takes the network it changes. Name `pilot-devnet-0` only if
-you mean to change the running pilot.
+Every command takes the network it changes. Name a pilot network, such as
+`pilot-devnet-1`, only if you mean to change it.
 
 `go run ./cmd/devnetctl help` lists every command; `help <command>` shows
 examples.

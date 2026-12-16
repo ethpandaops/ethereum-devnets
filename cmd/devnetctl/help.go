@@ -54,8 +54,19 @@ what is done, so rerun it after a failure. It never pushes: git push is
 what deploys to the nodes.
 
 Examples:
-  devnetctl up -network pilot-devnet-0
-  devnetctl up -network pilot-devnet-0 && git push`},
+  devnetctl up -network pilot-devnet-1
+  devnetctl up -network pilot-devnet-1 && git push`},
+		{"down", "down -network <network> [-env-file path]",
+			"Destroy a network's servers and DNS records and remove its directory",
+			`Plans an OpenTofu destroy of everything the network's infra/ created and
+lists it; you type the network's name to go on. Then it removes the network's
+directory with git rm and commits, after asking. Pushing that commit removes
+the network's tooling from ArgoCD and stops deploys to it. Git history keeps
+the directory. The network's objects in the R2 buckets and its emptied
+OpenTofu state stay. Rerun it after a failure: it skips what is done.
+
+Example:
+  devnetctl down -network <network> && git push`},
 		{"status", "status [-network <network>]... [-node n,...] [-state s] [-all] [-i key] [-json] [-watch [-interval 15s]]",
 			"Show what every node's applier is doing, read over SSH",
 			`Reads each node's /var/lib/devnet/status.json over SSH as devops, 64 at a
@@ -74,11 +85,11 @@ unless every node is idle on its network's newest revision. Without -network
 it checks every network.
 
 Examples:
-  devnetctl status -network pilot-devnet-0
-  devnetctl status -network pilot-devnet-0 -i ~/.ssh/id_ed25519
-  devnetctl status -network pilot-devnet-0 -watch
-  devnetctl status -network pilot-devnet-0 -state failed
-  devnetctl status -network pilot-devnet-0 -node lighthouse-geth-3,lighthouse-geth-4 -all
+  devnetctl status -network pilot-devnet-1
+  devnetctl status -network pilot-devnet-1 -i ~/.ssh/id_ed25519
+  devnetctl status -network pilot-devnet-1 -watch
+  devnetctl status -network pilot-devnet-1 -state failed
+  devnetctl status -network pilot-devnet-1 -node lighthouse-geth-3,lighthouse-geth-4 -all
   devnetctl status -json | jq '.[].nodes[] | select(.state != "idle")'`},
 		{"nodes", "nodes add|remove -network <network> ...",
 			"Add or remove nodes in network.yaml, with names that never clash",
@@ -92,10 +103,10 @@ next builder_index. remove refuses nodes that hold validators; move their
 ranges first. Both only edit network.yaml: run up and push afterwards.
 
 Examples:
-  devnetctl nodes add -network pilot-devnet-0 lighthouse-geth
-  devnetctl nodes add -network pilot-devnet-0 -count 3 -cloud digitalocean teku-besu
-  devnetctl nodes add -network pilot-devnet-0 -builder teku-nethermind
-  devnetctl nodes remove -network pilot-devnet-0 nimbus-ethrex-1 prysm-nimbusel-1`},
+  devnetctl nodes add -network pilot-devnet-1 lighthouse-geth
+  devnetctl nodes add -network pilot-devnet-1 -count 3 -cloud digitalocean teku-besu
+  devnetctl nodes add -network pilot-devnet-1 -builder teku-nethermind
+  devnetctl nodes remove -network pilot-devnet-1 nimbus-ethrex-1 prysm-nimbusel-1`},
 		{"validate", "validate [-network <network>]...",
 			"Check network.yaml and the network's ansible/ overrides; every network by default",
 			`Catches schema errors, duplicate or missing validators, unknown regions and
@@ -103,7 +114,7 @@ overrides of rendered variables. Needs no credentials.
 
 Examples:
   devnetctl validate
-  devnetctl validate -network pilot-devnet-0`},
+  devnetctl validate -network pilot-devnet-1`},
 		{"render", "render [-network <network>]...",
 			"Rewrite the generated config/ and kubernetes/ files; every network by default",
 			`Writes config/hosts.yaml, config/inventory.yaml and kubernetes/<tool>/ from
@@ -112,7 +123,7 @@ Needs no credentials; up runs it for you.
 
 Examples:
   devnetctl render
-  devnetctl render -network pilot-devnet-0`},
+  devnetctl render -network pilot-devnet-1`},
 	}},
 	{"Single steps (up runs these)", []command{
 		{"infra", "infra plan|apply -network <network> [-env-file path]",
@@ -121,21 +132,21 @@ Examples:
 with the node names, IPs and age public keys.
 
 Example:
-  devnetctl infra plan -network pilot-devnet-0`},
+  devnetctl infra plan -network pilot-devnet-1`},
 		{"genesis", "genesis -network <network> [-delay 45m]",
 			"Generate genesis once, then the bootnode ENRs and enodes",
 			`Needs Docker and your age key. Genesis is generated only if
 config/network-config/ is missing; delete it to regenerate before launch.
 
 Example:
-  devnetctl genesis -network pilot-devnet-0 -delay 30m`},
+  devnetctl genesis -network pilot-devnet-1 -delay 30m`},
 		{"secrets", "secrets init -network <network> [-from other.sops.yaml]",
 			"Create the network's missing SOPS files",
 			`Generates the values only this network uses; -from copies shared service
 credentials from another SOPS file. Prints only key names.
 
 Example:
-  devnetctl secrets init -network pilot-devnet-0`},
+  devnetctl secrets init -network pilot-devnet-1`},
 		{"validators", "validators split -network <network> -per-node <n>",
 			"Give a new network's nodes their first validator ranges",
 			`Runs once, when no node holds validators yet; after that, edit the ranges
@@ -155,12 +166,12 @@ Example:
 	}},
 }
 
-const helpFooter = `<network> is a network's name, such as pilot-devnet-0, its directory, or its
+const helpFooter = `<network> is a network's name, such as pilot-devnet-1, its directory, or its
 network.yaml. Run devnetctl from the repository root.
 
 A typical change:
-  devnetctl nodes add -network pilot-devnet-0 lighthouse-geth
-  devnetctl up -network pilot-devnet-0
+  devnetctl nodes add -network pilot-devnet-1 lighthouse-geth
+  devnetctl up -network pilot-devnet-1
   git push
 
 Run devnetctl help <command> for details and examples. Guides: docs/admins.md

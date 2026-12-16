@@ -1,6 +1,6 @@
 variable "network" {
   type        = string
-  description = "Network name, such as pilot-devnet-0."
+  description = "Network name, such as pilot-devnet-1."
 }
 
 variable "hosts" {

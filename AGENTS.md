@@ -76,7 +76,7 @@ that is upstream drift, not your change: commit it on its own, as
 ## Conventions
 
 - `devnetctl` commands name their network with `-network`, such as
-  `-network pilot-devnet-0`.
+  `-network pilot-devnet-1`.
 - Node names are `<cl>-<el>-<n>`, or `buildoor-<cl>-<el>-<n>` for builders.
   Add and remove nodes with `devnetctl nodes`, which never picks the name of
   a host that still runs.

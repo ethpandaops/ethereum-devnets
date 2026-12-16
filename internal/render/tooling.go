@@ -40,7 +40,7 @@ type ToolingInput struct {
 	ChainID         uint64
 	SignerPublicKey string
 	// RepoPath is the network's directory in the repository, such as
-	// networks/pilot/devnet-0.
+	// networks/pilot/devnet-1.
 	RepoPath string
 	// GenesisTime, SecondsPerSlot and SlotsPerEpoch come from the network's
 	// genesis config.yaml; forky needs them.

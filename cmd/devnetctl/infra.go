@@ -248,9 +248,10 @@ func infraFromOutputs(raw []byte) (*render.Infra, error) {
 	return in, nil
 }
 
-// plan saves a plan to out and reports whether it changes anything.
-func (t *tofu) plan(out string) (bool, error) {
-	err := t.run("plan", "-input=false", "-detailed-exitcode", "-out="+out)
+// plan saves a plan to out and reports whether it changes anything. extra
+// goes to tofu plan, such as -destroy.
+func (t *tofu) plan(out string, extra ...string) (bool, error) {
+	err := t.run(append([]string{"plan", "-input=false", "-detailed-exitcode", "-out=" + out}, extra...)...)
 	var ee *exec.ExitError
 	if errors.As(err, &ee) && ee.ExitCode() == 2 {
 		return true, nil

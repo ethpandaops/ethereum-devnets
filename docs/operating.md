@@ -8,7 +8,7 @@ is doing. Run everything from the repository root; `devnetctl` below means
 
 ```bash
 # 1. edit network.yaml, or use a command that edits it
-devnetctl up -network pilot-devnet-0   # 2. infra, render, commit; asks before each
+devnetctl up -network pilot-devnet-1   # 2. infra, render, commit; asks before each
 git push                               # 3. deploy
 ```
 
@@ -43,14 +43,27 @@ its own mnemonic, seeds and passwords. Validator ranges are copied from the
 source when the validator count is the same, and split evenly over its nodes
 when it differs; edit them freely before genesis.
 
+## Take a network down
+
+```bash
+devnetctl down -network <network> && git push
+```
+
+`down` lists every server and DNS record the destroy removes and asks you to
+type the network's name. It then removes the network's directory in a commit,
+and the push takes its tooling out of ArgoCD. Git history keeps the
+directory: `git log --diff-filter=D -- networks/<family>/<name>` finds the
+commit that removed it. The network's bucket objects and its empty OpenTofu
+state stay behind.
+
 ## Add or remove nodes
 
 ```bash
-devnetctl nodes add -network pilot-devnet-0 lighthouse-geth                  # one, on node_defaults.cloud
-devnetctl nodes add -network pilot-devnet-0 -count 3 -cloud digitalocean teku-besu
-devnetctl nodes add -network pilot-devnet-0 -builder teku-nethermind         # an ePBS builder
-devnetctl nodes remove -network pilot-devnet-0 nimbus-ethrex-1
-devnetctl up -network pilot-devnet-0 && git push
+devnetctl nodes add -network pilot-devnet-1 lighthouse-geth                  # one, on node_defaults.cloud
+devnetctl nodes add -network pilot-devnet-1 -count 3 -cloud digitalocean teku-besu
+devnetctl nodes add -network pilot-devnet-1 -builder teku-nethermind         # an ePBS builder
+devnetctl nodes remove -network pilot-devnet-1 nimbus-ethrex-1
+devnetctl up -network pilot-devnet-1 && git push
 ```
 
 New nodes never take the name of a host that still runs, so removing
@@ -132,7 +145,7 @@ values sit under the subchart's key; without it, the override silently does
 nothing:
 
 ```yaml
-# networks/pilot/devnet-0/kubernetes/dora.yaml
+# networks/pilot/devnet-1/kubernetes/dora.yaml
 dora:
   resources:
     limits: {memory: 4Gi}
@@ -167,10 +180,10 @@ label and `instance` named `<network>-<node>`; log rows carry
 `ResourceAttributes['network']` and `['host.name']`:
 
 ```bash
-panda prometheus query devnets 'count by (instance) (up{network="pilot-devnet-0"})'
+panda prometheus query devnets 'count by (instance) (up{network="pilot-devnet-1"})'
 panda clickhouse query clickhouse-raw "SELECT ResourceAttributes['host.name'] AS node, count()
   FROM external.otel_logs WHERE Timestamp > now() - INTERVAL 15 MINUTE
-  AND ResourceAttributes['network'] = 'pilot-devnet-0' GROUP BY node"
+  AND ResourceAttributes['network'] = 'pilot-devnet-1' GROUP BY node"
 ```
 
 ## Change Ansible settings for one network
@@ -207,11 +220,11 @@ extra machine on another provider. `up` and `infra plan` pick it up.
 
 ## See what a node is doing
 
-For the whole network at once, `devnetctl status -network pilot-devnet-0`
+For the whole network at once, `devnetctl status -network pilot-devnet-1`
 reads every node's status over SSH and lists the ones that need attention
 first: not created, unreachable, bootstrapping, silent, or failed with the
 task that failed. It exits non-zero until every node is idle on the newest
-revision, so `devnetctl status -network pilot-devnet-0 && echo rolled out`
+revision, so `devnetctl status -network pilot-devnet-1 && echo rolled out`
 works after a push. Add `-i <key>` if your SSH key isn't the default.
 The header names the newest revision's commit and age, and counts nodes per
 state. Only nodes that need attention get a row: failed nodes collapse into
@@ -231,7 +244,7 @@ fetches the keys from your GitHub account. After a change to either, or to
 your keys, run render, commit and push.
 
 ```bash
-ssh devops@lighthouse-geth-1.pilot-devnet-0.ethpandaops.io
+ssh devops@lighthouse-geth-1.pilot-devnet-1.ethpandaops.io
 cat /var/lib/devnet/status.json          # phase, desired and applied revision, last error
 sudo journalctl -u devnet-applier -f     # the applier and full Ansible output
 docker ps                                # the running containers

@@ -1,0 +1,100 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/ethpandaops/ethereum-devnets/internal/spec"
+)
+
+// runDown takes a network down for good: it destroys everything its infra/
+// created, then removes its directory from the repository in a commit. The
+// push of that commit removes its tooling from ArgoCD and stops deploys.
+// Like up it never pushes, and it is safe to rerun after a failure.
+func runDown(path, envFile string, d *spec.Defaults) error {
+	p, err := newPrompter()
+	if err != nil {
+		return err
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	n, err := spec.Load(path, raw, d)
+	if err != nil {
+		return err
+	}
+	for _, t := range []string{"tofu", "git"} {
+		if _, err := exec.LookPath(t); err != nil {
+			return fmt.Errorf("%s is not installed; see docs/admins.md", t)
+		}
+	}
+	netDir := filepath.Dir(path)
+	step := func(s string) { fmt.Printf("\n== %s\n", s) }
+
+	step("Infrastructure")
+	t, err := newTofu(path, envFile)
+	if err != nil {
+		return err
+	}
+	planDir, err := os.MkdirTemp("", "devnetctl-plan-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(planDir)
+	plan := filepath.Join(planDir, "plan")
+	changed, err := t.plan(plan, "-destroy")
+	if err != nil {
+		return err
+	}
+	if changed {
+		// The plan holds the nodes' secrets: read it in memory, print names only.
+		out, err := t.output("show", "-json", plan)
+		if err != nil {
+			return err
+		}
+		_, _, destroy, err := planSummary(out)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("DESTROYS %d:\n  %s\n", len(destroy), strings.Join(destroy, "\n  "))
+		a, err := p.ask(fmt.Sprintf("This deletes %s's servers and DNS records; its chain is gone for good. Type the network name to go on", n.Name), "")
+		if err != nil {
+			return err
+		}
+		if a != n.Name {
+			return errors.New("stopped before destroying; nothing changed")
+		}
+		if err := t.run("apply", "-input=false", plan); err != nil {
+			return err
+		}
+	} else {
+		fmt.Println("Nothing left to destroy.")
+	}
+
+	step("Remove from the repository")
+	fmt.Printf("Removes %s/ in a commit. Git history keeps it.\n", netDir)
+	if ok, err := p.confirm("Remove and commit?"); err != nil || !ok {
+		return errors.Join(err, errors.New("infrastructure destroyed, directory kept; rerun devnetctl down to remove it"))
+	}
+	for _, args := range [][]string{
+		{"rm", "-r", "-q", "--", netDir},
+		{"commit", "-q", "-m", n.Name + ": take the network down\n\nWritten by devnetctl down.", "--", netDir},
+	} {
+		cmd := exec.Command("git", args...)
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		if err := cmd.Run(); err != nil {
+			return err
+		}
+	}
+	// What git didn't track, such as infra/.terraform.
+	if err := os.RemoveAll(netDir); err != nil {
+		return err
+	}
+	fmt.Println("Committed. Push it to remove the network's tooling from ArgoCD: git push")
+	return nil
+}

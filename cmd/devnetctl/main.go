@@ -2,11 +2,14 @@
 //
 //	devnetctl new
 //	devnetctl up       -network <network>
+//	devnetctl down     -network <network>
 //
 // new creates a network from an existing one, asking for its name,
 // validators and forks, and up brings a network up to date: secrets,
-// infrastructure, genesis once, render and a commit. Both run the commands
-// below and ask before anything that creates, destroys or commits.
+// infrastructure, genesis once, render and a commit. down destroys a
+// network's infrastructure and removes its directory in a commit. They run
+// the commands below and ask before anything that creates, destroys or
+// commits.
 //
 //	devnetctl validate [-network <network>]...
 //	devnetctl render   [-network <network>]...
@@ -190,7 +193,7 @@ func main() {
 			usageExit()
 		}
 		cmd, args = cmd+"-"+args[0], args[1:]
-	case "validate", "render", "up", "genesis", "keygen", "bundle", "publish":
+	case "validate", "render", "up", "down", "genesis", "keygen", "bundle", "publish":
 	default:
 		usageExit()
 	}
@@ -205,7 +208,7 @@ func main() {
 	if base == "genesis" || base == "up" {
 		fs.DurationVar(delay, "delay", *delay, "time from now until genesis")
 	}
-	if base == "infra" || base == "up" {
+	if base == "infra" || base == "up" || base == "down" {
 		fs.StringVar(envFile, "env-file", *envFile, "credentials file, mode 0600")
 	}
 	if base == "bundle" || base == "keygen" || base == "sync" {
@@ -259,6 +262,8 @@ func run(cmd, path string, d *spec.Defaults, delay time.Duration, envFile string
 		return runGenesis(n, d, path, dir, delay)
 	case "up":
 		return runUp(path, envFile, d, delay)
+	case "down":
+		return runDown(path, envFile, d)
 	case "keygen":
 		return runKeygen(n, path, bo.out)
 	case "sync-pull", "sync-push":

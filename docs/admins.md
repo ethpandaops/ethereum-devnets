@@ -97,7 +97,7 @@ To skip the prompts, install `1password-cli`, turn on Settings > Developer >
 Integrate with 1Password CLI in the app, and run through `infra/admin.env`:
 
 ```bash
-op run --env-file infra/admin.env -- go run ./cmd/devnetctl up -network pilot-devnet-0
+op run --env-file infra/admin.env -- go run ./cmd/devnetctl up -network pilot-devnet-1
 ```
 
 Once you approve `op` with Touch ID, anything run in that terminal session can

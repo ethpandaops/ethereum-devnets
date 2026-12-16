@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       network:
-        description: "One network.yaml, such as networks/pilot/devnet-0/network.yaml; empty deploys every network"
+        description: "One network.yaml, such as networks/pilot/devnet-1/network.yaml; empty deploys every network"
         required: false
 
 permissions:

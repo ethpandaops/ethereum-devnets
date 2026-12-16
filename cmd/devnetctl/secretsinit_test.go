@@ -19,7 +19,7 @@ func TestNetworkSecretsBuilderKeysAreNew(t *testing.T) {
 		"secret_buildoor_builder_mnemonic": srcMnemonic,
 		"secret_buildoor_wallet_privkey":   srcWallet,
 	}
-	out, copied, err := networkSecrets("../../networks/pilot/devnet-0/network.yaml", src)
+	out, copied, err := networkSecrets("../../networks/pilot/devnet-1/network.yaml", src)
 	if err != nil {
 		t.Fatal(err)
 	}

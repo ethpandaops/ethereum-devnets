@@ -10,7 +10,7 @@ import (
 )
 
 // networkList is the -network flag: a network's name, such as
-// pilot-devnet-0, its directory, or its network.yaml. It may be repeated.
+// pilot-devnet-1, its directory, or its network.yaml. It may be repeated.
 type networkList []string
 
 func (l *networkList) String() string     { return strings.Join(*l, ",") }
@@ -22,7 +22,7 @@ func (l *networkList) Set(v string) error { *l = append(*l, v); return nil }
 // returns the network.yaml paths and the remaining arguments.
 func parseNetworkArgs(fs *flag.FlagSet, args []string, many bool) (paths, rest []string, err error) {
 	var networks networkList
-	fs.Var(&networks, "network", "network name (such as pilot-devnet-0), directory or network.yaml")
+	fs.Var(&networks, "network", "network name (such as pilot-devnet-1), directory or network.yaml")
 	for {
 		if err := fs.Parse(args); err != nil {
 			return nil, nil, err
@@ -47,7 +47,7 @@ func parseNetworkArgs(fs *flag.FlagSet, args []string, many bool) (paths, rest [
 		}
 		return paths, rest, err
 	case len(networks) == 0:
-		return nil, nil, errors.New("-network is required, such as -network pilot-devnet-0")
+		return nil, nil, errors.New("-network is required, such as -network pilot-devnet-1")
 	case len(networks) > 1 && !many:
 		return nil, nil, errors.New("-network takes one network here")
 	}
