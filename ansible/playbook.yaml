@@ -210,7 +210,7 @@
   hosts: silver
   roles:
     - role: ethpandaops.general.lighthouse
-      when: lighthouse_validator_enabled | default(false) | bool
+      when: (lighthouse_validator_enabled | default(false) | bool) and (silver_lighthouse_validator_enabled | bool)
       vars:
         lighthouse_enabled: false
         lighthouse_beacon_endpoint: "http://{{ silver_container_name }}:{{ ethereum_node_cl_ports_http_beacon }}"
@@ -220,8 +220,12 @@
         lighthouse_validator_container_name: validator
         lighthouse_validator_container_image: "{{ default_ethereum_client_images.lighthouse }}"
         lighthouse_validator_container_networks: "{{ docker_networks_shared }}"
-        lighthouse_validator_container_volumes: "{{ silver_lighthouse_validator_container_volumes }}"
-        lighthouse_validator_container_command_extra_args: "{{ silver_lighthouse_validator_container_command_extra_args }}"
+        lighthouse_validator_container_volumes:
+          - "{{ silver_lighthouse_validator_datadir }}:/validator-data"
+          - "{{ eth_testnet_config_dir }}:/network-config:ro"
+        lighthouse_validator_container_command_extra_args:
+          - --testnet-dir=/network-config
+          - --graffiti={{ inventory_hostname }}
         lighthouse_container_pull: true
 
 # ePBS builders: buildoor-* nodes. They run the clients like
