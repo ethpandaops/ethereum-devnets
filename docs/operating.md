@@ -102,9 +102,17 @@ do it in two pushes:
 
 2. Wait until the donor's `status.json` shows the new revision as `applied`
    with phase `idle` (see [Every change follows one loop](#every-change-follows-one-loop)),
-   then two more epochs.
+   then two more epochs. `devnetctl status -network <network>` shows it. A
+   donor shown as silent or unreachable hasn't dropped the keys yet: wait
+   until it has applied the revision.
 3. Remove it from `unassigned`, add it to the recipient's `validators`, and
    push again.
+
+A node whose range changes stops the client that holds its keys, removes
+them, waits two epochs, then loads its new range. So the donor's remaining
+validators miss about 13 minutes of duties, and on Teku, Nimbus and
+Grandine, which sign in the beacon node, that node's beacon node stops for
+as long.
 
 Record a range handed to someone outside the team as
 `{ range: ..., reason: external, holder: <who>, note: <when and why> }`.
@@ -152,6 +160,18 @@ shipping: {metrics: false, logs: false, xatu: false}
 
 Turning logs or xatu off removes the Vector or xatu-sentry container on the
 next apply; turning it back on starts it again.
+
+To check what arrives, query both stores with the `panda` CLI, after
+`panda auth login`. Metrics carry a `network`
+label and `instance` named `<network>-<node>`; log rows carry
+`ResourceAttributes['network']` and `['host.name']`:
+
+```bash
+panda prometheus query devnets 'count by (instance) (up{network="pilot-devnet-0"})'
+panda clickhouse query clickhouse-raw "SELECT ResourceAttributes['host.name'] AS node, count()
+  FROM external.otel_logs WHERE Timestamp > now() - INTERVAL 15 MINUTE
+  AND ResourceAttributes['network'] = 'pilot-devnet-0' GROUP BY node"
+```
 
 ## Change Ansible settings for one network
 

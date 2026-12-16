@@ -193,7 +193,7 @@ A review of every role the node playbook reaches found seven places where today'
 - Both fetched values are tagged `!unsafe` in the inventory, as a lookup's result is, so Ansible never evaluates text from outside as Jinja on a root shell. Render also rejects any roster entry that isn't a valid GitHub handle.
 - Validator key sources pointed at `files/validator_keys` next to the inventory on the controller. They now read from `validator_keys_local_dir`, which render points at the node's decrypted secrets.
 - `ethereum_inventory_web` builds a page from every host's facts. It leaves the node playbook; the deploy job publishes the inventory and validator ranges instead.
-- `validator_keys_reshuffle` needs every host paused in one play. The playbook refuses it; moves go through the rollout's two phases below.
+- `validator_keys_reshuffle` assumed every host pauses in one play. Each node now runs it alone: a node whose range changed stops its client, removes its keys, waits two epochs and loads its new range, and the rollout's two phases below order donors before recipients. Outside reshuffle mode the role never replaced keys once a client had some, which the pilot's move test caught.
 - `bootstrap_server` sets `become: true`, which needs sudo. The applier already runs as root, so the inventory sets `ansible_become: false`.
 
 `devnetctl check-roles` keeps it that way. It follows every role the playbook reaches in the pinned collection, including those pulled in by `include_role`, and fails on any `url` or `pipe` lookup that render doesn't resolve, and on any role chosen by a variable, which it can't follow. The collection bump workflow runs it, so a new lookup in the collection stops at the PR instead of running on every node.
@@ -376,10 +376,10 @@ An agent working in this repo needs the same three things a new teammate does. `
 - [x] Generate genesis and the bootnode ENRs and enodes with `devnetctl genesis`, which `devnetctl up` runs before nodes need them
 - [x] Write the `ansible/` playbook from the existing roles, and the cloud-init template and retrying bootstrap service, on stock Debian 13 for both clouds and both architectures
 - [x] Ship the playbook in signed bundles that each node's applier pulls, with per-network overrides in `networks/<family>/<name>/ansible/`
-- [ ] Test a live OS change (an sshd drop-in) on the pilot
+- [x] Test a live OS change (an sshd drop-in) on the pilot: every node reloaded sshd with no reboot, and SSH sessions held open across the rollout never dropped
 - [x] Add `requirements.lock.yaml` and the collection bump workflow
 - [ ] Roll a collection bump to the pilot through the workflow
-- [ ] Test retries and the rollout pause on the pilot by failing an apt mirror and pushing a deliberately broken change
+- [x] Test retries on the pilot by failing an apt mirror and pushing a deliberately broken change: both healed without SSH, but with no canaries the broken change reached every node within a minute
 - [x] Create the three R2 buckets by hand, keep their tokens out of Terraform state, and build `devnetctl infra` and `devnetctl up` for admin-run applies
 - [x] Build the self-updating applier and render per-node vars in CI, on the pilot devnet with one node per client pair
 - [x] Have the applier write `status.json` and textfile metrics, and gate upgradoor through `devnet-applier busy` and `devnet-applier check`
@@ -387,12 +387,12 @@ An agent working in this repo needs the same three things a new teammate does. `
 - [x] Run secret-handling CI on the two dedicated runners, restricted to this repo
 - [x] Add per-node secret delivery and keygen with per-key passwords
 - [x] List validator ranges explicitly per node, validate them, and ship each node's keys as its own `validators.age`, checked with a 50,000-key node
-- [ ] Test a two-phase validator move on the pilot, including a silent donor
+- [x] Test a two-phase validator move on the pilot, including a silent donor: the move waited while the donor was silent, but once back it kept every key until `validator_keys` ran in reshuffle mode; after that no key ran on two nodes and none was slashed
 - [x] Move every secret off client command lines to file options, and add the Vector redaction and the leak canary
 - [x] Alert on any shipped `leakcanary-` line ([platform#5353](https://github.com/ethpandaops/platform/pull/5353))
 - [x] Add the core and platform ArgoCD generators, with classic-key exceptions for the files their sidecars decrypt, and deploy the pilot's tooling through them
 - [x] Add platform's generator for this repo's `ingress.sops.yaml` files, so pilot nodes can log in to Loki and VictoriaMetrics
-- [ ] Confirm the pilot's metrics and logs arrive in VictoriaMetrics and Loki
+- [x] Confirm the pilot's metrics and logs arrive: metrics in VictoriaMetrics from every node, bootnodes once they wrote to the right endpoint, and container logs in ClickHouse's `external.otel_logs` through the OTLP gateway, which sends nothing to Loki
 - [ ] Run a 100-node scale test with metrics, logs and xatu shipping off, and record time from VM creation to running containers, time to full peering, and upgrade rollout time; add a Packer image only if boot time or boot failures call for it. A 1,000-node test costs too much for now; the design still targets 1,000 nodes
 - [ ] Launch the next real devnet from this repo
 
@@ -404,6 +404,8 @@ Follow-ups that came out of the pilot:
 - [x] Set `upgradoor_agent_status_files` once upgradoor releases status-file forwarding, so its UI shows the applier's phase
 - [ ] Teach cartographoor to read this repo ([cartographoor#128](https://github.com/ethpandaops/cartographoor/pull/128), in review)
 - [ ] Make the repo public after the guardrails are in place
+- [ ] Build `devnetctl rollout` and `rollout.yaml`, so a broken change stops at the canaries; until then `devnetctl bundle` points every node at each revision at once
+- [ ] Hold a move's recipients in the pointer until every donor reports the revision applied, so a silent donor stalls the move without relying on the operator's check
 
 The pilot serves `/api/v1/nodes/validator-ranges`, which cartographoor reads. The node inventory endpoint that template-devnets also publishes is left out, because nothing reads it.
 
