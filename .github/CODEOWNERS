@@ -1,16 +1,16 @@
-# Changes here need a review from ethPandaOps core once master's branch
+# Changes here need a review from an admin once master's branch
 # protection requires code owner reviews. These files decide what runs with
 # the deploy environment's secrets, who can decrypt the networks' secrets,
 # and which leaks the checks ignore.
 
 # A workflow merged to master runs on the dedicated runners and can print
 # the deploy environment's secrets.
-/.github/                @ethpandaops/core
+/.github/                @skylenet
 
 # Adding a recipient gives someone every network's secrets.
-/.sops.yaml              @ethpandaops/core
+/.sops.yaml              @skylenet
 
 # An allowed finding or a skipped hook lets a secret through unnoticed.
-/.gitleaks.toml          @ethpandaops/core
-/.gitleaksignore         @ethpandaops/core
-/.githooks/              @ethpandaops/core
+/.gitleaks.toml          @skylenet
+/.gitleaksignore         @skylenet
+/.githooks/              @skylenet
