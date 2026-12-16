@@ -16,8 +16,8 @@ func TestForkEpochs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// altair bellatrix capella deneb electra fulu gloas heze
-	want := []string{"0", "0", "0", "0", "5", "5", "10", farFuture}
+	// altair bellatrix capella deneb electra fulu gloas heze pq
+	want := []string{"0", "0", "0", "0", "5", "5", "10", farFuture, farFuture}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
