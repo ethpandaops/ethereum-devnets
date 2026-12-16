@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"sort"
@@ -112,9 +113,33 @@ func (c *Client) List(ctx context.Context, prefix string) ([]Object, error) {
 	}
 }
 
+// retryDelay is the wait before the first retry; each later one doubles it.
+var retryDelay = time.Second
+
 // do sends a signed request for key, or for the bucket itself when key is
-// empty.
+// empty. R2 returns an occasional 500, which shouldn't fail a whole deploy,
+// so a network error, 429 or 5xx is retried up to 4 times with jittered
+// backoff, about 15 seconds in all. Every request here is idempotent.
 func (c *Client) do(ctx context.Context, method, key string, query url.Values, body []byte) (*http.Response, error) {
+	for attempt := 0; ; attempt++ {
+		resp, err := c.send(ctx, method, key, query, body)
+		transient := err != nil || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500
+		if !transient || attempt == 4 || ctx.Err() != nil {
+			return resp, err
+		}
+		if resp != nil {
+			resp.Body.Close()
+		}
+		d := retryDelay << attempt
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(d/2 + rand.N(d)):
+		}
+	}
+}
+
+func (c *Client) send(ctx context.Context, method, key string, query url.Values, body []byte) (*http.Response, error) {
 	u, err := url.Parse(strings.TrimRight(c.Endpoint, "/"))
 	if err != nil {
 		return nil, err
