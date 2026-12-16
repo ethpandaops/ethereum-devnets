@@ -1,0 +1,3 @@
+# Temporary: fails this node's run in its first play, before anything
+# changes, to test that a fix ends the applier's backoff. Remove it.
+validator_keys_reshuffle: true
