@@ -73,6 +73,13 @@ type Genesis struct {
 	GasLimit     int64  `yaml:"gas_limit"`
 	BalanceTiers string `yaml:"balance_tiers"`
 	ChainID      uint64 `yaml:"chain_id"`
+	PQ           *PQ    `yaml:"pq"`
+}
+
+// PQ holds the ranges a pq network's leanXMSS and VRF keys are built over.
+type PQ struct {
+	XMSSLeaves string `yaml:"xmss_leaves"`
+	VRFSlots   string `yaml:"vrf_slots"`
 }
 
 type Bootnodes struct {
@@ -295,6 +302,12 @@ func (n *Network) check(path string, d *Defaults) []string {
 	}
 	if (n.NodeDefaults.Regions != nil || n.NodeDefaults.Size != "") && n.NodeDefaults.Cloud == "" {
 		add("node_defaults: regions and size are per cloud; set node_defaults.cloud")
+	}
+	if _, ok := n.Genesis.Forks["pq"]; ok && n.Genesis.PQ == nil {
+		add("genesis.pq: a network with the pq fork needs xmss_leaves and vrf_slots")
+	}
+	if _, ok := n.Genesis.Forks["pq"]; !ok && n.Genesis.PQ != nil {
+		add("genesis.pq: set only with the pq fork in genesis.forks")
 	}
 	checkRegions("node_defaults", n.NodeDefaults.Cloud, n.NodeDefaults.Regions)
 	checkRegions("bootnodes", n.Bootnodes.Cloud, n.Bootnodes.Regions)
