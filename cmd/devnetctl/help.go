@@ -57,13 +57,13 @@ Examples:
   devnetctl up -network pilot-devnet-1
   devnetctl up -network pilot-devnet-1 && git push`},
 		{"down", "down -network <network> [-env-file path]",
-			"Destroy a network's servers and DNS records and remove its directory",
+			"Destroy a network's servers and DNS records and archive its directory",
 			`Plans an OpenTofu destroy of everything the network's infra/ created and
-lists it; you type the network's name to go on. Then it removes the network's
-directory with git rm and commits, after asking. Pushing that commit removes
-the network's tooling from ArgoCD and stops deploys to it. Git history keeps
-the directory. The network's objects in the R2 buckets and its emptied
-OpenTofu state stay. Rerun it after a failure: it skips what is done.
+lists it; you type the network's name to go on. Then it moves the network's
+directory to networks-archive/<family>/<name>/, without its *.sops.yaml
+secrets, and commits, after asking. Pushing that commit removes the network's
+tooling from ArgoCD and stops deploys to it. The network's objects in the R2
+buckets and its emptied OpenTofu state stay. Rerun it after a failure: it skips what is done.
 
 Example:
   devnetctl down -network <network> && git push`},

@@ -50,11 +50,13 @@ devnetctl down -network <network> && git push
 ```
 
 `down` lists every server and DNS record the destroy removes and asks you to
-type the network's name. It then removes the network's directory in a commit,
-and the push takes its tooling out of ArgoCD. Git history keeps the
-directory: `git log --diff-filter=D -- networks/<family>/<name>` finds the
-commit that removed it. The network's bucket objects and its empty OpenTofu
-state stay behind.
+type the network's name. It then moves the network's directory to
+`networks-archive/<family>/<name>/` in a commit, and the push takes its
+tooling out of ArgoCD. The archive keeps everything but the `*.sops.yaml`
+secrets, so you can look up how a past network was set up: its
+`network.yaml`, overrides, genesis and rendered configs. Nothing deploys,
+renders or validates it, and `new` never reuses an archived network's name.
+The network's bucket objects and its empty OpenTofu state stay behind.
 
 ## Add or remove nodes
 

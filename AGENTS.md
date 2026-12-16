@@ -41,6 +41,8 @@ holds the rules.
   render` writes them, and CI fails when they differ from a fresh render.
   After changing anything they come from, run `go run ./cmd/devnetctl
   render` and commit the result with the change.
+- Never edit `networks-archive/`: `devnetctl down` moves a network there,
+  without its secrets, as a record of how it was set up. Nothing deploys it.
 - Genesis (`config/network-config/`) is generated once. Regenerating it after
   launch forks the network off its own nodes.
 - A change to the shared `ansible/`, `defaults/` or `cmd/devnet-applier`

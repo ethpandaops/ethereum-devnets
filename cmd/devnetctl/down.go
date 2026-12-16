@@ -90,25 +90,43 @@ func runDown(path, envFile string, d *spec.Defaults) error {
 		fmt.Printf("Removed %s/; it was never committed.\n", netDir)
 		return nil
 	}
-	fmt.Printf("Removes %s/ in a commit. Git history keeps it.\n", netDir)
-	if ok, err := p.confirm("Remove and commit?"); err != nil || !ok {
-		return errors.Join(err, errors.New("infrastructure destroyed, directory kept; rerun devnetctl down to remove it"))
+	// Everything globs networks/*/*, so an archived network is never
+	// validated, rendered, deployed or picked up by ArgoCD. Its secrets stay
+	// behind in git history: nothing reads them, and key rotations would
+	// otherwise have to re-encrypt them.
+	archDir := filepath.Join(archiveDir, filepath.Base(filepath.Dir(netDir)), filepath.Base(netDir))
+	if exists(archDir) {
+		return fmt.Errorf("%s already exists; move or remove it, then rerun devnetctl down", archDir)
 	}
-	for _, args := range [][]string{
-		{"rm", "-r", "-q", "--", netDir},
-		{"commit", "-q", "-m", n.Name + ": take the network down\n\nWritten by devnetctl down.", "--", netDir},
-	} {
+	fmt.Printf("Moves %s/ to %s/ in a commit, without its *.sops.yaml secrets.\n", netDir, archDir)
+	if ok, err := p.confirm("Archive and commit?"); err != nil || !ok {
+		return errors.Join(err, errors.New("infrastructure destroyed, directory kept; rerun devnetctl down to archive it"))
+	}
+	if err := os.MkdirAll(filepath.Dir(archDir), 0o755); err != nil {
+		return err
+	}
+	git := func(args ...string) error {
 		cmd := exec.Command("git", args...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		if err := cmd.Run(); err != nil {
-			return err
-		}
+		return cmd.Run()
+	}
+	if err := git("mv", "--", netDir, archDir); err != nil {
+		return err
+	}
+	if err := git("rm", "-q", "-f", "--ignore-unmatch", "--", filepath.Join(archDir, "*.sops.yaml")); err != nil {
+		return err
+	}
+	if err := git("commit", "-q", "-m", n.Name+": take the network down\n\nArchived to "+archDir+" by devnetctl down.", "--", netDir, archDir); err != nil {
+		return err
 	}
 	// What git didn't track, such as infra/.terraform.
-	if err := os.RemoveAll(netDir); err != nil {
+	if err := git("clean", "-fdxq", "--", archDir); err != nil {
 		return err
 	}
 	os.Remove(filepath.Dir(netDir)) // the family's directory, if now empty
 	fmt.Println("Committed. Push it to remove the network's tooling from ArgoCD: git push")
 	return nil
 }
+
+// archiveDir keeps the directories of networks taken down, for reference.
+const archiveDir = "networks-archive"

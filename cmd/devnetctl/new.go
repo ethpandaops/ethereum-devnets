@@ -88,6 +88,10 @@ func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
 		if err == nil && exists(destDir) {
 			err = fmt.Errorf("%s already exists", destDir)
 		}
+		// Its DNS names and bucket objects would mix with the past network's.
+		if a := filepath.Join(archiveDir, family, short); err == nil && exists(a) {
+			err = fmt.Errorf("%s was a past network, archived in %s; pick another name", name, a)
+		}
 		if err == nil {
 			break
 		}
@@ -276,10 +280,13 @@ func networkKey(path string) (string, int) {
 	return filepath.Join(filepath.Dir(dir), short[:i+1]), num
 }
 
-// nextDevnet is devnet-<n> one past the family's highest.
+// nextDevnet is devnet-<n> one past the family's highest, archived ones
+// included, so a new network never reuses a past one's name.
 func nextDevnet(family string) string {
 	next := 0
 	dirs, _ := filepath.Glob(filepath.Join("networks", family, "devnet-*", "network.yaml"))
+	archived, _ := filepath.Glob(filepath.Join(archiveDir, family, "devnet-*", "network.yaml"))
+	dirs = append(dirs, archived...)
 	for _, d := range dirs {
 		if _, num := networkKey(d); num+1 > next {
 			next = num + 1
