@@ -82,4 +82,4 @@ images:
   lodestar: ethpandaops/lodestar:orb-devnet-0
   silver: ethpandaops/silver:orb-devnet-0
   geth: ethpandaops/geth:hegota-devnet-0
-  ethereum_genesis_generator: ethpandaops/ethereum-genesis-generator:pq-orb
+  ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:pq-orb
