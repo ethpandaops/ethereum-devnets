@@ -67,11 +67,11 @@ func runInit(envFile string) error {
 	ready := true
 	fmt.Println("== Tools")
 	for _, t := range []struct{ name, install string }{
-		{"git", "brew install git"},
-		{"sops", "brew install sops (3.12.1 or later)"},
-		{"tofu", "brew install opentofu"},
+		{"git", "brew bundle (Brewfile)"},
+		{"sops", "brew bundle (Brewfile); SOPS 3.12.1 or later"},
+		{"tofu", "brew bundle (Brewfile)"},
 		{"docker", "install Docker Desktop or OrbStack; only genesis needs it"},
-		{"gitleaks", "brew install gitleaks; the pre-commit hook runs it"},
+		{"gitleaks", "brew bundle (Brewfile); the pre-commit hook runs gitleaks"},
 	} {
 		if _, err := exec.LookPath(t.name); err != nil {
 			fmt.Printf("  missing  %s: %s\n", t.name, t.install)

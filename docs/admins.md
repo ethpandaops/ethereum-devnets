@@ -18,8 +18,11 @@ Never export these in your shell profile or put them in a `.envrc`.
 
 ## Tools
 
+The repository's `Brewfile` lists every tool, the 1Password CLI included:
+
 ```bash
-brew install go opentofu age sops
+brew bundle          # install what's missing
+brew bundle check    # list what's missing, install nothing
 ```
 
 Go must be 1.27 or later, as `go.mod` requires, and OpenTofu 1.13.x, as each
@@ -84,8 +87,8 @@ asks for each credential it lacks, copied from the 1Password app. It then
 tests every credential against its service, so an expired or mis-scoped token
 fails here instead of halfway through a plan, and offers to replace one that
 fails. It also points git at `.githooks`, whose pre-commit hook
-runs gitleaks on every commit, so install gitleaks first (`brew install
-gitleaks`). If the hook flags a test fixture rather than a real secret, add a
+runs gitleaks on every commit, so install gitleaks first (`brew
+bundle`). If the hook flags a test fixture rather than a real secret, add a
 `gitleaks:allow` comment on that line. Rerun it whenever a token expires. If a clipboard history tool such as
 Raycast or Alfred is running, exclude 1Password from it.
 

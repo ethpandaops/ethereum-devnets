@@ -1,0 +1,7 @@
+brew "go"
+brew "opentofu"
+brew "age"
+brew "sops"
+brew "gitleaks"
+brew "git"
+cask "1password-cli"
