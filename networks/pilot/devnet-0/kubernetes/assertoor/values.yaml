@@ -57,6 +57,7 @@ assertoor:
             - lighthouse-geth-1
             - lighthouse-geth-2
             - lighthouse-geth-3
+            - lighthouse-geth-4
             - lodestar-reth-1
             - prysm-nethermind-1
             - teku-besu-1

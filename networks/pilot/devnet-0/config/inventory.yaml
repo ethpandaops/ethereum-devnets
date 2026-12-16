@@ -431,8 +431,9 @@ all:
                     cloud_region: blr1
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: false
-                    ethereum_node_cl_validator_enabled: false
+                    ethereum_node_cl_validator_enabled: true
                     ipv6: 2400:6180:100:d0:0:1:e781:f001
+                    validator_keys_expected_range: 975-1000
                     validator_keys_local_dir: /var/lib/devnet/validator_keys
         lodestar:
             children:
