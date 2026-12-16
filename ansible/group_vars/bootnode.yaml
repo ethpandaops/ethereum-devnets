@@ -123,7 +123,9 @@ geth_container_command_extra_args:
     }}
 
 # role: ethpandaops.general.prometheus
-prometheus_remote_push_url: https://victoriametrics.ethdevops.io/insert/0/prometheus/api/v1/write
+# Bootnodes run only bootnodoor, which has no metrics endpoint, so they ship
+# Prometheus's and node_exporter's metrics, to the same place as every node.
+prometheus_remote_push_url: https://victoriametrics-public.analytics.production.platform.ethpandaops.io/insert/1/prometheus
 prometheus_remote_write_username: "{{ ethereum_network_name }}"
 prometheus_remote_write_password: "{{ secret_prometheus_remote_write.password }}"
 prometheus_config: |
@@ -136,9 +138,6 @@ prometheus_config: |
       ip_address: "{{ ansible_host }}"
       network: "{{ ethereum_network_name }}"
       testnet: "{{ ethereum_network_name }}"
-      execution_client: "{{ ethereum_node_el }}"
-      consensus_client: "{{ ethereum_node_cl }}"
-      supernode: "{{ ethereum_node_cl_supernode_enabled | bool | default(false) }}"
   {% if devnet_remote_write_enabled | bool %}
   remote_write:
     - queue_config:
@@ -164,17 +163,5 @@ prometheus_config: |
       metrics_path: "/metrics"
       static_configs:
         - targets: ["172.17.0.1:9100"]
-          labels:
-            instance: "{{ inventory_hostname }}"
-    - job_name: "exporter"
-      metrics_path: "/metrics"
-      static_configs:
-        - targets: ["ethereum-metrics-exporter:9090"]
-          labels:
-            instance: "{{ inventory_hostname }}"
-    - job_name: "consensus_node"
-      metrics_path: "/metrics"
-      static_configs:
-        - targets: ["{{ vars[ethereum_node_cl + '_container_name'] }}:{{ ethereum_node_cl_ports_metrics }}"]
           labels:
             instance: "{{ inventory_hostname }}"
