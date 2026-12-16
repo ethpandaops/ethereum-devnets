@@ -128,13 +128,18 @@ func main() {
 		fs.StringVar(&o.identity, "i", "", "SSH identity file; default: your SSH agent and config")
 		fs.IntVar(&o.parallel, "parallel", 64, "nodes to read at once")
 		fs.BoolVar(&o.json, "json", false, "print JSON instead of a table")
+		fs.BoolVar(&o.watch, "watch", false, "redraw every -interval until Ctrl-C")
+		fs.DurationVar(&o.interval, "interval", 15*time.Second, "how often -watch redraws")
 		paths, rest, err := parseNetworkArgs(fs, args, true)
 		if err == nil && len(rest) > 0 {
 			err = unexpected(rest)
 		}
 		exitOn(err)
 		d, err := spec.LoadDefaults()
-		if err == nil {
+		switch {
+		case err == nil && o.watch:
+			err = watchStatus(paths, d, o, os.Stdout)
+		case err == nil:
 			err = runStatus(paths, d, o, os.Stdout)
 		}
 		exitOn(err)

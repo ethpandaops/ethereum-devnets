@@ -258,6 +258,7 @@ func step(ctx context.Context, c *config) (time.Duration, string, error) {
 			s.Attempt = 0
 		}
 		s.Phase, s.Desired, s.Task, s.Error, s.NextRetry = phaseApplying, rev, "", "", time.Time{}
+		s.TaskNumber, s.TaskTotal = 0, s.LastRunTasks
 		s.StartedAt = time.Now().UTC().Truncate(time.Second)
 	})
 	stop := heartbeat()
@@ -270,6 +271,10 @@ func step(ctx context.Context, c *config) (time.Duration, string, error) {
 	log.Printf("applied revision %s", rev)
 	updateStatus(func(s *status) {
 		s.Phase, s.Applied, s.Task, s.Attempt, s.Error = phaseIdle, rev, "", 0, ""
+		if s.TaskNumber > 0 {
+			s.LastRunTasks = s.TaskNumber
+		}
+		s.TaskNumber, s.TaskTotal = 0, 0
 		s.LastSuccess = time.Now().UTC().Truncate(time.Second)
 	})
 	return idle, "", nil

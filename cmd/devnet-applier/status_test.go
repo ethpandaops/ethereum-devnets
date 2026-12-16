@@ -32,6 +32,10 @@ func TestTaskWriter(t *testing.T) {
 	if current.Task != "ethpandaops.general.lighthouse : Run [beacon] container" {
 		t.Errorf("task %q", current.Task)
 	}
+	// Two tasks and a handler started; the error line quoting "TASK [" didn't.
+	if current.TaskNumber != 3 {
+		t.Errorf("task number %d, want 3", current.TaskNumber)
+	}
 }
 
 func TestMetrics(t *testing.T) {

@@ -50,13 +50,21 @@ type status struct {
 	Applied string `json:"applied,omitempty"`
 	// Task is the Ansible task running, or, once failed, the last one that
 	// started, which is the one that failed.
-	Task        string    `json:"task,omitempty"`
-	Error       string    `json:"error,omitempty"`
-	Attempt     int       `json:"attempt"`
-	NextRetry   time.Time `json:"next_retry,omitzero"`
-	StartedAt   time.Time `json:"started_at,omitzero"`
-	LastSuccess time.Time `json:"last_success,omitzero"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	Task string `json:"task,omitempty"`
+	// TaskNumber counts the tasks this run has started, Task included;
+	// TaskTotal is how many the last successful run started, an estimate of
+	// this run's total, since conditionals and loops vary it a little. Both
+	// are zero when no run has its numbers.
+	TaskNumber int `json:"task_number,omitempty"`
+	TaskTotal  int `json:"task_total,omitempty"`
+	// LastRunTasks is TaskTotal for the next run.
+	LastRunTasks int       `json:"last_run_tasks,omitempty"`
+	Error        string    `json:"error,omitempty"`
+	Attempt      int       `json:"attempt"`
+	NextRetry    time.Time `json:"next_retry,omitzero"`
+	StartedAt    time.Time `json:"started_at,omitzero"`
+	LastSuccess  time.Time `json:"last_success,omitzero"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 var (
@@ -224,7 +232,7 @@ func (w *taskWriter) Write(p []byte) (int, error) {
 			break
 		}
 		if name, ok := taskName(string(w.line[:i])); ok {
-			updateStatus(func(s *status) { s.Task = name })
+			updateStatus(func(s *status) { s.Task, s.TaskNumber = name, s.TaskNumber+1 })
 		}
 		w.line = w.line[i+1:]
 	}

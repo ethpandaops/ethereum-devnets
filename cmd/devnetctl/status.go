@@ -27,6 +27,8 @@ type statusOpts struct {
 	user, identity string
 	parallel       int
 	json           bool
+	watch          bool
+	interval       time.Duration
 }
 
 // nodeStatus is one node as status reports it: the applier's status.json,
@@ -42,6 +44,8 @@ type nodeStatus struct {
 	Desired   string    `json:"desired,omitempty"`
 	Attempt   int       `json:"attempt,omitempty"`
 	Task      string    `json:"task,omitempty"`
+	TaskNum   int       `json:"task_number,omitempty"`
+	TaskTotal int       `json:"task_total,omitempty"`
 	Error     string    `json:"error,omitempty"`
 	NextRetry time.Time `json:"next_retry,omitzero"`
 	UpdatedAt time.Time `json:"updated_at,omitzero"`
@@ -54,6 +58,20 @@ const silentAfter = 5 * time.Minute
 
 // statusScript prints the node's uptime, then its status.json if it has one.
 const statusScript = "cat /proc/uptime; cat /var/lib/devnet/status.json 2>/dev/null || true"
+
+// watchStatus redraws the status every o.interval until interrupted.
+func watchStatus(paths []string, d *spec.Defaults, o statusOpts, w io.Writer) error {
+	for {
+		var b bytes.Buffer
+		err := runStatus(paths, d, o, &b)
+		// Clear the screen and draw the new table at once, so it doesn't flicker.
+		fmt.Fprintf(w, "\033[H\033[2J%s  every %s, Ctrl-C to stop\n\n%s", time.Now().Format("15:04:05"), o.interval, b.String())
+		if err != nil {
+			fmt.Fprintln(w, err)
+		}
+		time.Sleep(o.interval)
+	}
+}
 
 // runStatus reports every node each network.yaml expects, read over SSH, so
 // it works with metrics and logs shipping off. It fails unless every node is
@@ -174,6 +192,8 @@ func readStatus(node, ip string, o statusOpts, now time.Time) nodeStatus {
 		Desired   string    `json:"desired"`
 		Applied   string    `json:"applied"`
 		Task      string    `json:"task"`
+		TaskNum   int       `json:"task_number"`
+		TaskTotal int       `json:"task_total"`
 		Error     string    `json:"error"`
 		Attempt   int       `json:"attempt"`
 		NextRetry time.Time `json:"next_retry"`
@@ -185,6 +205,7 @@ func readStatus(node, ip string, o statusOpts, now time.Time) nodeStatus {
 	}
 	s.State, s.Desired, s.Applied, s.Task, s.Error = st.Phase, st.Desired, st.Applied, st.Task, st.Error
 	s.Attempt, s.NextRetry, s.UpdatedAt = st.Attempt, st.NextRetry, st.UpdatedAt
+	s.TaskNum, s.TaskTotal = st.TaskNum, st.TaskTotal
 	if now.Sub(st.UpdatedAt) > silentAfter {
 		s.State = "silent"
 	}
@@ -231,7 +252,7 @@ func statusDetail(s nodeStatus, latest string) string {
 		parts = append(parts, fmt.Sprintf("attempt %d", s.Attempt))
 	}
 	if s.Task != "" {
-		parts = append(parts, "task: "+s.Task)
+		parts = append(parts, taskProgress(s)+s.Task)
 	}
 	if s.Error != "" && s.State != "unreachable" {
 		parts = append(parts, firstLine(s.Error))
@@ -243,6 +264,18 @@ func statusDetail(s nodeStatus, latest string) string {
 		parts = append(parts, "its pointer names "+s.Desired)
 	}
 	return strings.Join(parts, "; ")
+}
+
+// taskProgress is "task 120/413: ", or "task 120: " when the node has no
+// earlier successful run to estimate the total from, or this run went past it.
+func taskProgress(s nodeStatus) string {
+	switch {
+	case s.TaskNum > 0 && s.TaskTotal >= s.TaskNum:
+		return fmt.Sprintf("task %d/%d: ", s.TaskNum, s.TaskTotal)
+	case s.TaskNum > 0:
+		return fmt.Sprintf("task %d: ", s.TaskNum)
+	}
+	return "task: "
 }
 
 func firstLine(s string) string {
