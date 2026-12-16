@@ -106,6 +106,12 @@
           ClientAliveInterval 120
           ClientAliveCountMax 3
       notify: Reload sshd
+    # The cloud put its shared bootstrap key here at creation. The applier
+    # runs locally and root can't log in, so nothing needs it after that.
+    - name: Remove the cloud's bootstrap key from root
+      ansible.builtin.file:
+        path: /root/.ssh/authorized_keys
+        state: absent
     # Secrets reach containers as mounted files, never as flags, which show in
     # ps, docker inspect and upgradoor. A group's group_vars define
     # devnet_secret_file_<x>: {name, content}, so only its nodes get the secret.
