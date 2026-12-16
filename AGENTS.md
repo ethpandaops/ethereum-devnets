@@ -17,6 +17,16 @@ holds the rules.
   file, or an editor that saves `.decrypted~` copies, leaves one behind.
 - Admin credentials live in `~/.config/ethereum-devnets/admin.env`. Don't
   read it, and don't export its values in a shell you share with other tools.
+- A secret reaches a container as a mounted file, never a flag. Define
+  `devnet_secret_file_<x>: {name, content}` in the group's group_vars, which
+  the playbook writes to `{{ devnet_secret_files_dir }}/<name>`, and mount
+  it through the tool's file or `--config` option. Use an environment
+  variable only when the tool has no file option. `devnetctl validate`
+  fails when a command, entrypoint or `*_args` variable uses a secret,
+  directly or through other variables.
+- Every container's output on a node ships to ClickHouse after Vector masks
+  the node's secret values. Don't run throwaway containers on nodes that
+  print anything secret-shaped, fake or not.
 - Plaintext overrides in `networks/*/*/ansible/` and `kubernetes/*.yaml` must
   never hold a secret. `devnetctl validate` rejects the known secret
   variables in `ansible/` only; nothing checks `kubernetes/*.yaml`, where a

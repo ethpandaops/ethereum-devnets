@@ -138,16 +138,17 @@ Every node already runs Prometheus with remote write to VictoriaMetrics and Vect
 
 Today the applier writes `/var/lib/devnet/status.json` after every step: its phase (`starting`, `waiting`, `applying`, `rebooting`, `failed` or `idle`), the desired and applied revisions, the current task and attempt, the next retry, the last error, and when it last succeeded. It writes the same facts as metrics to `/var/lib/devnet/metrics/devnet_applier.prom`, which node_exporter's textfile collector exports. upgradoor reads them through two applier subcommands: `devnet-applier busy` holds off package upgrades and reboots while a run is in flight, and `devnet-applier check` marks the host unhealthy when the applier has failed. Both treat an unknown phase as busy or failed, and a run with no progress for 30 minutes stops counting as busy and makes `check` report the host unhealthy, so a dead applier can't block upgradoor forever.
 
-`devnetctl status` compares each node's applied revision with the desired one from the pointer and groups the result:
+`devnetctl status` reads every node's `status.json` over SSH, 64 at a time, so it works with shipping off. It lists every node the spec expects, the ones that need attention first, and exits non-zero until all are idle on the newest revision; `-watch` redraws it every 15 seconds:
 
 ```text
-bogota-devnet-3   os a41f9c2   containers 7d03e11
-  up to date    986
-  applying        9   (wave 3 of 4)
-  failed          2   prysm-nethermind-412, -733   (task: Restart sshd)
-  drifted         1   lighthouse-geth-055   (2 tasks would change)
-  silent          2   no report for 14 min
+pilot-devnet-0: 10 of 14 nodes idle on 20261216T120057Z-c4978e6
+NODE                        STATE     APPLIED                   DETAIL
+bootnode-1                  applying  20261216T115449Z-4ece981  task 212/413: ethpandaops.general.bootnodoor : Get ENODE record
+prysm-nimbusel-1            failed    20261216T115449Z-4ece981  attempt 2; task 31/413: ethpandaops.general.bootstrap : Update Repository cache; retry in 3m10s
+lighthouse-geth-1           idle      newest
 ```
+
+The task total is what the node's last successful run took, an estimate. Rollout waves and drift reporting aren't built; a fleet-wide view is the Grafana dashboard on the applier metrics, still to do.
 
 The same metrics drive a Grafana dashboard and an alert when a node fails or falls behind. Failures name the failing task; the full output is read on the node. A node that stops reporting counts as silent, not up to date. Dashboards, people, and AI agents all read this same data, and it replaces watching playbook output.
 
@@ -228,7 +229,7 @@ The bootstrap service retries until it succeeds: `Restart=on-failure` with a gro
 
 Ansible itself needs no PyPI or Galaxy. The applier installs Debian 13's own `ansible-core` package (2.19) with apt on its first run, and the playbook tarball carries every role and collection, installed by CI from `ansible/requirements.lock.yaml`. Shipping `ansible-core` as wheels with a `uv` binary was rejected: it needs separate builds for amd64 and arm64 and adds about 50 MB to every node's download, to avoid an apt mirror nodes already depend on. After that, the remaining internet dependencies are the Debian and Docker apt repos and the upgradoor release download, all inside the playbook, plus container registries for image pulls. All of them retry with backoff as described above, and none needs a person to restart anything. cloud-init writes `Acquire::Retries "10"` for apt, so a mirror that returns a 500 on one request costs a retry, not a failed run, and the playbook's own apt tasks retry ten times on top. Every failed bootstrap attempt sleeps a random 0 to 60 seconds before systemd restarts it, because systemd's backoff has no jitter, and the applier's retries are jittered too, so 1,000 nodes that failed together don't retry together. The playbook's apt tasks also wait on the dpkg lock, in case another apt process holds it during a fresh machine's first minutes.
 
-Until the applier's first run starts Prometheus, a stuck node reports nothing. `devnetctl status` knows every node the spec expects, so a node that never reported shows as `never reported (created 12 min ago)`, separate from nodes that went silent later. Bootstrap writes its progress to the journal and the serial console, so the cloud console shows the failing step without SSH, and it never prints a value from user data. Retrying forever also means a permanent error, such as a wrong pinned hash, loops forever; status names the step, and the fix is a new revision or a replaced node.
+Until the applier's first run starts Prometheus, a stuck node reports nothing. `devnetctl status` knows every node the spec expects, so a node that never reported shows as `bootstrapping` with its uptime, or `unreachable`, separate from `silent` nodes whose applier stopped updating. Bootstrap writes its progress to the journal and the serial console, so the cloud console shows the failing step without SSH, and it never prints a value from user data. Retrying forever also means a permanent error, such as a wrong pinned hash, loops forever; status names the step, and the fix is a new revision or a replaced node.
 
 ## Admins run OpenTofu from their laptops at first; CI never holds cloud tokens
 

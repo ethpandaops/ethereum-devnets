@@ -141,7 +141,8 @@ Nothing checks these files for secrets: reference a secret as a
 `<path:...>` placeholder, as the defaults do. For a change every network
 should get, edit `defaults/tooling/<chart>/values.yaml`.
 
-Nodes push metrics to VictoriaMetrics, container logs to Loki, and beacon
+Nodes push metrics to VictoriaMetrics, container logs to ClickHouse
+(`external.otel_logs` on clickhouse-raw, through the OTLP gateway), and beacon
 and engine API events to the network's xatu ingest, unless `network.yaml`
 turns one off, at launch or later:
 
@@ -186,6 +187,10 @@ first: not created, unreachable, bootstrapping, silent, or failed with the
 task that failed. It exits non-zero until every node is idle on the newest
 revision, so `devnetctl status -network pilot-devnet-0 && echo rolled out`
 works after a push. Add `-i <key>` if your SSH key isn't the default.
+A running node shows `task 120/413: <task>`, where 413 is how many tasks its
+last successful run took, so the total is an estimate. To follow a rollout,
+add `-watch`, which redraws every 15 seconds (`-interval` changes it) until
+Ctrl-C.
 
 Nodes are `<node>.<network>.ethpandaops.io`; their IPs are also in
 `config/infra.json`. SSH in as `devops`, which has passwordless sudo. Your
@@ -211,7 +216,7 @@ verifying or decrypting the bundle failed. The same
 state shows in upgradoor's UI as the host's busy and health checks, and as
 `devnet_applier_*` metrics.
 
-The Ansible output stays in the node's journal and is never shipped to Loki,
+The Ansible output stays in the node's journal and is never shipped,
 because it can contain secrets. Don't paste it anywhere without reading it
 first.
 
@@ -224,6 +229,12 @@ first.
   checking for a new revision and retries within a minute of the fix's
   deploy. To retry the same revision now, run
   `sudo systemctl restart devnet-applier` on it.
+- **The "Devnet shipped its leak canary unredacted" alert fires.** A node
+  shipped a log line holding its fake secret, so real secrets may have
+  shipped too. The alert names the network, node and container. Check that
+  the node's Vector runs the current `/data/vector/vector.toml`, fix the
+  cause, and rotate any secret that container could have logged. A test
+  container you start on a node ships its output as well.
 - **The check job fails with "Rendered files are out of date".** Run
   `devnetctl render` and commit what it changes.
 - **`up` or `infra plan` fails with 401.** A token expired. Run
