@@ -1,0 +1,51 @@
+# A small Hegota pilot, created with devnetctl new from pilot-devnet-0. Gloas
+# runs from genesis and Heze activates at epoch 20, as on hegota-devnet-0
+# (ethpandaops/hegota-devnets), with the same 200M gas limit and images.
+
+name: pilot-devnet-1
+genesis:
+  validators: 600
+  forks: {electra: 0, fulu: 0, gloas: 0, heze: 20}
+  gas_limit: 200000000
+bootnodes: {count: 2, regions: [ams3, nyc1]}
+node_defaults: {cloud: hetzner}
+# Every node by name. Adding or removing one never renames another; use
+# devnetctl nodes add/remove. Validator ranges are half-open: 0-100 is
+# validators 0 to 99. Every genesis validator is on exactly one node or in
+# unassigned.
+#
+# One node per consensus client, together covering every execution client
+# hegota-devnet-0 runs except ethlambda and silver, which this repo doesn't
+# support yet.
+nodes:
+  lighthouse-ethrex-1: {cloud: digitalocean, validators: [0-100]}
+  prysm-geth-1: {cloud: digitalocean, validators: [100-200]}
+  teku-besu-1: {validators: [200-300]}
+  lodestar-reth-1: {arch: arm64, regions: [fsn1], validators: [300-400]}
+  nimbus-nimbusel-1: {validators: [400-500]}
+  grandine-erigon-1: {validators: [500-600]}
+  # ePBS builder. builder_index picks its key from
+  # secret_buildoor_builder_mnemonic. It holds no validators.
+  buildoor-teku-nethermind-1: {builder_index: 0}
+# Kubernetes tools; devnetctl render always adds config.<network>.
+tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, buildoor, forkmon, forky, tracoor, syncoor, slashoor]
+# hegota-devnet-0's images (its group_vars/all/images.yaml). All are
+# multi-arch, for the arm64 node.
+images:
+  lighthouse: ethpandaops/lighthouse:hegota-devnet-0
+  lodestar: ethpandaops/lodestar:hegota-devnet-0
+  nimbus: ethpandaops/nimbus-eth2:hegota-devnet-0
+  prysm: ethpandaops/prysm-beacon-chain:hegota-devnet-0
+  prysm_validator: ethpandaops/prysm-validator:hegota-devnet-0
+  teku: ethpandaops/teku:hegota-devnet-0
+  grandine: ethpandaops/grandine:develop
+  besu: ethpandaops/besu:hegota-devnet-0
+  geth: ethpandaops/geth:hegota-devnet-0
+  erigon: ethpandaops/erigon:hegota-devnet-0
+  nethermind: ethpandaops/nethermind:hegota-devnet-0
+  reth: ethpandaops/reth:hegota-devnet-0
+  nimbusel: ethpandaops/nimbus-eth1:hegota-devnet-0
+  ethrex: ethpandaops/ethrex:hegota-devnet-0
+  # The generator release and xatu build hegota-devnet-0 uses for Heze.
+  ethereum_genesis_generator: ethpandaops/ethereum-genesis-generator:6.2.13
+  xatu_sentry: ghcr.io/ethpandaops/xatu:hegota-devnet-0-28f564b

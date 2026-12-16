@@ -1,0 +1,5 @@
+# checkpointz's Heze build, as hegota-devnet-0 runs; the default gloas-latest
+# can't decode Heze states.
+checkpointz:
+  image:
+    tag: heze
