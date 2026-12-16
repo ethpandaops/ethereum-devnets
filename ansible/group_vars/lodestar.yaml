@@ -41,11 +41,12 @@ lodestar_container_command_extra_simple_args:
   - --rest.namespace="*"
   - --network.connectToDiscv5Bootnodes
   - --nat=true
-lodestar_validator_container_volumes:
-  - "{{ lodestar_validator_datadir }}:/validator-data"
-  - "{{ eth_testnet_config_dir }}:/network-config:ro"
-lodestar_validator_container_command_extra_args:
-  - --paramsFile=/network-config/config.yaml
-  - --graffiti={{ inventory_hostname }}
+lodestar_validator_container_volumes: >-
+  {{ [lodestar_validator_datadir ~ ':/validator-data', eth_testnet_config_dir ~ ':/network-config:ro']
+     + devnet_pq_keys_volumes }}
+lodestar_validator_container_command_extra_args: >-
+  {{ ['--paramsFile=/network-config/config.yaml', '--graffiti=' ~ inventory_hostname]
+     + (['--vrfStateUrl=' ~ devnet_pq_vrf_state_path, '--xmssCacheUrl=' ~ devnet_pq_xmss_cache_path]
+        if devnet_pq_keys_enabled | bool else []) }}
 lodestar_validator_datadir: /data/lodestar-validator
 lodestar_container_pull: true

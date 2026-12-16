@@ -29,13 +29,14 @@ func TestInfraFromOutputs(t *testing.T) {
 // stays owner-only, and a file others can read is refused.
 func TestEnvFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "conf", "admin.env")
+	names := []string{"HCLOUD_TOKEN", "DIGITALOCEAN_TOKEN", "CLOUDFLARE_API_TOKEN"}
 	if err := saveEnvFile(path, map[string]string{"HCLOUD_TOKEN": "h=1", "DIGITALOCEAN_TOKEN": "d"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := saveEnvFile(path, map[string]string{"CLOUDFLARE_API_TOKEN": "c"}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := readEnvFile(path)
+	got, err := readEnvFile(path, names)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,11 +47,11 @@ func TestEnvFile(t *testing.T) {
 		t.Errorf("mode %o, want 600", st.Mode().Perm())
 	}
 	os.Chmod(path, 0o644)
-	if _, err := readEnvFile(path); err == nil {
+	if _, err := readEnvFile(path, names); err == nil {
 		t.Error("mode 644: want an error")
 	}
 	os.WriteFile(path, []byte("HCLOUD_TOKN=x\n"), 0o600)
-	if _, err := readEnvFile(path); err == nil {
+	if _, err := readEnvFile(path, names); err == nil {
 		t.Error("misspelled name: want an error")
 	}
 }

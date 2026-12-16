@@ -21,6 +21,9 @@ const (
 	// data directories anyway, and 50,000 small files would hold about
 	// 400 MB of a tmpfs.
 	NodeValidatorKeysDir = "/var/lib/devnet/validator_keys"
+	// A post-quantum network's cache records: sparse files that clients
+	// mount read-only. They aren't secret.
+	NodePQKeysDir = "/var/lib/devnet/pq_keys"
 )
 
 var (

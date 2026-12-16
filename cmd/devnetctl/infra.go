@@ -46,7 +46,11 @@ func defaultEnvFile() string {
 // first from envFile, then by asking at a hidden prompt. Prompted values are
 // saved to envFile. They reach only the tofu commands devnetctl starts.
 func loadCredentials(envFile string) error {
-	file, err := readEnvFile(envFile)
+	var names []string
+	for _, c := range credentials {
+		names = append(names, c.Env)
+	}
+	file, err := readEnvFile(envFile, names)
 	if err != nil {
 		return err
 	}
@@ -92,9 +96,9 @@ func loadCredentials(envFile string) error {
 }
 
 // readEnvFile reads KEY=value lines. It refuses a file anyone but its owner,
-// the current user, can read or write, and names it can't use, so a typo
-// doesn't silently fall back to a prompt.
-func readEnvFile(path string) (map[string]string, error) {
+// the current user, can read or write, and names other than names, so a
+// typo doesn't silently fall back to a prompt.
+func readEnvFile(path string, names []string) (map[string]string, error) {
 	st, err := os.Stat(path)
 	if os.IsNotExist(err) {
 		return map[string]string{}, nil
@@ -112,8 +116,8 @@ func readEnvFile(path string) (map[string]string, error) {
 		return nil, err
 	}
 	known := map[string]bool{}
-	for _, c := range credentials {
-		known[c.Env] = true
+	for _, n := range names {
+		known[n] = true
 	}
 	out := map[string]string{}
 	for i, line := range strings.Split(string(raw), "\n") {

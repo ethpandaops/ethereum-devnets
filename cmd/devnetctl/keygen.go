@@ -20,7 +20,8 @@ import (
 // there are kept, so a network that grows gets only its new validators, and
 // a move between nodes never regenerates anything. Keys in the legacy
 // per-keystore layout are converted into batches unchanged, so every node's
-// validators file stays the same.
+// validators file stays the same. A network on a precomputed key set
+// (genesis.pq_keys) imports its keystores instead.
 func runKeygen(n *spec.Network, path, out string) error {
 	secretsPath := filepath.Join(filepath.Dir(path), "secrets.sops.yaml")
 	all, err := secrets.Load(secretsPath)
@@ -31,15 +32,19 @@ func runKeygen(n *spec.Network, path, out string) error {
 	if err != nil {
 		return err
 	}
-	seed, err := keys.Seed(vals[0])
-	if err != nil {
-		return fmt.Errorf("%s: %w", secretsPath, err)
-	}
 	recipients, err := sopsRecipients(filepath.Join(repoRoot(path), ".sops.yaml"))
 	if err != nil {
 		return err
 	}
 	dir := filepath.Join(out, n.Name, "keys")
+	// A network on a precomputed key set has no BLS keys at all.
+	if n.Genesis.PQKeys != "" {
+		return importPQKeys(n, vals[0], dir, recipients)
+	}
+	seed, err := keys.Seed(vals[0])
+	if err != nil {
+		return fmt.Errorf("%s: %w", secretsPath, err)
+	}
 	var have []keys.Key
 	stored, converted := 0, 0
 	if exists(dir) {

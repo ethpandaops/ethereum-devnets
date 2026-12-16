@@ -220,12 +220,11 @@
         lighthouse_validator_container_name: validator
         lighthouse_validator_container_image: "{{ default_ethereum_client_images.lighthouse }}"
         lighthouse_validator_container_networks: "{{ docker_networks_shared }}"
-        lighthouse_validator_container_volumes:
-          - "{{ silver_lighthouse_validator_datadir }}:/validator-data"
-          - "{{ eth_testnet_config_dir }}:/network-config:ro"
-        lighthouse_validator_container_command_extra_args:
-          - --testnet-dir=/network-config
-          - --graffiti={{ inventory_hostname }}
+        lighthouse_validator_container_volumes: >-
+          {{ [silver_lighthouse_validator_datadir ~ ':/validator-data', eth_testnet_config_dir ~ ':/network-config:ro']
+             + devnet_pq_keys_volumes }}
+        lighthouse_validator_container_command_extra_args: >-
+          {{ ['--testnet-dir=/network-config', '--graffiti=' ~ inventory_hostname] + devnet_pq_validator_args }}
         lighthouse_container_pull: true
 
 # ePBS builders: buildoor-* nodes. They run the clients like

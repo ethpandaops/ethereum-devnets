@@ -6,7 +6,15 @@ bootstrap_default_user_authorized_keys_github_team_cl: >-
      + prysm_extra_github_users }}
 
 # role: validator_keys
-validator_keys_sync_files:
+# leanXMSS keystores can't go in a wallet: on post-quantum networks the
+# validator reads them in Teku's layout (--xmss-keys-dir, --xmss-secrets-dir).
+validator_keys_sync_files: "{{ prysm_validator_keys_sync_files_pq if devnet_pq_keys_enabled | bool else prysm_validator_keys_sync_files_bls }}"
+prysm_validator_keys_sync_files_pq:
+  - src: "{{ validator_keys_local_dir }}/teku-keys/"
+    dest: "{{ prysm_validator_datadir }}/xmss-keys/"
+  - src: "{{ validator_keys_local_dir }}/teku-secrets/"
+    dest: "{{ prysm_validator_datadir }}/xmss-secrets/"
+prysm_validator_keys_sync_files_bls:
   - src: "{{ validator_keys_local_dir }}/prysm_wallet_pass.txt"
     dest: "{{ prysm_validator_datadir }}/wallet_pass.txt"
   - src: "{{ validator_keys_local_dir }}/prysm/direct/accounts/all-accounts.keystore.json"
@@ -55,12 +63,34 @@ prysm_container_command_extra_bootnode_args: >-
   {{ ethereum_cl_bootnodes | map('regex_replace', '^', '--bootstrap-node=') | list }}
 
 prysm_validator_container_image: "{{ default_ethereum_client_images.prysm_validator }}"
-prysm_validator_container_volumes:
-  - "{{ prysm_validator_datadir }}:/validator-data"
-  - "{{ eth_testnet_config_dir }}:/network-config:ro"
+prysm_validator_container_volumes: >-
+  {{ [prysm_validator_datadir ~ ':/validator-data', eth_testnet_config_dir ~ ':/network-config:ro']
+     + devnet_pq_keys_volumes }}
+# The role's default, with the wallet swapped for the leanXMSS key
+# directories and the REST API on post-quantum networks, as pq-devnets runs it.
+prysm_validator_container_command: "{{ prysm_validator_container_command_pq if devnet_pq_keys_enabled | bool else prysm_validator_container_command_bls }}"
+prysm_validator_container_command_bls:
+  - --accept-terms-of-use=true
+  - --datadir=/validator-data
+  - --wallet-dir=/validator-data/wallet
+  - --wallet-password-file=/validator-data/wallet_pass.txt
+  - --beacon-rpc-provider={{ prysm_beacon_endpoint | replace('http://', '') }}
+  - --suggested-fee-recipient={{ prysm_validator_fee_recipient }}
+  - --monitoring-host=0.0.0.0
+  - --monitoring-port={{ prysm_ports_metrics }}
+prysm_validator_container_command_pq:
+  - --accept-terms-of-use=true
+  - --datadir=/validator-data
+  - --xmss-keys-dir=/validator-data/xmss-keys
+  - --xmss-secrets-dir=/validator-data/xmss-secrets
+  - --enable-beacon-rest-api
+  - --beacon-rest-api-provider={{ ethereum_node_cl_beacon_endpoint }}
+  - --suggested-fee-recipient={{ prysm_validator_fee_recipient }}
+  - --monitoring-host=0.0.0.0
+  - --monitoring-port={{ prysm_ports_metrics }}
+  - --init-signing-protection
 prysm_validator_container_entrypoint:
   - /app/cmd/validator/validator
-prysm_validator_container_command_extra_args:
-  - --chain-config-file=/network-config/config.yaml
-  - --graffiti={{ inventory_hostname }}
+prysm_validator_container_command_extra_args: >-
+  {{ ['--chain-config-file=/network-config/config.yaml', '--graffiti=' ~ inventory_hostname] + devnet_pq_validator_args }}
 prysm_validator_datadir: /data/prysm-validator

@@ -53,6 +53,11 @@
             "vrf_slots": { "type": "string", "pattern": "^([0-9]+:[0-9]+|full)$" }
           }
         },
+        "pq_keys": {
+          "description": "A precomputed leanXMSS key set in the networks bucket under pq-keys/, by its path there without extension: <prefix>/<mnemonic fingerprint>-<chain_id>-validator, as eth2-val-tools pq-keys names it. Genesis reads its public keys, keygen imports its keystores instead of deriving BLS keys, and each node gets its validators' cache records. Needs chain_id and genesis.pq set to the key set's, the pq fork at genesis, secret_genesis_mnemonic set to the key set's mnemonic, and only clients set up for it.",
+          "type": "string",
+          "pattern": "^([a-z0-9][a-z0-9._-]*/)*[0-9a-f]{16}-[0-9]+-validator$"
+        },
         "balance_tiers": {
           "description": "Genesis balances by tier, the generator's VALIDATOR_BALANCE_TIERS: <min>-<max>[:<weight>],... in ETH. Validators are dealt to the tiers in chunks of 25 in mnemonic order. Needs a generator image that supports it, such as ethpandaops/ethereum-genesis-generator:pq-orb. Left out, every validator gets 32 ETH.",
           "type": "string",

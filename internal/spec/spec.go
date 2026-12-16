@@ -74,12 +74,33 @@ type Genesis struct {
 	BalanceTiers string `yaml:"balance_tiers"`
 	ChainID      uint64 `yaml:"chain_id"`
 	PQ           *PQ    `yaml:"pq"`
+	// PQKeys names a precomputed leanXMSS key set in the PQ keys bucket by
+	// its path without extension, <prefix>/<fingerprint>-<chain_id>-validator.
+	// Validators then use its keys instead of BLS keys from the mnemonic.
+	PQKeys string `yaml:"pq_keys"`
 }
 
 // PQ holds the ranges a pq network's leanXMSS and VRF keys are built over.
 type PQ struct {
 	XMSSLeaves string `yaml:"xmss_leaves"`
 	VRFSlots   string `yaml:"vrf_slots"`
+}
+
+// PQClients are the consensus clients whose group_vars wire up leanXMSS
+// keys and caches, as pq-devnets runs them.
+var PQClients = []string{"lighthouse", "lodestar", "prysm", "teku", "silver"}
+
+var pqKeySet = regexp.MustCompile(`(^|/)([0-9a-f]{16})-([0-9]+)-validator$`)
+
+// PQKeySet splits a pq_keys name into the fingerprint of the mnemonic it
+// was built from and the chain ID it was built for.
+func PQKeySet(name string) (fingerprint string, chainID uint64, ok bool) {
+	m := pqKeySet.FindStringSubmatch(name)
+	if m == nil {
+		return "", 0, false
+	}
+	id, err := strconv.ParseUint(m[3], 10, 64)
+	return m[2], id, err == nil
 }
 
 type Bootnodes struct {
@@ -265,6 +286,33 @@ func Parse(path string, raw []byte) (*Network, error) {
 	return &n, nil
 }
 
+// checkPQ checks a network on a precomputed key set: the keys match only the
+// chain ID they were built for, they replace BLS keys only from genesis on,
+// and only some clients know how to load them.
+func (n *Network) checkPQ(add func(string, ...any)) {
+	if n.Genesis.PQKeys == "" {
+		return
+	}
+	_, chain, ok := PQKeySet(n.Genesis.PQKeys)
+	switch {
+	case !ok:
+		add("genesis.pq_keys: %q is not <prefix>/<fingerprint>-<chain_id>-validator", n.Genesis.PQKeys)
+	case n.Genesis.ChainID != chain:
+		add("genesis.pq_keys: the key set is for chain %d; set genesis.chain_id: %d", chain, chain)
+	}
+	if e, ok := n.Genesis.Forks["pq"]; !ok || e != 0 {
+		add("genesis.pq_keys: validators have only post-quantum keys, so the pq fork must be at genesis (forks.pq: 0)")
+	}
+	for _, nn := range n.NodeList() {
+		switch {
+		case nn.Builder:
+			add("nodes.%s: builders have no post-quantum keys yet", nn.Name)
+		case !slices.Contains(PQClients, nn.CL):
+			add("nodes.%s: %s isn't set up for post-quantum keys (%s)", nn.Name, nn.CL, strings.Join(PQClients, ", "))
+		}
+	}
+}
+
 // toolCharts are the tools that deploy as several charts, each its own
 // ArgoCD app: syncoor's two app-template charts can't share one release.
 var toolCharts = map[string][]string{"syncoor": {"syncoor-server", "syncoor-web"}}
@@ -345,6 +393,7 @@ func (n *Network) check(path string, d *Defaults) []string {
 		}
 	}
 	n.checkValidators(add)
+	n.checkPQ(add)
 	// Core ArgoCD names each tool's app services-<family>-<name>-<tool>
 	// (ethPandaOps core-cluster/terraform/argocd.tf) and renders it as the
 	// Helm release of that name, which Helm caps at 53 characters.
