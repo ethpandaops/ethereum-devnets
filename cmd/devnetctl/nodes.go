@@ -32,6 +32,7 @@ func runNodes(args []string, d *spec.Defaults) error {
 	switch args[0] {
 	case "add":
 		fs := flag.NewFlagSet("nodes add", flag.ExitOnError)
+		setUsage(fs, "nodes")
 		count := fs.Int("count", 1, "nodes to add")
 		cloud := fs.String("cloud", "", "cloud (default: node_defaults.cloud)")
 		builder := fs.Bool("builder", false, "ePBS builders, named buildoor-<cl>-<el>-<n>")
@@ -45,6 +46,7 @@ func runNodes(args []string, d *spec.Defaults) error {
 		return addNodes(paths[0], rest[0], *count, *cloud, *builder, d)
 	case "remove":
 		fs := flag.NewFlagSet("nodes remove", flag.ExitOnError)
+		setUsage(fs, "nodes")
 		paths, rest, err := parseNetworkArgs(fs, args[1:], false)
 		if err != nil {
 			return err

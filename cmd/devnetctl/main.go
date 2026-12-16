@@ -45,6 +45,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -55,27 +56,6 @@ import (
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 	"github.com/ethpandaops/ethereum-devnets/internal/upgradoor"
 )
-
-const usage = `usage: devnetctl new [-env-file path] [-delay 45m]
-       devnetctl up -network <network> [-env-file path] [-delay 45m]
-       devnetctl validate [-network <network>]...      (default: every network)
-       devnetctl render [-network <network>]...        (default: every network)
-       devnetctl genesis -network <network> [-delay 45m]
-       devnetctl infra plan|apply -network <network> [-env-file path]
-       devnetctl nodes add -network <network> [-count n] [-cloud c] [-builder] <cl>-<el>
-       devnetctl nodes remove -network <network> <name>...
-       devnetctl validators split -network <network> -per-node <n>
-       devnetctl secrets init -network <network> [-from other.sops.yaml]
-       devnetctl keygen -network <network> [-out dist]
-       devnetctl bundle -network <network> [-out dist] [-signing-key path] [-revision id] [-applier-dir dir]
-       devnetctl sync pull|push -network <network> [-out dist]
-       devnetctl publish -network <network>
-       devnetctl put <key> <file>
-       devnetctl signing-key <path>
-       devnetctl check-roles <ethpandaops.general collection dir>
-
-<network> is a network's name, such as pilot-devnet-0, its directory, or its
-network.yaml.`
 
 // coredevsURL is coredevs_api_url in ansible/group_vars/all/all.yaml.
 const coredevsURL = "https://coredevs.analytics.production.platform.ethpandaops.io"
@@ -88,8 +68,30 @@ func main() {
 	}
 	cmd, args := os.Args[1], os.Args[2:]
 	switch cmd {
+	case "help", "-h", "-help", "--help":
+		if len(args) == 1 {
+			c, ok := findCommand(args[0])
+			if !ok {
+				usageExit()
+			}
+			printCommand(c)
+			return
+		}
+		printHelp()
+		return
+	case "init":
+		fs := flag.NewFlagSet("init", flag.ExitOnError)
+		setUsage(fs, "init")
+		envFile := fs.String("env-file", defaultEnvFile(), "credentials file, mode 0600")
+		fs.Parse(args)
+		if fs.NArg() > 0 {
+			exitOn(unexpected(fs.Args()))
+		}
+		exitOn(runInit(*envFile))
+		return
 	case "new":
 		fs := flag.NewFlagSet("new", flag.ExitOnError)
+		setUsage(fs, "new")
 		envFile := fs.String("env-file", defaultEnvFile(), "credentials file, mode 0600")
 		delay := fs.Duration("delay", 45*time.Minute, "time from now until genesis")
 		fs.Parse(args)
@@ -130,6 +132,7 @@ func main() {
 			usageExit()
 		}
 		fs := flag.NewFlagSet("validators split", flag.ExitOnError)
+		setUsage(fs, "validators")
 		perNode := fs.Int("per-node", 0, "validators per node")
 		path, err := parseOneNetwork(fs, args[1:])
 		exitOn(err)
@@ -140,6 +143,7 @@ func main() {
 			usageExit()
 		}
 		fs := flag.NewFlagSet("secrets init", flag.ExitOnError)
+		setUsage(fs, "secrets")
 		from := fs.String("from", "", "SOPS file to copy shared service credentials from")
 		path, err := parseOneNetwork(fs, args[1:])
 		exitOn(err)
@@ -161,13 +165,27 @@ func main() {
 		usageExit()
 	}
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
-	delay := fs.Duration("delay", 45*time.Minute, "genesis, up: time from now until genesis")
-	envFile := fs.String("env-file", defaultEnvFile(), "infra, up: credentials file, mode 0600")
+	base, _, _ := strings.Cut(cmd, "-")
+	setUsage(fs, base)
+	// Each command gets only its own flags, so -h lists just those.
+	delay, envFile := new(time.Duration), new(string)
+	*delay, *envFile = 45*time.Minute, defaultEnvFile()
 	var bo bundleOpts
-	fs.StringVar(&bo.out, "out", "dist", "bundle, keygen, sync: directory laid out like the networks bucket")
-	fs.StringVar(&bo.signingKey, "signing-key", os.Getenv("DEVNET_SIGNING_KEY_FILE"), "bundle: ML-DSA signing key file")
-	fs.StringVar(&bo.revision, "revision", "", "bundle: revision id (default: UTC time)")
-	fs.StringVar(&bo.applierDir, "applier-dir", "", "bundle: directory with devnet-applier-linux-{amd64,arm64}, which nodes update to")
+	bo.out, bo.signingKey = "dist", os.Getenv("DEVNET_SIGNING_KEY_FILE")
+	if base == "genesis" || base == "up" {
+		fs.DurationVar(delay, "delay", *delay, "time from now until genesis")
+	}
+	if base == "infra" || base == "up" {
+		fs.StringVar(envFile, "env-file", *envFile, "credentials file, mode 0600")
+	}
+	if base == "bundle" || base == "keygen" || base == "sync" {
+		fs.StringVar(&bo.out, "out", bo.out, "directory laid out like the networks bucket")
+	}
+	if base == "bundle" {
+		fs.StringVar(&bo.signingKey, "signing-key", bo.signingKey, "ML-DSA signing key file (default $DEVNET_SIGNING_KEY_FILE)")
+		fs.StringVar(&bo.revision, "revision", "", "revision id (default: UTC time)")
+		fs.StringVar(&bo.applierDir, "applier-dir", "", "directory with devnet-applier-linux-{amd64,arm64}, which nodes update to")
+	}
 	paths, rest, err := parseNetworkArgs(fs, args, cmd == "validate" || cmd == "render")
 	if err == nil && len(rest) > 0 {
 		err = unexpected(rest)
