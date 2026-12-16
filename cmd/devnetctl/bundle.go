@@ -120,6 +120,8 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 		}
 		s["upgradoor_agent_host_key"], s["upgradoor_agent_host_cert"] = hk, hc
 		leaks = append(leaks, hk)
+		s["devnet_leak_canary"] = leakCanary(n.Name)
+		s["devnet_secret_values"] = redactValues(s)
 		vars, err := yaml.Marshal(unsafeNode(s))
 		if err != nil {
 			return err
@@ -417,4 +419,42 @@ func runSigningKey(path string) error {
 	}
 	fmt.Println(sign.PublicKey(k))
 	return nil
+}
+
+// leakCanary is the network's fake secret. It reaches each node like a real
+// one, a container prints it, and Vector must redact it, so any shipped log
+// line holding "leakcanary-" means redaction broke. It isn't secret: the
+// value only has to be unique.
+func leakCanary(network string) string {
+	h := sha256.Sum256([]byte("leak-canary:" + network))
+	return "leakcanary-" + hex.EncodeToString(h[:12])
+}
+
+// redactValues are the lines of every secret value a node holds, canary
+// included, for Vector to mask in its logs before shipping them. Like the
+// leak guard, only lines of 16 characters or more count; shorter ones, such
+// as a registry username, would mask ordinary text. The values go into
+// Vector's config as a VRL array inside a TOML literal string, so only
+// printable ASCII without three single quotes in a row qualifies.
+func redactValues(s map[string]any) []any {
+	seen := map[string]bool{}
+	for _, v := range secrets.Values(s) {
+		for _, line := range strings.Split(v, "\n") {
+			line = strings.TrimSpace(line)
+			if len(line) < 16 || strings.Contains(line, "'''") || strings.IndexFunc(line, func(r rune) bool { return r < 0x20 || r > 0x7e }) >= 0 {
+				continue
+			}
+			seen[line] = true
+		}
+	}
+	keys := make([]string, 0, len(seen))
+	for k := range seen {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]any, len(keys))
+	for i, k := range keys {
+		out[i] = k
+	}
+	return out
 }

@@ -145,6 +145,22 @@
         - ethpandaops.general.upgradoor_agent
       # With logs off, vector_cleanup makes the vector role remove its
       # container: Vector's only sink ships logs out.
+    # Prints the network's fake secret, delivered like a real one, every five
+    # minutes. Vector must mask it, so Loki should only ever show
+    # "leak canary <redacted>"; a shipped "leakcanary-" means redaction broke.
+    # It reuses Vector's image, which the node already has, and goes away
+    # with log shipping.
+    - name: Run the leak canary
+      community.docker.docker_container:
+        name: leak-canary
+        image: "{{ vector_container_image }}"
+        state: "{{ 'started' if devnet_log_shipping_enabled | bool else 'absent' }}"
+        restart_policy: always
+        entrypoint: [/bin/sh, -c]
+        command: ['while :; do echo "leak canary $(cat /leak-canary)"; sleep 300; done']
+        volumes:
+          - "{{ devnet_secret_files_dir }}/leak-canary:/leak-canary:ro"
+        memory: 16m
   handlers:
     - name: Reload sshd
       ansible.builtin.service:
