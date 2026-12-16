@@ -1,13 +1,13 @@
 # ethereum-devnets plan
 
-Every new devnet becomes one `network.yaml` in `ethpandaops/ethereum-devnets`. `devnetctl` turns it into infrastructure, genesis and bootnode ENRs, CI turns that into one signed bundle per node, and a small applier on each node pulls its bundle and runs it. upgradoor stays as the health-gated rollout layer on top. Launching, upgrading, or resizing a devnet is a merged pull request, and nobody runs `ansible-playbook`. The pilot, pilot-devnet-0, runs on this setup with its tooling deployed through ArgoCD; the failure drills and repo guardrails are done, and the next step is a 100-node scale test.
+Every new devnet becomes one `network.yaml` in `ethpandaops/ethereum-devnets`. `devnetctl` turns it into infrastructure, genesis and bootnode ENRs, CI turns that into one signed bundle per node, and a small applier on each node pulls its bundle and runs it. upgradoor stays as the health-gated rollout layer on top. Launching, upgrading, or resizing a devnet is a commit to master, and nobody runs `ansible-playbook`. pilot-devnet-1 (Hegota) and pilot-devnet-3 (Glamsterdam) run on this setup with their tooling deployed through ArgoCD, and pilot-devnet-4 tested it at 178 nodes and 168,000 validators. The next step is the first real devnet, orb-devnet-0.
 
 The push model has reached its limit. glamsterdam devnet-9 and devnet-10 ran about 1,008 hosts each, and that took `forks = 400`, the mitogen strategy, and a hand-written `scripts/gen-devnet10-inventory.py` because Terraform no longer matched the topology. Each family repo also carries its own copy of the roughly 70 template files, so a fix lands in five places. Live networks such as glamsterdam-devnet-8 stay on their current repos and tooling; this plan covers only devnets created from now on.
 
 A launch flows through these steps:
 
-1. A pull request changes `network.yaml`; CI validates it and posts a summary of what changes.
-2. After merge, an admin runs `devnetctl up`, which creates the machines, writes their non-secret outputs to `config/infra.json`, and the first time generates genesis and the bootnode ENRs.
+1. An admin changes `network.yaml`, by hand or with `devnetctl new` and `devnetctl nodes`, and runs `devnetctl up`. It creates the machines, writes their non-secret outputs to `config/infra.json`, generates genesis and the bootnode ENRs the first time, renders the generated files and commits.
+2. The admin pushes. CI's check job validates the spec and that the rendered files are current.
 3. CI renders each node's vars and generates its secrets and validator keys.
 4. CI publishes one signed bundle per node to object storage.
 5. Each node boots from stock Debian, pulls its bundle, and applies it; upgradoor gates later image rolls.
@@ -39,7 +39,7 @@ tooling: [dora, checkpointz, spamoor, assertoor]
 
 `devnetctl validate` rejects a validator held by two nodes, an `external` range that a node also holds, a range past the genesis count, and any gap not listed in `unassigned`. Each unassigned range is either `offline` or `external`, and an external one names its holder, so a handover to a third party stays on record. `allow_duplicate_validators: true` turns off the duplicate and external-overlap checks for networks that test double signing on purpose. A node holding 128 or more validators runs as a supernode unless it sets `supernode`. `devnetctl validators split -per-node N` gives a new network's nodes their first ranges, which you then edit by hand.
 
-Nodes are listed by name, never counted, so adding or removing one never renames another. `devnetctl nodes add [-count n] [-cloud c] [-builder] <cl>-<el> <network>` numbers new nodes past every name still in `network.yaml` or `config/infra.json`, and `devnetctl nodes remove <name>... <network>` refuses a node that still holds validators. `<network>` is the network's name, such as `pilot-devnet-0`, or its path.
+Nodes are listed by name, never counted, so adding or removing one never renames another. `devnetctl nodes add -network <network> [-count n] [-cloud c] [-builder] <cl>-<el>` numbers new nodes past every name still in `network.yaml` or `config/infra.json`, and `devnetctl nodes remove -network <network> <name>...` refuses a node that still holds validators. `<network>` is the network's name, such as `pilot-devnet-1`, or its path.
 
 ePBS builders are nodes named `buildoor-<cl>-<el>-<n>`. They run the clients without validators plus buildoor, and each sets a unique `builder_index`, which picks its key from `secret_buildoor_builder_mnemonic`; `nodes add -builder` picks the next free one. `devnetctl genesis` premines the buildoor wallet, which pays the builder deposits, and `validate` rejects validators on a builder.
 
@@ -47,22 +47,21 @@ The repository holds specs, shared defaults, and the code that turns them into r
 
 ```text
 ethereum-devnets/
-├── AGENTS.md                   how to work here, for people and agents
-├── README.md                   table of networks, generated by devnetctl
-├── .sops.yaml                  age recipients: team members and CI
+├── AGENTS.md                   rules for people and agents changing this repo
+├── README.md                   what the repo is, quick start, where things are
+├── .sops.yaml                  age recipients: team members, CI, and the ArgoCD keys
 ├── go.mod                      one Go module for devnetctl and the applier
 ├── cmd/
-│   ├── devnetctl/              new, up, nodes, validate, render, genesis, infra, and CI's keygen, bundle, sync, publish
+│   ├── devnetctl/              init, new, up, down, status, nodes, validate, render, and CI's keygen, bundle, sync, publish
 │   └── devnet-applier/         the node daemon, plus its busy and check subcommands for upgradoor
-├── internal/                   shared code: spec, render, bundle, signing, encryption
+├── internal/                   shared code: spec, render, genesis, keys, bundle, signing, secrets
 ├── schema/
 │   └── network.schema.json     the contract every network.yaml must meet
 ├── defaults/
 │   ├── images.yaml             default image per client and tool
-│   ├── clients/                vars per client role, like today's group_vars/geth.yaml
-│   ├── tooling/                one chart per Kubernetes tool: Chart.yaml, vendored dependency, shared values
-│   └── secrets.yaml            which tool needs which secret
-├── ansible/                    node playbook: OS play and container play, from ethpandaops.general
+│   ├── clouds.yaml             default and allowed regions per cloud
+│   └── tooling/                one chart per Kubernetes tool: Chart.yaml, vendored dependency, shared values
+├── ansible/                    node playbook, from ethpandaops.general
 │   ├── playbook.yaml
 │   ├── requirements.yaml       role versions; ethpandaops.general tracks master
 │   ├── requirements.lock.yaml  the exact collection commit every revision uses
@@ -70,28 +69,27 @@ ethereum-devnets/
 ├── infra/
 │   └── modules/network/        nodes, firewalls, cloud-init, DNS (node records and public hosts), certificate pack
 ├── networks/
-│   └── <family>/<name>/        e.g. bogota/devnet-3
+│   └── <family>/<name>/        e.g. pilot/devnet-3
 │       ├── network.yaml        the spec
 │       ├── ansible/            optional group_vars/ and host_vars/ that override ansible/group_vars here only
 │       ├── infra/main.tf       thin root module: backend, state encryption, shared module ref
 │       ├── secrets.sops.yaml   encrypted to team and CI only
-│       ├── config/             generated: config.yaml, genesis.json, bootnodes, file hashes
-│       ├── kubernetes/         generated charts for ArgoCD, one per tool; <tool>.yaml overrides
-│       └── reports/            launch notes and incident write-ups (today's md/)
-├── .agents/skills/             create a devnet, bump a client, debug peering
+│       ├── ingress.sops.yaml   Loki and remote-write logins, also readable by platform's ArgoCD plugin
+│       ├── kubernetes.sops.yaml the tooling's keys, also readable by core ArgoCD's plugin
+│       ├── config/             generated: hosts, inventory, infra outputs, genesis, bootnodes, upgradoor config
+│       └── kubernetes/         generated charts for ArgoCD, one per tool; <tool>.yaml overrides
+├── networks-archive/           networks taken down with devnetctl down, without their secrets
 └── .github/workflows/
-    ├── pr.yaml                 GitHub-hosted, no secrets
-    ├── deploy.yaml             render, encrypt, sign, and publish a revision
-    ├── keygen.yaml             validator keystores, on the larger runner
-    ├── collection.yaml         run by hand: bumps requirements.lock.yaml to the collection's master
-    └── rollout.yaml            every few minutes, one wave at a time
+    ├── check.yaml              gofmt, vet, tests, gitleaks, validate, render is current
+    ├── deploy.yaml             keygen, bundle, sign, and publish a revision
+    └── collection.yaml         run by hand: bumps requirements.lock.yaml to the collection's master
 ```
 
-Per-node renders are not committed. Instead, CI posts a summary on the PR, such as "312 nodes: geth v1.16.1 → v1.16.2". Large outputs like `genesis.ssz` and validator keys go to object storage, and git records their hashes.
+Per-node renders are not committed; each deploy builds them from the committed files. Validator keys and bundles go to object storage, never to git.
 
 ## Nodes pull their desired state; CI never pushes to hosts
 
-A new node boots from the clouds' stock Debian 13 image, and a retrying bootstrap service installs the applier, which then sets up the OS and containers, as the boot section below describes. Nodes pull client images while genesis is still being prepared. After that, the applier polls a small revision pointer. When the pointer changes, it fetches its bundle, checks the signature, decrypts its own secrets, writes the files, and creates or removes containers.
+A new node boots from the clouds' stock Debian 13 image, and a retrying bootstrap service installs the applier, which then sets up the OS and containers, as the boot section below describes. After that, the applier polls a small revision pointer. When the pointer changes, it fetches its bundle, checks the signature, decrypts its own secrets, writes the files, and creates or removes containers.
 
 The load is small. 1,000 nodes polling every 30 seconds is about 33 requests per second, and that is 33 conditional GETs against the network's bucket. This is also why nodes don't clone git: 1,000 clones per change would hit GitHub rate limits. If the store goes down, nodes keep running their last applied state. SSH stays for debugging.
 
@@ -102,14 +100,14 @@ The buckets live on Cloudflare R2. Access rules decide the layout: R2 scopes a t
 | Bucket | Holds | Read by | Written by |
 | --- | --- | --- | --- |
 | `ethereum-devnets-public`, one, behind a CDN | `<network>/config/`: `genesis.ssz`, `config.yaml`, `genesis.json`, bootnode ENRs and enodes; `<network>/validator-ranges.json` and `inventory.json`; `applier/<sha256>/devnet-applier-linux-<arch>`, which nodes pin by hash in user data | anyone | deploy job |
-| `ethereum-devnets-networks`, one, private | one prefix per network: the signed pointer, revisions, and validator keys (below) | every node, through one shared read-only token; CI jobs | deploy, rollout, and keygen jobs |
+| `ethereum-devnets-networks`, one, private | one prefix per network: the signed pointer, revisions, and validator keys (below) | every node, through one shared read-only token; CI jobs | the deploy job |
 | `ethereum-devnets-state`, one, private | encrypted OpenTofu state, one key per network | admins running `devnetctl infra` | admins running `devnetctl infra` |
 
 The networks bucket holds one prefix per network:
 
 ```text
 ethereum-devnets-networks/bogota-devnet-3/
-├── pointer.json                  signed: desired revision for each wave
+├── pointer.json                  signed: the desired revision     
 ├── revisions/<rev>/
 │   ├── manifest.json             signed: SHA-256 of every file in this revision
 │   ├── playbook.tar.gz           node playbook, group_vars, vendored roles and collections
@@ -125,7 +123,7 @@ ethereum-devnets-networks/bogota-devnet-3/
 
 All nodes of all networks share one read-only token, which goes into user data next to the node's age key. Sharing is safe because everything a node can read is either non-secret or encrypted to someone else: other nodes' `secrets.age`, and key batches only CI and the team can decrypt. A node can also read other networks' prefixes, which exposes only the same kind of encrypted files. One bucket per network with its own read token would hide even those, but OpenTofu would then need a Cloudflare token that can create API tokens, the most powerful credential in the setup. A fixed set of tokens, created once by an admin, keeps the Cloudflare token OpenTofu uses limited to DNS records and certificates in one zone.
 
-Writes come only from CI, with a separate token in each GitHub environment, and nobody writes by hand. Write access alone can't make a node run anything. CI signs the manifest and pointer with a key held in the deploy environment, nodes pin its public key from user data, and they refuse a pointer whose revision number is lower than the one they run. One signing key covers every network: it exists only as a deploy-environment secret handed to each job, so per-network keys would sit in the same place and protect nothing extra. It rotates without rebuilding nodes, because a pointer can name the next key, signed by the current one, and nodes switch once they see it. That path covers routine rotation only: whoever holds a leaked key can announce a next key too, so a real leak still means recreating the network's nodes. Rolling back is a new revision that points at old content. `devnetctl` prunes all but the last 30 revisions, and tearing a network down deletes its prefix. Team members get no standing keys, and read through the cloud console when debugging.
+Writes come only from CI's deploy job, with the `deploy` environment's token, and nobody writes by hand. Write access alone can't make a node run anything. CI signs the manifest and pointer with a key held in the deploy environment, nodes pin its public key from user data, and they refuse a pointer whose revision number is lower than the one they run. One signing key covers every network: it exists only as a deploy-environment secret handed to each job, so per-network keys would sit in the same place and protect nothing extra. It rotates without rebuilding nodes, because a pointer can name the next key, signed by the current one, and nodes switch once they see it. That path covers routine rotation only: whoever holds a leaked key can announce a next key too, so a real leak still means recreating the network's nodes. Rolling back is a new revision that points at old content. Nothing prunes the bucket yet: old revisions and a torn-down network's prefix stay. Team members get no standing keys, and read through the cloud console when debugging.
 
 The public bucket is served on a custom domain through Cloudflare's CDN, because clients, tooling, and people download `genesis.ssz` from it. The private buckets see about 33 small reads per second at 1,000 nodes, plus one burst of bundle downloads at launch. The state bucket is new and separate from `merge-testnets`, which every old devnet repo shares.
 
@@ -238,9 +236,9 @@ Until the applier's first run starts Prometheus, a stuck node reports nothing. `
 
 ## Admins run OpenTofu from their laptops at first; CI never holds cloud tokens
 
-An admin runs every apply, as the team does today, until the tokens can be fenced well enough to hand to CI. Running locally doesn't make the tokens any narrower; it changes who can use them. In CI, anything merged to `main` that reaches the `infra` environment could use them, in a public repo where outside contributors and AI agents open PRs. On a laptop, only a handful of admins can, and a person reads every plan. The cost is a manual step in each launch and resize, and tokens on a few laptops instead of in one place.
+An admin runs every apply, as the team does today, until the tokens can be fenced well enough to hand to CI. Running locally doesn't make the tokens any narrower; it changes who can use them. In CI, anything merged to `master` that reaches an `infra` environment could use them, in a public repo where outside contributors and AI agents open PRs. On a laptop, only a handful of admins can, and a person reads every plan. The cost is a manual step in each launch and resize, and tokens on a few laptops instead of in one place.
 
-The flow stays PR-driven around that one step. A PR changes `network.yaml`, and `devnetctl diff` shows the infrastructure change, such as "+200 Hetzner nodes in fsn1", with no credentials. After merge, an admin runs `devnetctl infra apply <network>`, which runs `tofu plan`, asks for confirmation, and applies. It then writes the outputs the rest of the pipeline needs, which are node names, IPs, and age public keys and none of them secret, to `networks/<family>/<name>/config/infra.json`, and the admin merges that as a second PR. CI renders genesis and bundles from `infra.json`, so CI never needs Tofu state or cloud tokens, and its blast radius shrinks to the R2 buckets and the signing key. Nodes boot as soon as the apply finishes and wait for their bundle.
+An admin runs `devnetctl up -network <network>`, which runs `tofu plan`, shows what it creates and destroys, asks for confirmation, and applies. It then writes the outputs the rest of the pipeline needs, which are node names, IPs, and age public keys and none of them secret, to `networks/<family>/<name>/config/infra.json`, renders, and commits; the admin pushes. A credential-free plan check on pull requests isn't built yet. CI renders genesis and bundles from `infra.json`, so CI never needs Tofu state or cloud tokens, and its blast radius shrinks to the R2 buckets and the signing key. Nodes boot as soon as the apply finishes and wait for their bundle.
 
 Each admin uses their own scoped token in place of a shared one, so every change is attributed and leaving the team means revoking one person's tokens. `devnetctl infra` pins the OpenTofu and provider versions so two laptops never apply with different ones. Moving applies into CI later means adding an `infra` environment and one workflow that runs the same command, and it makes sense once the dedicated DigitalOcean team and a separate DNS zone exist. Each provider limits a token differently, so each is fenced in its own way:
 
@@ -330,33 +328,29 @@ This keeps keys independent of hosts, as rotation needs. Moving 300 validators f
 
 One key that every node can decrypt was rejected. Client teams get SSH on nodes through the coredevs registry, so anyone with a shell on any node could decrypt all 120,000 keys and run them elsewhere. That double-signs and slashes validators on a network we need to keep healthy. Per-key passwords cost one extra file per validator and use a format every client already reads.
 
-A move keeps the safety order of today's `reshuffle_validators.yaml`, which stops the validator client, wipes the keys, waits at least two epochs, then loads the keys on the recipient, and aborts if any host is unreachable. The rollout does the same in two phases, built after the CI workflow. Donor bundles drop the keys first. The rollout waits until every donor reports that revision applied, then two more epochs, and only then releases the recipients' bundles. A donor that stays silent stalls the move rather than risking a double sign. An operator can unblock it only by marking the donor destroyed with `devnetctl node retire`.
+A move keeps the safety order of today's `reshuffle_validators.yaml`, which stops the validator client, wipes the keys, waits at least two epochs, then loads the keys on the recipient, and aborts if any host is unreachable. Today an admin does that in two pushes, as [operating.md](operating.md#move-validators) describes: the first drops the keys from the donor, and the second, once the donor has applied it and two more epochs have passed, gives them to the recipient. A rollout that holds the recipients' bundles until every donor reports the drop, so a silent donor stalls the move on its own, is deferred.
 
-Keygen runs once per network, and again only when the validator count grows, when it adds only the new validators and refuses keys that don't derive from the network's mnemonic. It needs the mnemonic, so it runs in the same dedicated runner group as the other secret jobs. It is fast enough for the small standing runners: 51,000 keys take 5.6 seconds, so 120,000 take about 15 seconds, and no larger machine is needed.
+Keygen runs once per network, and again only when the validator count grows, when it adds only the new validators and refuses keys that don't derive from the network's mnemonic. It needs the mnemonic, so it runs in the deploy job on the dedicated runners. Their two shared vCPUs make it slow for big networks: pilot-devnet-4's 168,000 keys took 6 minutes there, and 8.4 seconds on an 18-core laptop. For big networks, and for post-quantum keys, which are bigger and slower to generate, `devnetctl keys publish` will let an admin generate and upload the batches while OpenTofu creates the machines. It is designed but not built.
 
-## Secret-handling CI runs on two dedicated self-hosted runners; everything else stays on GitHub's
+## Secret-handling CI runs on two dedicated self-hosted runners; pull requests stay on GitHub's
 
-Jobs split by whether they touch secrets. PR checks (`validate`, `render` with placeholder secrets, `diff`, lint) handle untrusted input from any branch, so they run on GitHub-hosted runners with no secrets at all. Jobs that decrypt run only on `main` or behind a GitHub environment: genesis, keystore generation, bundle encryption, and rollout steps. They run on self-hosted runners in a runner group that only this repo, on protected branches, may use.
+Jobs split by whether they touch secrets. The check job (gofmt, vet, tests, gitleaks, `validate`, and the render-is-current check) needs none. On pull requests it runs on GitHub-hosted runners, because a branch can change the workflow and everything it runs; on pushes to master it runs on the dedicated runners. The deploy job decrypts: it generates keys, encrypts each node's bundle, signs and publishes. It and the hand-run collection bump run only from master, on the dedicated runners.
 
-The team already runs autoscaled self-hosted runners (the syncoor workflows use labels such as `self-hosted-ghr-size-l-do-x64` and `self-hosted-ghr-size-ccx33-x64`), so this is a new dedicated group in the same system, not new infrastructure. The runners must not be shared with other repos' jobs, because any job on a shared runner could read what the last one left behind.
+The two runners are small DigitalOcean droplets, `ethereum-devnets-ci-1` in ams3 and `ethereum-devnets-ci-2` in nyc3, created and configured in `ethpandaops/ethPandaOps/github-actions-runners`. Their runner group serves only this repo, and only `check.yaml`, `deploy.yaml` and `collection.yaml` from master, so neither another repo's jobs nor a branch's workflow can land on them. The second runner is for availability, so a launch doesn't depend on one machine. They are long-lived, and update and reboot themselves at night once no job is running.
 
-Two small runners, one on DigitalOcean and one on Hetzner, are enough. One would handle the throughput, because rendering 1,000 bundles takes seconds and keygen runs on its own larger machine. The second runner is for availability and concurrency. A launch day shouldn't depend on one machine or one cloud, and a long genesis job for one devnet shouldn't hold up a rollout step for another. Both are ephemeral, so each job starts on a clean machine and leaves no plaintext behind.
-
-A public repo with self-hosted runners is dangerous, because a pull request from a fork could otherwise run its own code on them. The runner group is restricted to the deploy, keygen, and rollout workflows on `main`. Those workflows trigger only on push to `main`, on schedule, or on manual dispatch, never on `pull_request` or `pull_request_target`. PR checks from outside contributors also need approval before they run, even on GitHub-hosted runners.
-
-The runners hold no secrets at rest. Every credential is a GitHub environment secret, split so each job gets only what it uses:
+The runners hold no secrets at rest. Every credential is a secret of the `deploy` GitHub environment, which only master can use:
 
 | Environment | Holds | Used by | Gate |
 | --- | --- | --- | --- |
-| `deploy` | CI age key, CI signing key, write tokens for the networks and public buckets | `deploy.yaml` | `main` only |
-| `keygen` | CI age key, networks bucket write token | `keygen.yaml` | `main` only, reviewer approval |
-| `rollout` | CI signing key, networks bucket write token, metrics read credentials | `rollout.yaml` | `main` only |
+| `deploy` | CI age key, CI signing key, write tokens for the networks and public buckets | `deploy.yaml` | `master` only |
 
-GitHub hands an environment's secrets only to jobs that run in it, and only after its rules pass. CODEOWNERS requires an admin's review for any change under `.github/workflows/`, because a workflow merged to `main` could otherwise print an environment's secrets. Ephemeral runners discard each job's copy when the job ends, so a stolen runner gets nothing, and a compromised job sees only its own environment's secrets.
+The deploy job writes the age and signing keys to files for its run and deletes them in its last step. Between jobs a runner keeps only `~/.cache/ethereum-devnets/dist`: each live network's key batches, encrypted to CI and the team, and its validators files, encrypted to their nodes, so the next deploy doesn't download them again. Anything else that ran on a runner could read the next deploy's keys while they are on disk, which is why only reviewed workflows from master may run there, and why whoever can push to master is trusted with the deploy secrets.
 
-Keeping tokens on the runner hosts instead was rejected. Any job that lands on a runner could read them, whatever its environment, so approvals would stop protecting them. The runners would also have to be long-lived machines holding every token at rest, and rotating a token would mean editing two hosts by hand. An external vault handing out short-lived credentials would be stronger, but none of the three providers exchanges GitHub's OIDC tokens for short-lived ones, so a vault would store the same long-lived tokens and add a service to run. Tokens get an expiry where the provider supports one, and are rotated yearly and whenever someone with access leaves.
+A public repo raises the stakes, because anyone can open a pull request. Pull requests never run on these runners: `check.yaml` sends them to GitHub's, and the runner group refuses workflows from any other ref. Going public also brings what this private repo can't have on the current plan: branch protection for master, with CODEOWNERS requiring an admin's review for `.github/workflows/`. Workflows on fork pull requests from outside collaborators should wait for approval before they run, even on GitHub's runners.
 
-The runners matter for changes, not for running networks. If both are down, every devnet keeps running its last applied state, and only merges, launches, and rollouts wait.
+Keeping tokens on the runner hosts instead was rejected. Any job that lands on a runner could read them, whatever its environment, so approvals would stop protecting them, and rotating a token would mean editing two hosts by hand. An external vault handing out short-lived credentials would be stronger, but none of the three providers exchanges GitHub's OIDC tokens for short-lived ones, so a vault would store the same long-lived tokens and add a service to run. Tokens get an expiry where the provider supports one, and are rotated yearly and whenever someone with access leaves.
+
+The runners matter for changes, not for running networks. If both are down, every devnet keeps running its last applied state, and only pushes, launches, and rollouts wait.
 
 ## Tooling deploys through the existing ArgoCD setups, each with a new generator for this repo
 
@@ -373,7 +367,7 @@ The existing ApplicationSets keep serving glamsterdam and the other live repos u
 
 ## AI native means one schema, one CLI, and state you can read
 
-An agent working in this repo needs the same three things a new teammate does. `AGENTS.md` explains the layout and the rules. The JSON schema makes a bad spec fail in `devnetctl validate` before CI does. `devnetctl diff` and `status` show what will change and what is running, in text an agent can read. Common operations become skills: create a devnet, bump a client across networks, debug a node that won't peer. Reports keep living next to their network, as `md/` does today. Because every change is a PR with a rendered summary, an agent's work gets the same review a human's does.
+An agent working in this repo needs what a new teammate does. `AGENTS.md` explains the layout and the rules, and `devnetctl help <command>` explains each command with examples. The JSON schema makes a bad spec fail in `devnetctl validate` before CI does. `devnetctl status` shows what every node is running, and `-json` gives it to an agent as data. Not built yet: skills for common operations, such as creating a devnet or bumping a client, and a rendered summary of each pull request's changes for review.
 
 ## Rollout: prove it on a small pilot, then at 100 nodes
 
@@ -389,7 +383,6 @@ An agent working in this repo needs the same three things a new teammate does. `
 - [x] Build the self-updating applier and render per-node vars in CI, on the pilot devnet with one node per client pair
 - [x] Have the applier write `status.json` and textfile metrics, and gate upgradoor through `devnet-applier busy` and `devnet-applier check`
 - [x] Set up the repo guardrails: the SOPS encryption and recipient check, and gitleaks in CI and a pre-commit hook
-- [ ] Turn on secret scanning push protection when the repo goes public
 - [x] Run secret-handling CI on the two dedicated runners, restricted to this repo
 - [x] Add per-node secret delivery and keygen with per-key passwords
 - [x] List validator ranges explicitly per node, validate them, and ship each node's keys as its own `validators.age`, checked with a 50,000-key node
@@ -399,8 +392,8 @@ An agent working in this repo needs the same three things a new teammate does. `
 - [x] Add the core and platform ArgoCD generators, with classic-key exceptions for the files their sidecars decrypt, and deploy the pilot's tooling through them
 - [x] Add platform's generator for this repo's `ingress.sops.yaml` files, so pilot nodes can log in to Loki and VictoriaMetrics
 - [x] Confirm the pilot's metrics and logs arrive: metrics in VictoriaMetrics from every node, bootnodes once they wrote to the right endpoint, and container logs in ClickHouse's `external.otel_logs` through the OTLP gateway, which sends nothing to Loki
-- [ ] Run a 100-node scale test with metrics, logs and xatu shipping off, and record time from VM creation to running containers, time to full peering, and upgrade rollout time; add a Packer image only if boot time or boot failures call for it. A 1,000-node test costs too much for now; the design still targets 1,000 nodes
-- [ ] Launch the next real devnet from this repo
+- [x] Run a scale test: pilot-devnet-4 launched 178 DigitalOcean nodes with 168,000 validators and finalized. Clients ran on every node 4 to 13 minutes after its first bundle, but the deploy job took 42 minutes, 35 of them uploading keystores one at a time; batching has since cut that to an estimated 10. Time to full peering and an image rollout weren't measured. A 1,000-node test costs too much for now; the design still targets 1,000 nodes
+- [ ] Launch the next real devnet from this repo: orb-devnet-0, in [#3](https://github.com/ethpandaops/ethereum-devnets/pull/3)
 
 Follow-ups that came out of the pilot:
 
@@ -409,14 +402,16 @@ Follow-ups that came out of the pilot:
 - [ ] Build a Grafana dashboard on the applier metrics
 - [x] Set `upgradoor_agent_status_files` once upgradoor releases status-file forwarding, so its UI shows the applier's phase
 - [ ] Teach cartographoor to read this repo ([cartographoor#128](https://github.com/ethpandaops/cartographoor/pull/128), in review)
-- [ ] Make the repo public after the guardrails are in place
+- [ ] Make the repo public. At the same time, turn on secret scanning push protection, require approval for workflows on fork pull requests from outside collaborators, and protect master with CODEOWNERS on `.github/workflows/`
+- [ ] Build `devnetctl keys publish`, so an admin can generate and upload a big network's key batches while OpenTofu runs; post-quantum keys will need it
+- [ ] Prune old revisions and torn-down networks' prefixes from the networks bucket
 - [ ] Deferred: build `devnetctl rollout` and `rollout.yaml`, so a broken change stops at the canaries. Until then `devnetctl bundle` points every node at each revision at once, and we fix forward
 - [ ] Alert when a node's applier fails, goes silent or gets stuck ([platform#5356](https://github.com/ethpandaops/platform/pull/5356), in review)
 - [ ] Hold a move's recipients in the pointer until every donor reports the revision applied, so a silent donor stalls the move without relying on the operator's check
 
 The pilot serves `/api/v1/nodes/validator-ranges`, which cartographoor reads. The node inventory endpoint that template-devnets also publishes is left out, because nothing reads it.
 
-It's done when we can launch a 100-node devnet where an admin runs one infra apply and everything else is merged PRs. The biggest risk is an applier bug that breaks every node at once. The silent-applier alert and the SSH escape hatch limit that; canary-first rollout of the applier would too, once the waves exist.
+It's done when we can launch a 100-node devnet where an admin runs one `devnetctl up` and everything else is a push. The biggest risk is an applier bug that breaks every node at once. The silent-applier alert and the SSH escape hatch limit that; canary-first rollout of the applier would too, once the waves exist.
 
 I rejected three alternatives. ansible-pull would still clone git on every node and still depend on cross-host facts, such as ENRs taken from `hostvars`, which a pull run can't see. Kubernetes on the node VMs would mean one control plane stretched across 1,000 machines in several clouds and regions, with host networking for p2p, and that is a lot to run for a devnet. NixOS would give clean pulls, but the clients ship as Docker images and the team would need to learn Nix.
 
