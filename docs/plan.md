@@ -1,14 +1,14 @@
 # ethereum-devnets plan
 
-Every new devnet becomes one `network.yaml` in `ethpandaops/ethereum-devnets`. CI compiles it into infrastructure, genesis, bootnode ENRs, and one signed bundle per node, and a small applier on each node pulls its bundle and runs it. upgradoor stays as the health-gated rollout layer on top. Launching, upgrading, or resizing a devnet is a merged pull request, and nobody runs `ansible-playbook`. The design is settled, and the next step is a 6 to 10 node pilot.
+Every new devnet becomes one `network.yaml` in `ethpandaops/ethereum-devnets`. `devnetctl` turns it into infrastructure, genesis and bootnode ENRs, CI turns that into one signed bundle per node, and a small applier on each node pulls its bundle and runs it. upgradoor stays as the health-gated rollout layer on top. Launching, upgrading, or resizing a devnet is a merged pull request, and nobody runs `ansible-playbook`. The pilot, pilot-devnet-0, runs on this setup with its tooling deployed through ArgoCD; the next steps are the failure drills, the repo guardrails, and a 1,000-node scale test.
 
 The push model has reached its limit. glamsterdam devnet-9 and devnet-10 ran about 1,008 hosts each, and that took `forks = 400`, the mitogen strategy, and a hand-written `scripts/gen-devnet10-inventory.py` because Terraform no longer matched the topology. Each family repo also carries its own copy of the roughly 70 template files, so a fix lands in five places. Live networks such as glamsterdam-devnet-8 stay on their current repos and tooling; this plan covers only devnets created from now on.
 
 A launch flows through these steps:
 
 1. A pull request changes `network.yaml`; CI validates it and posts a summary of what changes.
-2. After merge, an admin runs `devnetctl infra apply`, which creates the machines and writes their non-secret outputs to `config/infra.json`.
-3. CI generates genesis and computes the bootnode ENRs.
+2. After merge, an admin runs `devnetctl up`, which creates the machines, writes their non-secret outputs to `config/infra.json`, and the first time generates genesis and the bootnode ENRs.
+3. CI renders each node's vars and generates its secrets and validator keys.
 4. CI publishes one signed bundle per node to object storage.
 5. Each node boots from stock Debian, pulls its bundle, and applies it; upgradoor gates later image rolls.
 6. Nodes report their applied revision and health through the metrics pipeline they already have.
@@ -52,8 +52,8 @@ ethereum-devnets/
 ├── .sops.yaml                  age recipients: team members and CI
 ├── go.mod                      one Go module for devnetctl and the applier
 ├── cmd/
-│   ├── devnetctl/              validate, render, diff, infra, launch, rollout, status, node retire
-│   └── applier/                the node daemon
+│   ├── devnetctl/              new, up, nodes, validate, render, genesis, infra, and CI's keygen, bundle, sync, publish
+│   └── devnet-applier/         the node daemon, plus its busy and check subcommands for upgradoor
 ├── internal/                   shared code: spec, render, bundle, signing, encryption
 ├── schema/
 │   └── network.schema.json     the contract every network.yaml must meet
@@ -135,6 +135,8 @@ R2 won because it charges nothing for egress, which matters when 1,000 nodes dow
 ## Every node reports what it runs through the metrics and logs pipelines it already has
 
 Every node already runs Prometheus with remote write to VictoriaMetrics and Vector shipping logs, so tracking needs no new service. The applier exposes a few metrics for each layer (`os`, `containers`): the revision it should run, the revision it has applied, when it last succeeded, the result of its last run, and how many tasks the last drift check would change. The full Ansible output stays in the node's local journal and is never shipped, because it can contain secrets; only task names and results leave the node, as metrics.
+
+Today the applier writes `/var/lib/devnet/status.json` after every step: its phase (`starting`, `waiting`, `applying`, `rebooting`, `failed` or `idle`), the desired and applied revisions, the current task and attempt, the next retry, the last error, and when it last succeeded. It writes the same facts as metrics to `/var/lib/devnet/metrics/devnet_applier.prom`, which node_exporter's textfile collector exports. upgradoor reads them through two applier subcommands: `devnet-applier busy` holds off package upgrades and reboots while a run is in flight, and `devnet-applier check` marks the host unhealthy when the applier has failed. Both treat an unknown phase as busy or failed, and a run with no progress for 30 minutes stops counting as busy and makes `check` report the host unhealthy, so a dead applier can't block upgradoor forever.
 
 `devnetctl status` compares each node's applied revision with the desired one from the pointer and groups the result:
 
@@ -253,13 +255,13 @@ The Cloudflare token is the weak spot today. The current repos write node record
 
 ## Bootnode ENRs are computed before any node boots
 
-Startup has a real dependency chain: every node needs bootnode ENRs and enodes in its config before it starts. Today that comes from runtime facts such as `bootnodoor_fact_enr`, which forces Ansible to touch bootnodes before every other host. In the new setup, CI computes all of it ahead of time from three inputs:
+Startup has a real dependency chain: every node needs bootnode ENRs and enodes in its config before it starts. Today that comes from runtime facts such as `bootnodoor_fact_enr`, which forces Ansible to touch bootnodes before every other host. In the new setup, `devnetctl genesis` computes all of it ahead of time from three inputs:
 
 1. **Key:** each bootnode's key derives from a seed, as `bootnodoor_privkey` already does with `sha256(secret_bootnodoor_seed:chain_id)`.
 2. **IP:** OpenTofu gives bootnodes reserved IPs, so the address is known after provisioning and survives a rebuild.
 3. **Fork digest:** the ENR's `eth2` field comes from the genesis fork version and `genesis_validators_root`, which the genesis step outputs.
 
-With those three, `devnetctl` signs the CL ENRs and builds the EL enodes in CI. It writes them to `config/bootstrap_nodes.txt` and the EL bootnode list, which every client reads at startup. Only bootnodes need a precomputed identity. All other nodes generate their own keys on first start. Any later fork that changes the `eth2` field doesn't matter for discovery, because peers learn the updated ENR over discv5.
+With those three, `devnetctl genesis` signs the CL ENRs and builds the EL enodes into `config/bootnodes.yaml`, and render turns that into the bootnode lists every client reads at startup. CI derives the same bootnode keys from the seed when it builds each bootnode's bundle. Only bootnodes need a precomputed identity. All other nodes generate their own keys on first start. Any later fork that changes the `eth2` field doesn't matter for discovery, because peers learn the updated ENR over discv5.
 
 ## Discovery at 1,000 nodes uses several dedicated bootnodes
 
@@ -370,23 +372,37 @@ An agent working in this repo needs the same three things a new teammate does. `
 
 ## Rollout: prove it on a small pilot, then at 1,000 nodes
 
-- [ ] Write the schema and `devnetctl render`, and check its output against what template-devnets produces for an identical small devnet
-- [ ] Move genesis generation and bootnode ENR computation into CI
-- [ ] Write the `ansible/` playbook from the existing roles, and the cloud-init template and retrying bootstrap service, on stock Debian 13 for both clouds and both architectures
-- [ ] Ship the playbook in bundles and test a live OS change (an sshd drop-in) on the pilot
+- [x] Write the schema, `devnetctl validate` and `devnetctl render`, with an explicit `nodes:` map that `devnetctl nodes add` and `nodes remove` edit
+- [x] Generate genesis and the bootnode ENRs and enodes with `devnetctl genesis`, which `devnetctl up` runs before nodes need them
+- [x] Write the `ansible/` playbook from the existing roles, and the cloud-init template and retrying bootstrap service, on stock Debian 13 for both clouds and both architectures
+- [x] Ship the playbook in signed bundles that each node's applier pulls, with per-network overrides in `networks/<family>/<name>/ansible/`
+- [ ] Test a live OS change (an sshd drop-in) on the pilot
 - [ ] Add `requirements.lock` and the collection bump workflow, and roll a collection commit to the pilot
 - [ ] Test retries and the rollout pause on the pilot by failing an apt mirror and pushing a deliberately broken change
-- [ ] Create the three R2 buckets and their tokens by hand, set up the three GitHub environments, and build `devnetctl infra` for admin-run applies
-- [ ] Build the applier, and turn the container roles' group vars into per-node vars rendered by CI, on a 10-node pilot devnet
-- [ ] Set up the repo guardrails (SOPS check, gitleaks, push protection) and the restricted runner group before the repo goes public
+- [x] Create the three R2 buckets by hand, keep their tokens out of Terraform state, and build `devnetctl infra` and `devnetctl up` for admin-run applies
+- [x] Build the self-updating applier and render per-node vars in CI, on the pilot devnet with one node per client pair
+- [x] Have the applier write `status.json` and textfile metrics, and gate upgradoor through `devnet-applier busy` and `devnet-applier check`
+- [ ] Set up the repo guardrails (SOPS check, gitleaks, push protection) before the repo goes public
+- [x] Run secret-handling CI on the two dedicated runners, restricted to this repo
 - [x] Add per-node secret delivery and keygen with per-key passwords
 - [x] List validator ranges explicitly per node, validate them, and ship each node's keys as its own `validators.age`, checked with a 50,000-key node
 - [ ] Test a two-phase validator move on the pilot, including a silent donor
 - [ ] Move every secret off client command lines to file options, and add the Vector redaction and the leak canary
-- [ ] Add the core and platform ArgoCD generators and the PQ render sidecar, and deploy the pilot's tooling through them
-- [ ] Add platform's generator for this repo's `ingress.sops.yaml` files, so pilot nodes can log in to Loki and VictoriaMetrics
+- [x] Add the core and platform ArgoCD generators, with classic-key exceptions for the files their sidecars decrypt, and deploy the pilot's tooling through them
+- [x] Add platform's generator for this repo's `ingress.sops.yaml` files, so pilot nodes can log in to Loki and VictoriaMetrics
+- [ ] Confirm the pilot's metrics and logs arrive in VictoriaMetrics and Loki
 - [ ] Run a 1,000-node scale test and record time from VM creation to running containers, time to full peering, and upgrade rollout time; add a Packer image only if boot time or boot failures call for it
 - [ ] Launch the next real devnet from this repo
+
+Follow-ups that came out of the pilot:
+
+- [ ] Speed up first boot, which took 8 minutes for `lighthouse-geth-4`, with the four changes in [Node provisioning timings](https://ampcode.com/artifacts/node-provisioning-timings-2cf385a0-c20c-44f7-8ad6-31e3a708a567)
+- [ ] Build `devnetctl status` and a Grafana dashboard on the applier metrics
+- [ ] Set `upgradoor_agent_status_files` once upgradoor releases status-file forwarding, so its UI shows the applier's phase
+- [ ] Teach cartographoor to read this repo, which needs the repo to be public
+- [ ] Make the repo public after the guardrails are in place
+
+The pilot serves `/api/v1/nodes/validator-ranges`, which cartographoor reads. The node inventory endpoint that template-devnets also publishes is left out, because nothing reads it.
 
 It's done when we can launch a 1,000-node devnet where an admin runs one infra apply and everything else is merged PRs. The biggest risk is an applier bug that breaks every node at once. Canary-first rollout of the applier itself and the SSH escape hatch both limit that.
 
