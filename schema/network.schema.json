@@ -106,12 +106,13 @@
       }
     },
     "shipping": {
-      "description": "Push each node's metrics to VictoriaMetrics and its container logs to Loki. Both default to true; set one to false to launch without it or to turn it off later.",
+      "description": "Push each node's metrics to VictoriaMetrics, its container logs to Loki, and its beacon and engine API events to the network's xatu ingest. Each defaults to true; set one to false to launch without it or to turn it off later.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "metrics": { "type": "boolean", "default": true },
-        "logs": { "type": "boolean", "default": true }
+        "logs": { "type": "boolean", "default": true },
+        "xatu": { "type": "boolean", "default": true }
       }
     },
     "allow_duplicate_validators": {

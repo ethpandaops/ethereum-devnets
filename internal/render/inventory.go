@@ -169,6 +169,8 @@ func NetworkVars(n *spec.Network, d *spec.Defaults) map[string]any {
 		"devnet_log_shipping_enabled":          n.Shipping.LogsOn(),
 		// Turning logs off removes the running Vector container.
 		"vector_cleanup": !n.Shipping.LogsOn(),
+		// Off, the ethereum_node role removes the xatu-sentry container.
+		"ethereum_node_xatu_sentry_enabled": n.Shipping.XatuOn(),
 	}
 }
 

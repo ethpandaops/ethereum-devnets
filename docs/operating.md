@@ -141,12 +141,16 @@ Nothing checks these files for secrets: reference a secret as a
 `<path:...>` placeholder, as the defaults do. For a change every network
 should get, edit `defaults/tooling/<chart>/values.yaml`.
 
-Nodes push metrics to VictoriaMetrics and container logs to Loki unless
-`network.yaml` turns either off, at launch or later:
+Nodes push metrics to VictoriaMetrics, container logs to Loki, and beacon
+and engine API events to the network's xatu ingest, unless `network.yaml`
+turns one off, at launch or later:
 
 ```yaml
-shipping: {metrics: false, logs: false}
+shipping: {metrics: false, logs: false, xatu: false}
 ```
+
+Turning logs or xatu off removes the Vector or xatu-sentry container on the
+next apply; turning it back on starts it again.
 
 ## Change Ansible settings for one network
 

@@ -10,8 +10,6 @@ ethereum_el_bootnodes: >-
   {{ groups['bootnode'] | map('extract', hostvars, 'bootnodoor_fact_el_enr')
      | reject('equalto', '') | list }}
 
-ethereum_node_xatu_sentry_enabled: true
-
 # role: ethpandaops.general.brakebear
 brakebear_download_speed: "{{ ethereum_node_cl_supernode_enabled | ternary('1000Mbps', '100Mbps') }}"
 brakebear_upload_speed: "{{ ethereum_node_cl_supernode_enabled | ternary('1000Mbps', '50Mbps') }}"
