@@ -97,8 +97,9 @@ func TestSilverValidators(t *testing.T) {
 			t.Errorf("%s validators=%v: cl vc=%v lighthouse vc=%v, want %v %v", tc.cl, tc.validators,
 				v["ethereum_node_cl_validator_enabled"], v["lighthouse_validator_enabled"], tc.clVC, tc.lighthouseVC)
 		}
-		if _, ok := v["validator_keys_expected_range"]; ok != tc.validators {
-			t.Errorf("%s validators=%v: validator_keys_expected_range set=%v", tc.cl, tc.validators, ok)
+		if _, ok := v["validator_keys_expected_range"]; ok != tc.validators || v["devnet_validators_enabled"] != tc.validators {
+			t.Errorf("%s validators=%v: validator_keys_expected_range set=%v, devnet_validators_enabled=%v",
+				tc.cl, tc.validators, ok, v["devnet_validators_enabled"])
 		}
 	}
 }

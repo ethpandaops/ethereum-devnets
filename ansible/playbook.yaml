@@ -186,9 +186,11 @@
   roles:
     - role: ethpandaops.general.ethereum_testnet_config
     # Every node with validators, including silver's, whose client turns
-    # its own validator off.
+    # its own validator off. Render sets devnet_validators_enabled; the
+    # role's own default defines validator_keys_expected_range as 0-0 on
+    # every node, so that can't be the test.
     - role: ethpandaops.general.validator_keys
-      when: validator_keys_expected_range is defined
+      when: devnet_validators_enabled | default(false) | bool
     - role: ethpandaops.general.docker_nginx_proxy
     - role: ethpandaops.general.generate_basic_auth_nginx
     - role: ethpandaops.general.ethereum_node

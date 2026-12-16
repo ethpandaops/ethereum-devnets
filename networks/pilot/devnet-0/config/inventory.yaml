@@ -37,6 +37,7 @@ all:
                         - rkrasiuk
                     cloud: hetzner
                     cloud_region: fsn1
+                    devnet_validators_enabled: true
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: false
                     ethereum_node_cl_validator_enabled: true
@@ -64,6 +65,7 @@ all:
                         - skylenet
                     cloud: digitalocean
                     cloud_region: ams3
+                    devnet_validators_enabled: false
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: true
                     ethereum_node_cl_validator_enabled: false
@@ -87,6 +89,7 @@ all:
                         - skylenet
                     cloud: digitalocean
                     cloud_region: nyc1
+                    devnet_validators_enabled: false
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: true
                     ethereum_node_cl_validator_enabled: false
@@ -163,6 +166,7 @@ all:
                     builder_index: 0
                     cloud: digitalocean
                     cloud_region: lon1
+                    devnet_validators_enabled: false
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: false
                     ethereum_node_cl_validator_enabled: false
@@ -211,6 +215,7 @@ all:
                     builder_index: 1
                     cloud: hetzner
                     cloud_region: hel1
+                    devnet_validators_enabled: false
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: false
                     ethereum_node_cl_validator_enabled: false
@@ -290,6 +295,7 @@ all:
                         - yperbasis
                     cloud: hetzner
                     cloud_region: hel1
+                    devnet_validators_enabled: false
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: false
                     ethereum_node_cl_validator_enabled: false
@@ -361,6 +367,7 @@ all:
                         - rjl493456442
                     cloud: digitalocean
                     cloud_region: tor1
+                    devnet_validators_enabled: true
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: true
                     ethereum_node_cl_validator_enabled: true
@@ -427,6 +434,7 @@ all:
                         - rjl493456442
                     cloud: digitalocean
                     cloud_region: sgp1
+                    devnet_validators_enabled: true
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: true
                     ethereum_node_cl_validator_enabled: true
@@ -493,6 +501,7 @@ all:
                         - rjl493456442
                     cloud: hetzner
                     cloud_region: nbg1
+                    devnet_validators_enabled: true
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: false
                     ethereum_node_cl_validator_enabled: true
@@ -559,6 +568,7 @@ all:
                         - rjl493456442
                     cloud: digitalocean
                     cloud_region: blr1
+                    devnet_validators_enabled: true
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: false
                     ethereum_node_cl_validator_enabled: true
@@ -604,6 +614,7 @@ all:
                         - rkrasiuk
                     cloud: hetzner
                     cloud_region: fsn1
+                    devnet_validators_enabled: true
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: false
                     ethereum_node_cl_validator_enabled: true
@@ -656,6 +667,7 @@ all:
                         - JereSalo
                     cloud: hetzner
                     cloud_region: hel1
+                    devnet_validators_enabled: false
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: false
                     ethereum_node_cl_validator_enabled: false
@@ -713,6 +725,7 @@ all:
                         - svlachakis
                     cloud: hetzner
                     cloud_region: hel1
+                    devnet_validators_enabled: true
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: true
                     ethereum_node_cl_validator_enabled: true
@@ -762,6 +775,7 @@ all:
                         - zah
                     cloud: hetzner
                     cloud_region: nbg1
+                    devnet_validators_enabled: false
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: false
                     ethereum_node_cl_validator_enabled: false
@@ -814,6 +828,7 @@ all:
                         - siladu
                     cloud: hetzner
                     cloud_region: nbg1
+                    devnet_validators_enabled: true
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: true
                     ethereum_node_cl_validator_enabled: true
