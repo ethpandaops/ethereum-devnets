@@ -37,14 +37,19 @@ type Params struct {
 
 // Derive picks the chain ID and fork version suffix in the template's ranges
 // (70 followed by seven digits, and six digits) from a hash of the name.
-func Derive(name string) Params {
-	h := sha256.Sum256([]byte("ethereum-devnets/" + name))
+// genesis.chain_id replaces the derived chain ID.
+func Derive(n *spec.Network) Params {
+	h := sha256.Sum256([]byte("ethereum-devnets/" + n.Name))
 	a := binary.BigEndian.Uint64(h[:8])
 	b := binary.BigEndian.Uint64(h[8:16])
-	return Params{
+	p := Params{
 		ChainID:    701000000 + a%8999999,
 		ForkSuffix: fmt.Sprintf("%06d", 100000+b%899999),
 	}
+	if n.Genesis.ChainID > 0 {
+		p.ChainID = n.Genesis.ChainID
+	}
+	return p
 }
 
 // Forks in activation order, with their fork version prefixes.

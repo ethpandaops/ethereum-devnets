@@ -38,6 +38,11 @@
           "type": "integer",
           "minimum": 1
         },
+        "chain_id": {
+          "description": "Chain ID, the EL's and the CL's DEPOSIT_CHAIN_ID. Left out, it is derived from the network's name. Set it when keys built for a chain ID must be used, such as a post-quantum key set, whose keys only match the chain ID they were built for.",
+          "type": "integer",
+          "minimum": 1
+        },
         "balance_tiers": {
           "description": "Genesis balances by tier, the generator's VALIDATOR_BALANCE_TIERS: <min>-<max>[:<weight>],... in ETH. Validators are dealt to the tiers in chunks of 25 in mnemonic order. Needs a generator image that supports it, such as ethpandaops/ethereum-genesis-generator:pq-orb. Left out, every validator gets 32 ETH.",
           "type": "string",
