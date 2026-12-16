@@ -1,0 +1,6 @@
+validator_bls_sync_files: []
+prysm_validator_container_command_extra_args:
+  - --chain-config-file=/network-config/config.yaml
+  - --graffiti={{ inventory_hostname }}
+  - --xmss-leaves={{ pq_xmss_leaves }}
+  - --vrf-slots={{ pq_vrf_slots }}
