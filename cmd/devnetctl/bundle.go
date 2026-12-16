@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -21,6 +22,7 @@ import (
 	"github.com/ethpandaops/ethereum-devnets/internal/bundle"
 	"github.com/ethpandaops/ethereum-devnets/internal/genesis"
 	"github.com/ethpandaops/ethereum-devnets/internal/keys"
+	"github.com/ethpandaops/ethereum-devnets/internal/pqkeys"
 	"github.com/ethpandaops/ethereum-devnets/internal/render"
 	"github.com/ethpandaops/ethereum-devnets/internal/secrets"
 	"github.com/ethpandaops/ethereum-devnets/internal/sign"
@@ -110,6 +112,16 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 			return fmt.Errorf("%w; run devnetctl keygen", err)
 		}
 	}
+	var pq *pqCaches
+	if n.Genesis.PQKeys != "" {
+		m, err := secrets.Require(all, secretsPath, "secret_genesis_mnemonic")
+		if err != nil {
+			return err
+		}
+		pq = &pqCaches{base: n.Genesis.PQKeys, open: func() (*pqkeys.Set, error) {
+			return openPQKeys(context.Background(), n, m[0])
+		}}
+	}
 	published := publishedValidators(o.out, n.Name, sign.PublicKey(key))
 	nodeSecrets := map[string][]byte{}
 	validatorFiles := map[string]bundle.File{}
@@ -129,7 +141,7 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 		}
 		files := map[string][]byte{"vars.yaml": vars}
 		if len(h.Validators) > 0 {
-			f, err := validatorsFile(o.out, n.Name, h, in.Hosts[h.Name].AgePublicKey, validatorKeys, published)
+			f, err := validatorsFile(o.out, n.Name, h, in.Hosts[h.Name].AgePublicKey, validatorKeys, published, pq)
 			if err != nil {
 				return fmt.Errorf("%s: %w", h.Name, err)
 			}
@@ -262,19 +274,47 @@ func publishedValidators(out, network, publicKey string) map[string]string {
 	return files
 }
 
+// pqCaches cuts nodes' cache records from a network's key set, opening it
+// only when a validators file has to be built, so a deploy that reuses every
+// node's file needs no PQ keys token.
+type pqCaches struct {
+	base string
+	open func() (*pqkeys.Set, error)
+	set  *pqkeys.Set
+}
+
+func (p *pqCaches) get(ranges []spec.Range) (map[string][]byte, error) {
+	if p.set == nil {
+		set, err := p.open()
+		if err != nil {
+			return nil, err
+		}
+		p.set = set
+	}
+	return p.set.Caches(context.Background(), ranges)
+}
+
 // validatorsFile writes the node's validator keys, laid out for its client
 // and encrypted to it, to <out>/<network>/validators/<sha>.age, unless that
 // file is already there with the hash a published manifest gives it: sha
 // covers everything that decides the content, so an unchanged node keeps its
 // file and doesn't download its keys again. CI syncs the bucket's
 // validators/ prefix into out before bundling.
-func validatorsFile(out, network string, h render.Host, agePub string, all []keys.Key, published map[string]string) (bundle.File, error) {
+//
+// On a network with a key set (pq set), the file also holds the node's
+// validators' cache records, under pq-cache/<file>@<offset>, which the
+// applier writes into sparse files outside the keys: they aren't secret,
+// but they are large, and this way they move with the keys.
+func validatorsFile(out, network string, h render.Host, agePub string, all []keys.Key, published map[string]string, pq *pqCaches) (bundle.File, error) {
 	sel, err := keys.Select(all, h.Validators)
 	if err != nil {
 		return bundle.File{}, err
 	}
 	id := sha256.New()
 	fmt.Fprintf(id, "validators-v1\n%s\n%s\n%s\n", agePub, h.CL, h.Keyrange)
+	if pq != nil {
+		fmt.Fprintf(id, "pq %s\n", pq.base)
+	}
 	for _, k := range sel {
 		fmt.Fprintln(id, k.Pubkey)
 	}
@@ -283,9 +323,18 @@ func validatorsFile(out, network string, h render.Host, agePub string, all []key
 	if b, err := os.ReadFile(p); err == nil && published[key] == bundle.Hash(b) {
 		return bundle.File{Key: key, SHA256: published[key]}, nil
 	}
-	layout, err := keys.Layout(h.CL, all, h.Validators)
+	layout, err := keys.Layout(h.CL, all, h.Validators, pq != nil)
 	if err != nil {
 		return bundle.File{}, err
+	}
+	if pq != nil {
+		caches, err := pq.get(h.Validators)
+		if err != nil {
+			return bundle.File{}, err
+		}
+		for name, b := range caches {
+			layout[bundle.PQCachePrefix+name] = b
+		}
 	}
 	enc, err := encryptTar(layout, agePub)
 	if err != nil {

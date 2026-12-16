@@ -95,3 +95,46 @@ tooling: [authenticatoor]
 		}
 	}
 }
+
+// A key set's keys match only its chain ID and only from genesis on, and
+// only some clients load them.
+func TestPQKeys(t *testing.T) {
+	d, err := LoadDefaults()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const valid = `
+name: pilot-devnet-0
+genesis:
+  validators: 100
+  forks: { electra: 0, pq: 0 }
+  chain_id: 708091751
+  pq_keys: orb-708091751/a7e8b3b74ee07fec-708091751-validator
+  pq: { xmss_leaves: "0:1048575", vrf_slots: "0:1048575" }
+bootnodes: { count: 1, regions: [ams3] }
+node_defaults: { cloud: hetzner }
+nodes:
+  lighthouse-geth-1: { validators: [0-50] }
+  prysm-geth-1: { validators: [50-100] }
+`
+	for _, tc := range []struct{ name, yaml, wantErr string }{
+		{"valid", valid, ""},
+		{"other chain", strings.Replace(valid, "chain_id: 708091751", "chain_id: 708091750", 1), "the key set is for chain 708091751"},
+		{"no chain", strings.Replace(valid, "  chain_id: 708091751\n", "", 1), "set genesis.chain_id: 708091751"},
+		{"pq later", strings.Replace(valid, "pq: 0", "pq: 1", 1), "pq fork must be at genesis"},
+		{"no pq fork", strings.Replace(valid, ", pq: 0", "", 1), "pq fork must be at genesis"},
+		{"client without pq", strings.Replace(valid, "prysm-geth-1", "nimbus-geth-1", 1), "nodes.nimbus-geth-1: nimbus isn't set up"},
+		{"builder", withBuilder(valid, "buildoor-lighthouse-geth-1: { builder_index: 0 }"), "builders have no post-quantum keys"},
+		{"bad name", strings.Replace(valid, "-708091751-validator", "-708091751-builder", 1), "does not match schema"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Load("networks/pilot/devnet-0/network.yaml", []byte(tc.yaml), d)
+			switch {
+			case tc.wantErr == "" && err != nil:
+				t.Fatalf("unexpected error: %v", err)
+			case tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)):
+				t.Fatalf("error %v, want one containing %q", err, tc.wantErr)
+			}
+		})
+	}
+}

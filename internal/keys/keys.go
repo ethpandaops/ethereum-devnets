@@ -342,8 +342,10 @@ func Select(keys []Key, ranges []spec.Range) ([]Key, error) {
 // Layout returns the files the cl client's validator_keys_sync_files read,
 // relative to validator_keys_local_dir, for the validators in ranges: the
 // directories eth2-val-tools writes, only those this client uses, and the
-// .keyrange marker the validator_keys role compares.
-func Layout(cl string, keys []Key, ranges []spec.Range) (map[string][]byte, error) {
+// .keyrange marker the validator_keys role compares. pq says the keys are
+// leanXMSS keystores, which Prysm reads from Teku's layout instead of a
+// wallet (--xmss-keys-dir and --xmss-secrets-dir).
+func Layout(cl string, keys []Key, ranges []spec.Range, pq bool) (map[string][]byte, error) {
 	sel, err := Select(keys, ranges)
 	if err != nil {
 		return nil, err
@@ -362,11 +364,15 @@ func Layout(cl string, keys []Key, ranges []spec.Range) (map[string][]byte, erro
 			files["teku-keys/"+k.Pubkey+".json"] = k.Keystore
 			files["teku-secrets/"+k.Pubkey+".txt"] = []byte(k.Password)
 		case "prysm":
+			if pq {
+				files["teku-keys/"+k.Pubkey+".json"] = k.Keystore
+				files["teku-secrets/"+k.Pubkey+".txt"] = []byte(k.Password)
+			}
 		default:
 			return nil, fmt.Errorf("no validator key layout for %q", cl)
 		}
 	}
-	if cl == "prysm" {
+	if cl == "prysm" && !pq {
 		wallet, err := prysmWallet(sel)
 		if err != nil {
 			return nil, err

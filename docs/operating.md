@@ -43,6 +43,53 @@ its own mnemonic, seeds and passwords. Validator ranges are copied from the
 source when the validator count is the same, and split evenly over its nodes
 when it differs; edit them freely before genesis.
 
+## Run a network on a post-quantum key set
+
+A post-quantum network's validators sign with leanXMSS keys that
+eth2-val-tools `pq-keys` built ahead of time, for one mnemonic and one chain
+ID. A set lives in the networks bucket under `pq-keys/<name>`: its `.json`,
+`.bin`, `.xmss` and `.vrf` as `pq-keys` wrote them, which hold no secret,
+and its keystore archive only as `-keystores.tar.gz.age`, encrypted to every
+`age1pq1` recipient in `.sops.yaml`, because every node can read that
+bucket. Name the set in `network.yaml` with its chain ID and the pq fork at
+genesis:
+
+```yaml
+genesis:
+  forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, pq: 0}
+  chain_id: 708091751
+  pq_keys: orb-708091751/a7e8b3b74ee07fec-708091751-validator
+```
+
+Before `up`, set `secret_genesis_mnemonic` to the set's mnemonic, whose
+fingerprint is the set's first 16 hex characters, and check it:
+
+```bash
+read -rs M && printf '"%s"' "$M" | sops set --value-stdin networks/<family>/<name>/secrets.sops.yaml '["secret_genesis_mnemonic"]'; unset M
+sops -d --extract '["secret_genesis_mnemonic"]' networks/<family>/<name>/secrets.sops.yaml | python3 -I -c 'import sys,hashlib; m=" ".join(sys.stdin.read().split()); s=hashlib.pbkdf2_hmac("sha512",m.encode(),b"mnemonic",2048); print(hashlib.sha256(b"leanxmss-erc8517-keys"+s).hexdigest()[:16])'
+```
+
+Then:
+
+- `devnetctl genesis` reads the set's public keys for the genesis
+  validators with the nodes' read token from `admin.env`. It refuses a
+  mnemonic of another fingerprint.
+- CI's `keygen` imports the genesis validators' keystores from the set into
+  the network's encrypted key batches once, instead of deriving BLS keys.
+- `bundle` adds each node's validators' cache records (`.xmss`, `.vrf`) to
+  its validators file whenever its validators change. The applier writes
+  them as sparse files to `/var/lib/devnet/pq_keys`, which the validator
+  clients mount read-only.
+
+CI reads the set with the networks token it already has. Nothing writes
+under `pq-keys/` but an admin adding a set, once, with the deploy token.
+
+Only lighthouse, prysm, teku, lodestar and silver are set up for it, from the
+`devnet_pq_*` variables in `ansible/group_vars/all/all.yaml`; a network
+override of a client's validator flags replaces those too. Builders aren't
+supported yet. Networks that share a key set share its chain ID, so only one
+of them may run at a time.
+
 ## Take a network down
 
 ```bash

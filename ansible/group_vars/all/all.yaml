@@ -92,6 +92,21 @@ validator_keys_reshuffle_wait_seconds: >-
   {{ 0 if now(utc=true).timestamp() < ((lookup('file', eth_testnet_config_local_dir_src + '/genesis.json') | from_json).timestamp | int)
      else 800 }}
 
+# Post-quantum networks (genesis.pq_keys). Render sets devnet_pq_keys_dir,
+# where the applier writes this node's validators' cache records as sparse
+# files, and devnet_pq_keys_name, the key set's file name; every other
+# network leaves both undefined, and these come out empty. Validator clients
+# mount the records read-only and load each key from its seed and cache
+# instead of building it. Client flags as pq-devnets runs them.
+devnet_pq_keys_enabled: "{{ devnet_pq_keys_dir is defined }}"
+devnet_pq_keys_volumes: "{{ [devnet_pq_keys_dir ~ ':/pq-keys:ro'] if devnet_pq_keys_enabled | bool else [] }}"
+devnet_pq_xmss_cache_path: "/pq-keys/{{ devnet_pq_keys_name | default('') }}.xmss"
+devnet_pq_vrf_state_path: "/pq-keys/{{ devnet_pq_keys_name | default('') }}.vrf"
+# Lighthouse's and Prysm's validator clients, and silver's, which is Lighthouse's.
+devnet_pq_validator_args: >-
+  {{ ['--vrf-state-url=' ~ devnet_pq_vrf_state_path, '--xmss-cache-url=' ~ devnet_pq_xmss_cache_path]
+     if devnet_pq_keys_enabled | bool else [] }}
+
 # role: ethpandaops.general.ethereum_node
 ethereum_node_images_always_pull: true
 ethereum_node_metrics_exporter_enabled: true

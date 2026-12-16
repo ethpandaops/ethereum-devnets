@@ -129,6 +129,11 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 	if t := n.Genesis.BalanceTiers; t != "" {
 		w("VALIDATOR_BALANCE_TIERS", t)
 	}
+	if n.Genesis.PQKeys != "" {
+		// Generate mounts the key set's .json and .bin here; the generator
+		// takes every validator's public key from them instead of deriving it.
+		w("XMSS_PUBKEY_CACHE", PQCacheDir)
+	}
 	// arbitrum, optimism, lido, as in template-devnets.
 	addrs := map[string]map[string]string{
 		"0x9a97ee9d32a0d68406e32b34c92afb81ce2bc467": {"balance": "100000ETH"},
@@ -167,12 +172,24 @@ var Outputs = []string{
 	"deposit_contract.txt", "deposit_contract_block.txt", "deposit_contract_block_hash.txt",
 }
 
+// PQCacheDir is where the generator finds a key set's public keys.
+const PQCacheDir = "/xmss-keys"
+
 // Generate runs the generator image and writes Outputs to dest. secrets are
 // values that must not appear in its output or in any error it returns.
-func Generate(image, env, dest string, secrets []string) error {
+// pqCache, when set, holds a key set's files by name, which the generator
+// reads from PQCacheDir.
+func Generate(image, env, dest string, secrets []string, pqCache map[string][]byte) error {
 	_, tag, ok := strings.Cut(image, ":")
-	if !ok || !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(tag) {
-		return fmt.Errorf("genesis generator image %s needs a release tag such as 6.2.1", image)
+	if !ok || !regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`).MatchString(tag) {
+		return fmt.Errorf("genesis generator image %s needs a tag, such as a release like 6.2.1", image)
+	}
+	// The example configs at the image's tag, as the template's lookups
+	// fetch: a release's from its v<tag> tag, and a branch build's, such as
+	// :pq-orb, from the branch of the same name.
+	ref := tag
+	if regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(tag) {
+		ref = "v" + tag
 	}
 	in, err := os.MkdirTemp("", "devnetctl-genesis-in-")
 	if err != nil {
@@ -185,8 +202,7 @@ func Generate(image, env, dest string, secrets []string) error {
 	}
 	defer os.RemoveAll(out)
 
-	// The example configs at the image's tag, as the template's lookups fetch.
-	base := "https://raw.githubusercontent.com/ethpandaops/ethereum-genesis-generator/v" + tag + "/config-example/"
+	base := "https://raw.githubusercontent.com/ethpandaops/ethereum-genesis-generator/" + ref + "/config-example/"
 	for _, f := range []string{"cl/config.yaml", "cl/mnemonics.yaml", "el/genesis-config.yaml"} {
 		body, err := fetch(base + f)
 		if err != nil {
@@ -202,9 +218,23 @@ func Generate(image, env, dest string, secrets []string) error {
 
 	// The entrypoint sources values.env under set -x, so its log carries the
 	// mnemonic: keep it in memory and print it only redacted.
+	args := []string{"run", "--rm", "-u", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "-v", out + ":/data", "-v", in + ":/config"}
+	if len(pqCache) > 0 {
+		cache, err := os.MkdirTemp("", "devnetctl-genesis-pq-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(cache)
+		for name, b := range pqCache {
+			if err := writeFile(filepath.Join(cache, name), b, 0o644); err != nil {
+				return err
+			}
+		}
+		os.Chmod(cache, 0o755)
+		args = append(args, "-v", cache+":"+PQCacheDir+":ro")
+	}
 	var log bytes.Buffer
-	cmd := exec.Command("docker", "run", "--rm", "-u", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
-		"-v", out+":/data", "-v", in+":/config", image, "all")
+	cmd := exec.Command("docker", append(args, image, "all")...)
 	cmd.Stdout, cmd.Stderr = &log, &log
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("genesis generator failed (%v):\n%s", err, Redact(lastLines(log.String(), 30), secrets))

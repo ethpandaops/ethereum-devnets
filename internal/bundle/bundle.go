@@ -24,8 +24,31 @@ import (
 	"io"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 )
+
+// PQCachePrefix marks a run of post-quantum cache records in a validators
+// file: pq-cache/<file>@<offset> holds bytes that belong at <offset> in
+// <file>, which the applier writes as a sparse file. Clients index those
+// files by validator, so a node gets only its own validators' records, at
+// the offsets of the whole file.
+const PQCachePrefix = "pq-cache/"
+
+// ParsePQCache splits a validators file entry under PQCachePrefix into the
+// file it belongs to, a plain file name, and its offset in it.
+func ParsePQCache(name string) (file string, off int64, ok bool) {
+	rest, ok := strings.CutPrefix(name, PQCachePrefix)
+	if !ok {
+		return "", 0, false
+	}
+	file, o, ok := strings.Cut(rest, "@")
+	n, err := strconv.ParseInt(o, 10, 64)
+	if !ok || err != nil || n < 0 || file == "" || file == "." || file == ".." || strings.ContainsAny(file, `/\`) {
+		return "", 0, false
+	}
+	return file, n, true
+}
 
 // Pointer says which revision each node should run. Serial only grows, so a
 // node never goes back to an older pointer someone replays.

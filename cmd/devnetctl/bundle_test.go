@@ -30,7 +30,7 @@ func TestValidatorsFileReusesOnlySignedFiles(t *testing.T) {
 	pub := node.Recipient().String()
 	out := t.TempDir()
 
-	first, err := validatorsFile(out, "net", h, pub, all, nil)
+	first, err := validatorsFile(out, "net", h, pub, all, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestValidatorsFileReusesOnlySignedFiles(t *testing.T) {
 		os.WriteFile(filepath.Join(out, bundle.PointerKey("net")), p, 0o644)
 	}
 	reused := func() bool {
-		f, err := validatorsFile(out, "net", h, pub, all, publishedValidators(out, "net", sign.PublicKey(ci)))
+		f, err := validatorsFile(out, "net", h, pub, all, publishedValidators(out, "net", sign.PublicKey(ci)), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"gopkg.in/yaml.v3"
 	"os"
+	"path"
 	"slices"
 	"strings"
 
@@ -177,6 +178,13 @@ func NetworkVars(n *spec.Network, d *spec.Defaults) map[string]any {
 	if pq := n.Genesis.PQ; pq != nil {
 		vars["pq_xmss_leaves"] = pq.XMSSLeaves
 		vars["pq_vrf_slots"] = pq.VRFSlots
+	}
+	// Only post-quantum networks set these, so every other network's
+	// inventory stays as it was. The group_vars wire up the clients'
+	// leanXMSS flags and cache mounts when devnet_pq_keys_dir is defined.
+	if n.Genesis.PQKeys != "" {
+		vars["devnet_pq_keys_dir"] = NodePQKeysDir
+		vars["devnet_pq_keys_name"] = path.Base(n.Genesis.PQKeys)
 	}
 	return vars
 }

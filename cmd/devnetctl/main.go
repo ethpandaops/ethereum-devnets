@@ -486,7 +486,13 @@ func runGenesis(n *spec.Network, d *spec.Defaults, path, dir string, delay time.
 		if image == "" {
 			image = d.Images.Tooling["ethereum_genesis_generator"]
 		}
-		if err := genesis.Generate(image, env, configDir, []string{mnemonic, seed}); err != nil {
+		var pqCache map[string][]byte
+		if n.Genesis.PQKeys != "" {
+			if pqCache, err = pqGenesisCache(n, mnemonic); err != nil {
+				return err
+			}
+		}
+		if err := genesis.Generate(image, env, configDir, []string{mnemonic, seed}, pqCache); err != nil {
 			return err
 		}
 		fmt.Printf("%s: chain %d, genesis in %s\n", configDir, p.ChainID, delay)

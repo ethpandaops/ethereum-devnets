@@ -38,7 +38,14 @@ teku_container_volumes:
 # Split so groups with higher priority (e.g. buildoor) can re-merge the base
 # args instead of replacing them wholesale.
 teku_container_command_extra_args: >-
-  {{ teku_container_command_extra_simple_args }}
+  {{ teku_container_command_extra_simple_args + teku_pq_args }}
+# Teku signs in the beacon node, so its post-quantum validator flags go there
+# too, and the cache mount on teku_validator_container_volumes, which the
+# role adds to the beacon container when it runs validators.
+teku_pq_args: >-
+  {{ (['--Xpq-leanvm-enabled'] if devnet_pq_keys_enabled | bool else [])
+     + (['--Xvalidators-pq-vrf-state-url=file://' ~ devnet_pq_vrf_state_path, '--Xvalidators-pq-xmss-cache-url=' ~ devnet_pq_xmss_cache_path]
+        if devnet_pq_keys_enabled | bool and ethereum_node_cl_validator_enabled | bool else []) }}
 teku_container_command_extra_simple_args:
   - --network=/network-config/config.yaml
   - --genesis-state=/network-config/genesis.ssz
@@ -52,6 +59,5 @@ teku_container_command_extra_simple_args:
   - --metrics-block-timing-tracking-enabled
   - --ignore-weak-subjectivity-period-enabled
   - --rest-api-docs-enabled
-teku_validator_container_volumes:
-  - "{{ teku_validator_datadir }}:/validator-data"
+teku_validator_container_volumes: "{{ [teku_validator_datadir ~ ':/validator-data'] + devnet_pq_keys_volumes }}"
 teku_validator_datadir: /data/teku-validator

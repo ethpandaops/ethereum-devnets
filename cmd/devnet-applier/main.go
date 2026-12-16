@@ -44,7 +44,8 @@ import (
 )
 
 // Paths on the node. The rendered inventory points at the same places
-// (render.NodeNetworkConfigDir, render.NodeValidatorKeysDir).
+// (render.NodeNetworkConfigDir, render.NodeValidatorKeysDir,
+// render.NodePQKeysDir).
 const (
 	stateDir      = "/var/lib/devnet"
 	secretsDir    = "/run/devnet/secrets"
@@ -57,6 +58,7 @@ const (
 	overridesDir  = stateDir + "/inventory-overrides"
 	validatorsDir = stateDir + "/validator_keys"
 	validatorsSHA = stateDir + "/validator_keys.sha256"
+	pqKeysDir     = stateDir + "/pq_keys"
 	stateFile     = stateDir + "/applier.json"
 	maxBackoff    = 30 * time.Minute
 	maxObjectSize = 512 << 20
@@ -435,6 +437,7 @@ func fetch(ctx context.Context, c *config, f bundle.File) ([]byte, error) {
 func applyValidators(ctx context.Context, c *config, f bundle.File) error {
 	if f.Key == "" {
 		os.Remove(validatorsSHA)
+		os.RemoveAll(pqKeysDir)
 		return os.RemoveAll(validatorsDir)
 	}
 	if b, err := os.ReadFile(validatorsSHA); err == nil && strings.TrimSpace(string(b)) == f.SHA256 {
@@ -453,12 +456,18 @@ func applyValidators(ctx context.Context, c *config, f bundle.File) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", f.Key, err)
 	}
+	if err := writePQCaches(pqKeysDir, files); err != nil {
+		return fmt.Errorf("%s: %w", f.Key, err)
+	}
 	tmp := validatorsDir + ".new"
 	os.RemoveAll(tmp)
 	if err := os.MkdirAll(tmp, 0o700); err != nil {
 		return err
 	}
 	for name, b := range files {
+		if strings.HasPrefix(name, bundle.PQCachePrefix) {
+			continue
+		}
 		p := filepath.Join(tmp, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 			return err
@@ -473,6 +482,67 @@ func applyValidators(ctx context.Context, c *config, f bundle.File) error {
 	}
 	log.Printf("validator keys: %d files from %s", len(files), f.Key)
 	return writeAtomic(validatorsSHA, []byte(f.SHA256+"\n"), 0o600)
+}
+
+// writePQCaches writes the post-quantum cache records among a validators
+// file's entries into sparse files in dir, each at the offsets it names, so
+// a node holding validators 1,000 to 1,400 stores only their records while
+// clients read the file as the whole key set's. Each file is replaced in
+// place by a rename, so a client's mount of dir sees the new one on its next
+// start, and files the entries no longer name go. The records aren't
+// secret: dir is readable by the clients' users. Without records, as on
+// every BLS network, dir goes.
+func writePQCaches(dir string, files map[string][]byte) error {
+	runs := map[string]map[int64][]byte{}
+	for name, b := range files {
+		if !strings.HasPrefix(name, bundle.PQCachePrefix) {
+			continue
+		}
+		file, off, ok := bundle.ParsePQCache(name)
+		if !ok {
+			return fmt.Errorf("unexpected %s", name)
+		}
+		if runs[file] == nil {
+			runs[file] = map[int64][]byte{}
+		}
+		runs[file][off] = b
+	}
+	if len(runs) == 0 {
+		return os.RemoveAll(dir)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	os.Chmod(dir, 0o755)
+	for file, parts := range runs {
+		tmp := filepath.Join(dir, file+".tmp")
+		w, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+		if err != nil {
+			return err
+		}
+		for off, b := range parts {
+			if _, err := w.WriteAt(b, off); err != nil {
+				w.Close()
+				return err
+			}
+		}
+		if err := errors.Join(w.Sync(), w.Close(), os.Chmod(tmp, 0o644)); err != nil {
+			return err
+		}
+		if err := os.Rename(tmp, filepath.Join(dir, file)); err != nil {
+			return err
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if runs[e.Name()] == nil {
+			os.RemoveAll(filepath.Join(dir, e.Name()))
+		}
+	}
+	return nil
 }
 
 // decryptTar decrypts a tarball encrypted to this node's age key.

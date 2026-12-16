@@ -55,7 +55,7 @@ func TestGenerateMatchesGenesisKeys(t *testing.T) {
 func TestLayout(t *testing.T) {
 	seed, _ := Seed(mnemonic)
 	keys, _ := Generate(seed, 0, 6)
-	files, err := Layout("teku", keys, rs("3-5"))
+	files, err := Layout("teku", keys, rs("3-5"), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,17 +65,17 @@ func TestLayout(t *testing.T) {
 	if string(files["teku-secrets/"+want[0]+".txt"]) != keys[3].Password || files["teku-keys/"+want[1]+".json"] == nil {
 		t.Errorf("teku files don't name validators 3 and 4: %v", names(files))
 	}
-	two, _ := Layout("lighthouse", keys, rs("0-1", "3-4"))
+	two, _ := Layout("lighthouse", keys, rs("0-1", "3-4"), false)
 	if string(two[".keyrange"]) != "0-1,3-4" || two["keys/"+want[0]+"/voting-keystore.json"] == nil || len(two) != 5 {
 		t.Errorf("lighthouse layout for two ranges: %v", names(two))
 	}
-	lh, _ := Layout("lighthouse", keys, rs("3-4"))
+	lh, _ := Layout("lighthouse", keys, rs("3-4"), false)
 	if lh["keys/"+want[0]+"/voting-keystore.json"] == nil || string(lh["secrets/"+want[0]]) != keys[3].Password {
 		t.Errorf("lighthouse layout: %v", names(lh))
 	}
 
 	// Prysm's wallet holds the selected keys and opens with its password file.
-	p, err := Layout("prysm", keys, rs("3-4", "5-6", "4-5"))
+	p, err := Layout("prysm", keys, rs("3-4", "5-6", "4-5"), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,18 @@ func TestLayout(t *testing.T) {
 		t.Errorf("prysm wallet keys: %d", len(store.PublicKeys))
 	}
 
-	if _, err := Layout("lighthouse", keys, rs("0-2", "5-7")); err == nil {
+	// leanXMSS keystores aren't BLS keys, so Prysm can't wallet them: it
+	// reads Teku's layout through --xmss-keys-dir and --xmss-secrets-dir.
+	pqKeys := []Key{{Pubkey: "0xaa", Keystore: []byte(`{"version":5}`), Password: "pa"}, {Pubkey: "0xbb", Keystore: []byte(`{"version":5}`), Password: "pb"}}
+	pq, err := Layout("prysm", pqKeys, rs("1-2"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pq) != 3 || string(pq["teku-secrets/0xbb.txt"]) != "pb" || pq["teku-keys/0xbb.json"] == nil {
+		t.Errorf("prysm pq layout: %v", names(pq))
+	}
+
+	if _, err := Layout("lighthouse", keys, rs("0-2", "5-7"), false); err == nil {
 		t.Error("laid out validators that were never generated")
 	}
 }
