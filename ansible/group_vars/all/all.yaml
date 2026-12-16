@@ -82,6 +82,13 @@ json_rpc_snooper_container_image: "{{ default_tooling_images.json_rpc_snooper }}
 # in docs/operating.md: the donor drops the range in one revision, the
 # recipient gets it in a later one.
 validator_keys_reshuffle: true
+# A node whose range changed waits two epochs before loading keys, in case
+# another node signed with them. Before genesis nothing has signed, so a
+# launch skips the wait. After genesis it applies even on a new node, which
+# may be receiving moved keys. The EL genesis timestamp is the earlier one.
+validator_keys_reshuffle_wait_seconds: >-
+  {{ 0 if now(utc=true).timestamp() < ((lookup('file', eth_testnet_config_local_dir_src + '/genesis.json') | from_json).timestamp | int)
+     else 800 }}
 
 # role: ethpandaops.general.ethereum_node
 ethereum_node_images_always_pull: true
