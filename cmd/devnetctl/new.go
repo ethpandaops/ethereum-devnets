@@ -65,7 +65,13 @@ func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
 	// ArgoCD project admits and the app name limit.
 	var name, destDir, destPath string
 	for {
-		family, err := p.ask("Family", filepath.Base(filepath.Dir(srcDir)))
+		// A source outside networks/, such as one restored from history,
+		// names its family only in its name.
+		defFamily := filepath.Base(filepath.Dir(srcDir))
+		if filepath.Base(filepath.Dir(filepath.Dir(srcDir))) != "networks" {
+			defFamily, _, _ = strings.Cut(src.Name, "-")
+		}
+		family, err := p.ask("Family", defFamily)
 		if err != nil {
 			return err
 		}
@@ -113,8 +119,9 @@ func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
 	if err := os.MkdirAll(destDir, 0o755); err != nil {
 		return err
 	}
+	handedOff := false
 	defer func() {
-		if err != nil {
+		if err != nil && !handedOff {
 			os.RemoveAll(destDir)
 			fmt.Fprintf(os.Stderr, "%s: removed\n", destDir)
 		}
@@ -184,7 +191,13 @@ func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
 		fmt.Printf("Next: devnetctl up -network %s\n", name)
 		return nil
 	}
-	return runUp(destPath, envFile, d, delay)
+	// From here the directory is up's to keep: once it applies, the new
+	// secrets and infra/ belong to running servers. Rerunning up resumes.
+	handedOff = true
+	if err := runUp(destPath, envFile, d, delay); err != nil {
+		return fmt.Errorf("%w\n%s: kept; rerun devnetctl up -network %s to continue", err, destDir, name)
+	}
+	return nil
 }
 
 // newSpec is the source network.yaml with the new name, validator count and

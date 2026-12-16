@@ -77,6 +77,19 @@ func runDown(path, envFile string, d *spec.Defaults) error {
 	}
 
 	step("Remove from the repository")
+	tracked, err := exec.Command("git", "ls-files", "--", netDir).Output()
+	if err != nil {
+		return err
+	}
+	if len(tracked) == 0 {
+		// Never committed, as when up stopped before its commit.
+		if err := os.RemoveAll(netDir); err != nil {
+			return err
+		}
+		os.Remove(filepath.Dir(netDir)) // the family's directory, if now empty
+		fmt.Printf("Removed %s/; it was never committed.\n", netDir)
+		return nil
+	}
 	fmt.Printf("Removes %s/ in a commit. Git history keeps it.\n", netDir)
 	if ok, err := p.confirm("Remove and commit?"); err != nil || !ok {
 		return errors.Join(err, errors.New("infrastructure destroyed, directory kept; rerun devnetctl down to remove it"))
@@ -95,6 +108,7 @@ func runDown(path, envFile string, d *spec.Defaults) error {
 	if err := os.RemoveAll(netDir); err != nil {
 		return err
 	}
+	os.Remove(filepath.Dir(netDir)) // the family's directory, if now empty
 	fmt.Println("Committed. Push it to remove the network's tooling from ArgoCD: git push")
 	return nil
 }
