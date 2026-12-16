@@ -3,7 +3,7 @@
 # When the collection's master has moved, this installs the new commit, checks
 # the playbook's roles against it, pushes the lock bump to master with the
 # collection commits it brings in, and starts deploy, which rolls the new
-# bundles out canaries first. It pushes directly because this private repo
+# bundles out to every node at once. It pushes directly because this private repo
 # can't protect branches or auto-merge, and the commits were already reviewed
 # in the collection repo.
 #

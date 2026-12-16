@@ -189,7 +189,7 @@ Nodes run the `ethpandaops.general` commit pinned in
 `ansible/requirements.lock.yaml`. Every 15 minutes the `collection` workflow
 compares it with the collection's master; when master has moved, it checks the
 new commit, pushes the bump to master (listing the collection commits in the
-message), and starts deploy, which rolls it out canaries first. Run it now with
+message), and starts deploy, which rolls it out to every node at once. Run it now with
 `gh workflow run collection.yaml`. To hold the collection back, run
 `gh workflow disable collection.yaml` and revert the bump; `gh workflow enable
 collection.yaml` resumes it.

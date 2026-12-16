@@ -1,6 +1,6 @@
 # ethereum-devnets plan
 
-Every new devnet becomes one `network.yaml` in `ethpandaops/ethereum-devnets`. `devnetctl` turns it into infrastructure, genesis and bootnode ENRs, CI turns that into one signed bundle per node, and a small applier on each node pulls its bundle and runs it. upgradoor stays as the health-gated rollout layer on top. Launching, upgrading, or resizing a devnet is a merged pull request, and nobody runs `ansible-playbook`. The pilot, pilot-devnet-0, runs on this setup with its tooling deployed through ArgoCD; the next steps are the failure drills, the repo guardrails, and a 1,000-node scale test.
+Every new devnet becomes one `network.yaml` in `ethpandaops/ethereum-devnets`. `devnetctl` turns it into infrastructure, genesis and bootnode ENRs, CI turns that into one signed bundle per node, and a small applier on each node pulls its bundle and runs it. upgradoor stays as the health-gated rollout layer on top. Launching, upgrading, or resizing a devnet is a merged pull request, and nobody runs `ansible-playbook`. The pilot, pilot-devnet-0, runs on this setup with its tooling deployed through ArgoCD; the failure drills and repo guardrails are done, and the next step is a 100-node scale test.
 
 The push model has reached its limit. glamsterdam devnet-9 and devnet-10 ran about 1,008 hosts each, and that took `forks = 400`, the mitogen strategy, and a hand-written `scripts/gen-devnet10-inventory.py` because Terraform no longer matched the topology. Each family repo also carries its own copy of the roughly 70 template files, so a fix lands in five places. Live networks such as glamsterdam-devnet-8 stay on their current repos and tooling; this plan covers only devnets created from now on.
 
@@ -152,13 +152,19 @@ The task total is what the node's last successful run took, an estimate. Rollout
 
 The same metrics drive a Grafana dashboard and an alert when a node fails or falls behind. Failures name the failing task; the full output is read on the node. A node that stops reporting counts as silent, not up to date. Dashboards, people, and AI agents all read this same data, and it replaces watching playbook output.
 
-## Failed runs retry on their own; a bad change stops at the canaries
+## Failed runs retry on their own; alerts catch a bad change
 
-A mirror returning 500 or a slow registry can't be told apart from a real bug after one run, so retries happen at three levels and the rollout decides when to stop.
+A mirror returning 500 or a slow registry can't be told apart from a real bug after one run, so retries happen inside a run and between runs. Rollout waves, the third level, are deferred: for now every node gets each revision at once, and a broken change is fixed forward.
 
 1. **Inside a run.** Tasks that reach the network retry on their own. The `apt` module's `update_cache_retries`, `retries`/`until` on downloads, and `Acquire::Retries` in the host playbook's apt config cover most failures. Roles in `ethpandaops.general` that lack this get it added.
 2. **Between runs.** If a run still fails, the applier runs the whole playbook again with exponential backoff and jitter: about 1, 2, 4, then 8 minutes, capped at 30. Rerunning from the start is safe because the roles are idempotent. The jitter keeps 1,000 nodes from hitting a recovering mirror at the same second. It keeps retrying while the desired revision is unchanged, and a new revision resets the counter. Image pulls in the container layer retry the same way.
-3. **Across the rollout.** `devnetctl rollout` runs as a short GitHub Actions job every few minutes and on demand. Each run reads the current wave's metrics, moves the pointer forward at most one wave (canaries, then 10%, then the rest), and exits, so no job holds a runner for hours and all rollout state lives in the pointer. It advances only when the current wave's metrics show success. If more than a set share of a wave fails, or the canaries fail after their retries, it pauses the rollout and posts the failing task and node names on the PR. A broken change therefore stops at a handful of nodes, and the fix is a new PR or `devnetctl rollout resume` once the outside problem clears.
+3. **Across the rollout (deferred).** `devnetctl rollout` would run as a short GitHub Actions job every few minutes and on demand. Each run reads the current wave's metrics, moves the pointer forward at most one wave (canaries, then 10%, then the rest), and exits, so no job holds a runner for hours and all rollout state lives in the pointer. It advances only when the current wave's metrics show success. If more than a set share of a wave fails, or the canaries fail after their retries, it pauses the rollout and posts the failing task and node names on the PR. A broken change would therefore stop at a handful of nodes, and the fix would be a new PR or `devnetctl rollout resume` once the outside problem clears.
+
+We deferred the waves because fixing forward works at this size. On the pilot, a deliberately broken change failed all 14 nodes within a minute, the clients kept running and the chain kept finalizing, and the revert reached every node within a minute, even one in the middle of its backoff. Three Grafana alerts in platform's `rules-devnets.yaml` tell us when to fix: a node that failed the same revision three times, an applier that stopped refreshing its metrics for 10 minutes, and a node off its revision for an hour. Without waves, three things need care:
+
+- **A broken applier can't be fixed by a new release.** It never pulls the fix, so each node needs SSH. The silent-applier alert is the signal.
+- **The collection bump reaches every node at once.** The `collection` workflow deploys `ethpandaops.general`'s master every 15 minutes; `gh workflow disable collection.yaml` holds it during a launch or a sensitive test.
+- **Validator moves rely on the operator's ordering.** Push the donors' change, wait until `devnetctl status` shows every donor applied, then push the recipients' (see operating.md).
 
 A node that keeps failing shows in status as `failed (attempt 6, task: Install common packages)`, and the alert fires after a set number of attempts rather than on the first. For 1,000-node launches, a pull-through registry cache in front of Docker Hub keeps a flood of image pulls off Docker Hub's rate limits.
 
@@ -405,12 +411,13 @@ Follow-ups that came out of the pilot:
 - [x] Set `upgradoor_agent_status_files` once upgradoor releases status-file forwarding, so its UI shows the applier's phase
 - [ ] Teach cartographoor to read this repo ([cartographoor#128](https://github.com/ethpandaops/cartographoor/pull/128), in review)
 - [ ] Make the repo public after the guardrails are in place
-- [ ] Build `devnetctl rollout` and `rollout.yaml`, so a broken change stops at the canaries; until then `devnetctl bundle` points every node at each revision at once
+- [ ] Deferred: build `devnetctl rollout` and `rollout.yaml`, so a broken change stops at the canaries. Until then `devnetctl bundle` points every node at each revision at once, and we fix forward
+- [ ] Alert when a node's applier fails, goes silent or gets stuck ([platform#5356](https://github.com/ethpandaops/platform/pull/5356), in review)
 - [ ] Hold a move's recipients in the pointer until every donor reports the revision applied, so a silent donor stalls the move without relying on the operator's check
 
 The pilot serves `/api/v1/nodes/validator-ranges`, which cartographoor reads. The node inventory endpoint that template-devnets also publishes is left out, because nothing reads it.
 
-It's done when we can launch a 100-node devnet where an admin runs one infra apply and everything else is merged PRs. The biggest risk is an applier bug that breaks every node at once. Canary-first rollout of the applier itself and the SSH escape hatch both limit that.
+It's done when we can launch a 100-node devnet where an admin runs one infra apply and everything else is merged PRs. The biggest risk is an applier bug that breaks every node at once. The silent-applier alert and the SSH escape hatch limit that; canary-first rollout of the applier would too, once the waves exist.
 
 I rejected three alternatives. ansible-pull would still clone git on every node and still depend on cross-host facts, such as ENRs taken from `hostvars`, which a pull run can't see. Kubernetes on the node VMs would mean one control plane stretched across 1,000 machines in several clouds and regions, with host networking for p2p, and that is a lot to run for a devnet. NixOS would give clean pulls, but the clients ship as Docker images and the team would need to learn Nix.
 
