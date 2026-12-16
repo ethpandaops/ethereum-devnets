@@ -1,18 +1,1 @@
-validator_keys_sync_files:
-  - src: "{{ validator_keys_local_dir }}/keys/"
-    dest: "{{ silver_lighthouse_validator_datadir }}/pq-keys/"
-  - src: "{{ validator_keys_local_dir }}/secrets/"
-    dest: "{{ silver_lighthouse_validator_datadir }}/pq-secrets/"
-silver_lighthouse_validator_container_volumes:
-  - "{{ silver_lighthouse_validator_datadir }}:/validator-data"
-  - "{{ eth_testnet_config_dir }}:/network-config:ro"
-  - "{{ pq_keys_host_dir }}:{{ pq_keys_container_dir }}:ro"
-silver_lighthouse_validator_container_command_extra_args:
-  - --testnet-dir=/network-config
-  - --graffiti={{ inventory_hostname }}
-  - --pq-keystores-dir=/validator-data/pq-keys
-  - --pq-secrets-dir=/validator-data/pq-secrets
-  - --xmss-leaves={{ pq_xmss_leaves }}
-  - --vrf-slots={{ pq_vrf_slots }}
-  - --xmss-cache-file={{ pq_xmss_cache_path }}
-  - --vrf-cache-file={{ pq_vrf_cache_path }}
+silver_lighthouse_validator_enabled: false
