@@ -13,3 +13,7 @@ lighthouse_validator_container_command_extra_args:
   - --vrf-slots={{ pq_vrf_slots }}
   - --xmss-cache-file={{ devnet_pq_xmss_cache_path }}
   - --vrf-cache-file={{ devnet_pq_vrf_state_path }}
+  # These keys never signed before their clients started, after genesis,
+  # so their leaf counters start at the beginning. Not safe for a key that
+  # signed: take this out once the network has run.
+  - --xmss-leaf-counter-start=1

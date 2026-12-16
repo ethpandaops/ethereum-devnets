@@ -4,3 +4,7 @@ prysm_validator_container_command_extra_args:
   - --graffiti={{ inventory_hostname }}
   - --xmss-leaves={{ pq_xmss_leaves }}
   - --vrf-slots={{ pq_vrf_slots }}
+  # These keys never signed before their clients started, after genesis,
+  # so their leaf counters start at the beginning. Not safe for a key that
+  # signed: take this out once the network has run.
+  - --init-signing-protection
