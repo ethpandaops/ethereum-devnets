@@ -10,14 +10,17 @@ holds the rules.
   file, a test fixture, a commit message or a chat reply. Print key names,
   addresses or public keys only.
 - Secrets live in `networks/*/*/{secrets,ingress,kubernetes}.sops.yaml`.
-  Change them with `sops set` or `devnetctl secrets init`, which take
-  plaintext on stdin. Never write a decrypted copy to disk; `sops -d` to a
+  `devnetctl secrets init -network <network>` generates missing ones. To set
+  one by hand, pass it on stdin, never as an argument: `sops set
+  --value-stdin <file> '["secret_x"]'`, where the value is JSON, so a string
+  keeps its quotes. Never write a decrypted copy to disk; `sops -d` to a
   file, or an editor that saves `.decrypted~` copies, leaves one behind.
 - Admin credentials live in `~/.config/ethereum-devnets/admin.env`. Don't
   read it, and don't export its values in a shell you share with other tools.
 - Plaintext overrides in `networks/*/*/ansible/` and `kubernetes/*.yaml` must
-  never hold a secret; `devnetctl validate` rejects the known secret
-  variables there.
+  never hold a secret. `devnetctl validate` rejects the known secret
+  variables in `ansible/` only; nothing checks `kubernetes/*.yaml`, where a
+  secret is referenced as a `<path:...>` placeholder.
 
 ## Files you edit and files you don't
 
@@ -54,16 +57,26 @@ go run ./cmd/devnetctl render  # then git status: nothing under networks/ may ch
 `validate` and `render` need no credentials. `infra plan` needs an admin's
 credentials and is read-only.
 
+Render fetches the coredevs SSH rosters and GitHub keys into each
+`inventory.yaml`, so it needs network access, and it can change files on a
+clean tree when someone's keys change. If render changes only SSH key lists,
+that is upstream drift, not your change: commit it on its own, as
+`render: refresh SSH keys`.
+
 ## Conventions
 
 - `devnetctl` commands name their network with `-network`, such as
   `-network pilot-devnet-0`.
 - Node names are `<cl>-<el>-<n>`, or `buildoor-<cl>-<el>-<n>` for builders.
-  Names are never reused; add and remove nodes with `devnetctl nodes`.
+  Add and remove nodes with `devnetctl nodes`, which never picks the name of
+  a host that still runs.
 - Validator ranges are half-open: `0-250` is validators 0 to 249. Every
   genesis validator is on one node or listed in `unassigned`.
-- New Kubernetes tools get a chart under `defaults/tooling/<tool>/` and their
-  derived values in `internal/render/tooling.go`; a network turns them on in
-  `tooling:`.
+- A new Kubernetes tool needs its chart and shared values in
+  `defaults/tooling/<tool>/`, its name in the `tooling` enum in
+  `schema/network.schema.json`, its derived values in the `values` map of
+  `render.Tooling` in `internal/render/tooling.go`, and an entry in
+  `toolCharts` in `internal/spec/spec.go` if it ships several charts. A
+  network turns it on in `tooling:`.
 - Nodes run Debian 13. Anything that reaches the network on a node retries,
   because it runs on hundreds of nodes at once.

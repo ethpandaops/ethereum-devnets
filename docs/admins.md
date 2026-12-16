@@ -19,11 +19,13 @@ Never export these in your shell profile or put them in a `.envrc`.
 ## Tools
 
 ```bash
-brew install opentofu age sops
+brew install go opentofu age sops
 ```
 
-SOPS must be 3.12.1 or later and age
-1.3 or later; older versions can't read the post-quantum keys this repo uses.
+Go must be 1.27 or later, as `go.mod` requires, and OpenTofu 1.13.x, as each
+network's `infra/main.tf` pins. SOPS must be 3.12.1 or later and age 1.3 or
+later; older versions can't read the post-quantum keys this repo uses. Genesis
+also needs Docker running, from Docker Desktop or OrbStack.
 
 ## Shared credentials
 
@@ -53,8 +55,10 @@ means revoking only yours.
 ## Secrets access
 
 Generate a post-quantum age key and open a PR adding its public half to
-`.sops.yaml`; an existing admin then runs `sops updatekeys` on every
-`secrets.sops.yaml`:
+`.sops.yaml`. An existing admin then runs `sops updatekeys` on every
+`networks/*/*/*.sops.yaml` (`secrets`, `ingress` and `kubernetes`) and merges
+your PR. Until then, `devnetctl init` reports each network's secrets as
+FAILED; that is expected.
 
 ```bash
 mkdir -p ~/.config/sops/age && umask 077

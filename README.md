@@ -23,12 +23,15 @@ Nobody runs `ansible-playbook` against hosts, and CI never holds cloud tokens.
 ## Quick start
 
 ```bash
-go run ./cmd/devnetctl init                                     # once: tools, age key, credentials
-go run ./cmd/devnetctl new                                      # create a network from an existing one
-go run ./cmd/devnetctl nodes add -network pilot-devnet-0 lighthouse-geth
-go run ./cmd/devnetctl up -network pilot-devnet-0               # infra, genesis, render, commit
+go run ./cmd/devnetctl init                                     # once: checks tools and age key, asks for credentials
+go run ./cmd/devnetctl new                                      # create a network, such as pilot-devnet-1, from an existing one
+go run ./cmd/devnetctl nodes add -network <your-network> lighthouse-geth
+go run ./cmd/devnetctl up -network <your-network>               # infra, genesis, render, commit
 git push                                                        # deploy
 ```
+
+Every command takes the network it changes. Name `pilot-devnet-0` only if
+you mean to change the running pilot.
 
 `go run ./cmd/devnetctl help` lists every command; `help <command>` shows
 examples.

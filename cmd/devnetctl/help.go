@@ -139,7 +139,8 @@ A typical change:
   devnetctl up -network pilot-devnet-0
   git push
 
-Run devnetctl help <command> for details and examples. Guides: docs/admins.md.`
+Run devnetctl help <command> for details and examples. Guides: docs/admins.md
+(setup) and docs/operating.md (changes and debugging).`
 
 // usage is the short form printed on a wrong invocation.
 var usage = func() string {

@@ -21,6 +21,11 @@ minutes.
 Changes that need no machines, such as images, tooling or overrides, only
 need `devnetctl render` and a commit instead of `up`; `up` is never wrong.
 
+To follow a deploy, open the deploy run in the Actions tab: its summary names
+each network's new revision, such as `20261216T094423Z-392004c`. A node has
+it once its `status.json` shows that revision as `applied` with phase `idle`
+(see [below](#see-what-a-node-is-doing)).
+
 ## Create a network
 
 ```bash
@@ -34,8 +39,9 @@ run `devnetctl up -network <name>`. Genesis time is 45 minutes after the
 genesis step by default; pass `-delay 2h` to `new` or `up` for more.
 
 The new network gets the source's nodes, images, tooling and overrides, but
-its own mnemonic, seeds and passwords. Validator ranges come from
-`devnetctl validators split`; edit them freely before genesis.
+its own mnemonic, seeds and passwords. Validator ranges are copied from the
+source when the validator count is the same, and split evenly over its nodes
+when it differs; edit them freely before genesis.
 
 ## Add or remove nodes
 
@@ -47,12 +53,14 @@ devnetctl nodes remove -network pilot-devnet-0 nimbus-ethrex-1
 devnetctl up -network pilot-devnet-0 && git push
 ```
 
-New nodes never reuse a running host's name, so removing `lighthouse-geth-2`
-and adding one gives `lighthouse-geth-5`. A node set to `{}` in `network.yaml`
+New nodes never take the name of a host that still runs, so removing
+`lighthouse-geth-2` and adding one gives `lighthouse-geth-5`. Once the
+highest-numbered node is destroyed, its name can come back. A node set to `{}` in `network.yaml`
 gets the defaults; set `cloud`, `regions`, `size` or `arch: arm64` on one node
 to change just that node. A new node is running its clients about 8 minutes
 after `up` creates it. Removing a node that holds validators fails until its
-ranges move.
+ranges move. When nodes are removed, `up` lists them under the destroys and
+asks you to type the network's name before it deletes their machines.
 
 ## Change client images
 
@@ -65,9 +73,13 @@ images:
 ```
 
 Render, commit, push. upgradoor rolls the new image across the nodes a few at
-a time and stops if the network's health drops; watch it at
-`https://upgradoor.<network>.ethpandaops.io`. To bump an image for every
-network that doesn't pin it, edit `defaults/images.yaml` instead.
+a time and stops if the network's health drops; when `upgradoor` is in the
+network's `tooling:`, watch it at `https://upgradoor.<network>.ethpandaops.io`.
+
+To bump an image for every network that doesn't pin it, edit
+`defaults/images.yaml` instead, run `devnetctl render` with no `-network` so
+every network re-renders, and commit all the changed files. The push
+redeploys every network.
 
 ## Move validators
 
@@ -88,8 +100,9 @@ do it in two pushes:
      - { range: 300-400, reason: offline, note: moving to lighthouse-geth-1 }
    ```
 
-2. Wait until the donor shows the new revision applied (see below), then two
-   more epochs.
+2. Wait until the donor's `status.json` shows the new revision as `applied`
+   with phase `idle` (see [Every change follows one loop](#every-change-follows-one-loop)),
+   then two more epochs.
 3. Remove it from `unassigned`, add it to the recipient's `validators`, and
    push again.
 
@@ -101,10 +114,32 @@ Networks that test double signing on purpose set
 ## Turn tooling and shipping on or off
 
 `tooling:` in `network.yaml` lists the Kubernetes tools to deploy, such as
-dora, spamoor or the faucet; removing one removes its ArgoCD app. Override a
-tool's Helm values for one network in `kubernetes/<tool>.yaml`, which is
-merged over the defaults and what render derives. Tools that need a funded
-account use the ones listed in [genesis.md](genesis.md).
+dora, spamoor or the faucet; removing one removes its ArgoCD app. Tools that
+need a funded account use the ones listed in [genesis.md](genesis.md).
+
+To change a tool's Helm values on one network, add
+`kubernetes/<chart>.yaml` next to its `network.yaml`, then render, commit and
+push. It has the same shape as `defaults/tooling/<chart>/values.yaml`, so
+values sit under the subchart's key; without it, the override silently does
+nothing:
+
+```yaml
+# networks/pilot/devnet-0/kubernetes/dora.yaml
+dora:
+  resources:
+    limits: {memory: 4Gi}
+```
+
+Render layers the shared defaults, then what it derives from the spec (hosts,
+URLs, endpoints), then this file. Maps merge key by key; lists replace the
+whole list, so copy a list to change one item. The file is named after the
+chart, which is the tool's name except for syncoor, which has
+`syncoor-server.yaml` and `syncoor-web.yaml`; any other name fails render.
+upgradoor's and erpc's `config` merge as maps and become the config string
+afterwards, and erpc's `upstreams` are always all the network's nodes.
+Nothing checks these files for secrets: reference a secret as a
+`<path:...>` placeholder, as the defaults do. For a change every network
+should get, edit `defaults/tooling/<chart>/values.yaml`.
 
 Nodes push metrics to VictoriaMetrics and container logs to Loki unless
 `network.yaml` turns either off, at launch or later:
@@ -131,20 +166,26 @@ extra machine on another provider. `up` and `infra plan` pick it up.
 ## See what a node is doing
 
 Nodes are `<node>.<network>.ethpandaops.io`; their IPs are also in
-`config/infra.json`. SSH in as `devops` with a key listed in your GitHub
-account; render fetches the team's keys, so after adding a key, run render
-and push.
+`config/infra.json`. SSH in as `devops`, which has passwordless sudo. Your
+key gets there if your GitHub handle is in the `ethpandaops` team of
+[ethpandaops/coredevs](https://github.com/ethpandaops/coredevs) or in
+`github_all_extra_users` in `ansible/group_vars/all/all.yaml`, and render
+fetches the keys from your GitHub account. After a change to either, or to
+your keys, run render, commit and push.
 
 ```bash
 ssh devops@lighthouse-geth-1.pilot-devnet-0.ethpandaops.io
 cat /var/lib/devnet/status.json          # phase, desired and applied revision, last error
-journalctl -u devnet-applier -f          # the applier and full Ansible output
+sudo journalctl -u devnet-applier -f     # the applier and full Ansible output
 docker ps                                # the running containers
 ```
 
-`status.json`'s `phase` is `waiting` until CI publishes a bundle for the node,
-`applying` while Ansible runs, `failed` with the failing task and the next
-retry time, and `idle` once the node matches the desired revision. The same
+`status.json`'s `phase` is `starting` when the applier starts, `waiting`
+until CI publishes a bundle for the node, `applying` while Ansible runs,
+`rebooting` when a run needs a reboot, `failed` with the next retry time,
+and `idle` once the node matches the desired revision. A failed run names the
+failing `task` when Ansible failed, and has only `error` when fetching,
+verifying or decrypting the bundle failed. The same
 state shows in upgradoor's UI as the host's busy and health checks, and as
 `devnet_applier_*` metrics.
 
@@ -155,8 +196,11 @@ first.
 ## When something goes wrong
 
 - **A node keeps failing.** The applier retries with backoff up to every 30
-  minutes, so a flaky mirror heals by itself. If `status.json` names the
-  same task over and over, the change is broken: fix it in a new commit.
+  minutes, give or take half, so a flaky mirror heals by itself. If
+  `status.json` names the same task over and over, the change is broken: fix
+  it in a new commit. A failed node only picks up the fix at its
+  `next_retry`; to retry now, run `sudo systemctl restart devnet-applier`
+  on it.
 - **The check job fails with "Rendered files are out of date".** Run
   `devnetctl render` and commit what it changes.
 - **`up` or `infra plan` fails with 401.** A token expired. Run

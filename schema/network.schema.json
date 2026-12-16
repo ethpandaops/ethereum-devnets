@@ -129,7 +129,7 @@
       "uniqueItems": true,
       "items": {
         "enum": [
-          "assertoor", "authenticatoor", "blockscout", "buildoor", "checkpointz", "dora", "dugtrio",
+          "assertoor", "authenticatoor", "buildoor", "checkpointz", "dora", "dugtrio",
           "erpc", "faucet", "faucet-agents", "forkmon", "forky", "homepage", "slashoor", "spamoor",
           "syncoor", "tracoor", "upgradoor"
         ]
