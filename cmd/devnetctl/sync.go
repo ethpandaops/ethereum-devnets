@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"crypto/md5"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -16,6 +18,7 @@ import (
 	"github.com/ethpandaops/ethereum-devnets/internal/bundle"
 	"github.com/ethpandaops/ethereum-devnets/internal/keys"
 	"github.com/ethpandaops/ethereum-devnets/internal/s3"
+	"github.com/ethpandaops/ethereum-devnets/internal/sign"
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
 
@@ -47,7 +50,9 @@ func bucketFromEnv() (*s3.Client, error) {
 }
 
 // runSyncPull downloads into out the state keygen and bundle build on: the
-// network's key batches and its validators files. Only objects missing locally or different from the bucket are fetched, so
+// network's key batches, its validators files, and the signed pointer and
+// the manifests it names, which bundle checks validators files against.
+// Only objects missing locally or different from the bucket are fetched, so
 // a runner that keeps out between jobs downloads only what changed.
 //
 // The legacy per-keystore objects are fetched only while the batches don't
@@ -106,8 +111,69 @@ func runSyncPull(ctx context.Context, c *s3.Client, n *spec.Network, out string)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%s: pulled %d objects\n", filepath.Join(out, n.Name), len(todo))
+	published, err := pullPublished(ctx, c, n.Name, out)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s: pulled %d objects\n", filepath.Join(out, n.Name), len(todo)+published)
 	return nil
+}
+
+// pullPublished downloads the network's pointer and the manifest of every
+// revision it names, as they are: bundle verifies their signatures before
+// trusting them. It reads the pointer's revisions unverified only to know
+// which manifests to fetch. A network that was never published has none.
+func pullPublished(ctx context.Context, c *s3.Client, network, out string) (int, error) {
+	write := func(key string, b []byte) error {
+		p := filepath.Join(out, filepath.FromSlash(key))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(p, b, 0o644)
+	}
+	raw, err := c.Get(ctx, bundle.PointerKey(network), 1<<20)
+	if errors.Is(err, s3.ErrNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if err := write(bundle.PointerKey(network), raw); err != nil {
+		return 0, err
+	}
+	var e sign.Envelope
+	if json.Unmarshal(raw, &e) != nil {
+		return 1, nil
+	}
+	var p bundle.Pointer
+	payload, _ := base64.StdEncoding.DecodeString(e.Payload)
+	if json.Unmarshal(payload, &p) != nil {
+		return 1, nil
+	}
+	revs := map[string]bool{p.Revision: true}
+	for _, r := range p.Nodes {
+		revs[r] = true
+	}
+	pulled := 1
+	for rev := range revs {
+		// The name becomes a local path, and nothing has checked it yet.
+		if rev == "" || rev == "." || rev == ".." || strings.ContainsAny(rev, `/\`) {
+			continue
+		}
+		key := bundle.ManifestKey(network, rev)
+		b, err := c.Get(ctx, key, 64<<20)
+		if errors.Is(err, s3.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return pulled, err
+		}
+		if err := write(key, b); err != nil {
+			return pulled, err
+		}
+		pulled++
+	}
+	return pulled, nil
 }
 
 // runSyncPush uploads everything under out/<network> the bucket doesn't

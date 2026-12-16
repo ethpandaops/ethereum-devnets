@@ -1,9 +1,75 @@
 package main
 
 import (
+	"bytes"
+	"crypto/mldsa"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
+
+	"filippo.io/age"
+
+	"github.com/ethpandaops/ethereum-devnets/internal/bundle"
+	"github.com/ethpandaops/ethereum-devnets/internal/keys"
+	"github.com/ethpandaops/ethereum-devnets/internal/render"
+	"github.com/ethpandaops/ethereum-devnets/internal/sign"
+	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
+
+// Anyone who can write to the bucket can put a file encrypted to a node in
+// validators/, so bundle reuses one only when a manifest CI signed lists it
+// with that hash, and rebuilds it otherwise.
+func TestValidatorsFileReusesOnlySignedFiles(t *testing.T) {
+	ci, _ := mldsa.GenerateKey(mldsa.MLDSA65())
+	other, _ := mldsa.GenerateKey(mldsa.MLDSA65())
+	node, _ := age.GenerateHybridIdentity()
+	seed, _ := keys.Seed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about")
+	all, _ := keys.Generate(seed, 0, 2)
+	h := render.Host{Name: "lighthouse-geth-1", CL: "lighthouse", Validators: []spec.Range{{Start: 0, End: 2}}, Keyrange: "0-2"}
+	pub := node.Recipient().String()
+	out := t.TempDir()
+
+	first, err := validatorsFile(out, "net", h, pub, all, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, _ := os.ReadFile(filepath.Join(out, first.Key))
+	publish := func(k *mldsa.PrivateKey) {
+		m, _ := sign.Seal(k, "manifest", bundle.Manifest{Network: "net", Revision: "r1", Validators: map[string]bundle.File{h.Name: first}})
+		p, _ := sign.Seal(k, "pointer", bundle.Pointer{Network: "net", Serial: 1, Revision: "r1"})
+		os.MkdirAll(filepath.Join(out, "net", "revisions", "r1"), 0o755)
+		os.WriteFile(filepath.Join(out, bundle.ManifestKey("net", "r1")), m, 0o644)
+		os.WriteFile(filepath.Join(out, bundle.PointerKey("net")), p, 0o644)
+	}
+	reused := func() bool {
+		f, err := validatorsFile(out, "net", h, pub, all, publishedValidators(out, "net", sign.PublicKey(ci)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(filepath.Join(out, f.Key))
+		if f.Key != first.Key || f.SHA256 != bundle.Hash(b) {
+			t.Fatalf("validators file %s doesn't match its hash", f.Key)
+		}
+		return bytes.Equal(b, built)
+	}
+
+	publish(ci)
+	if !reused() {
+		t.Error("rebuilt a file CI's signed manifest lists")
+	}
+	publish(other)
+	if reused() {
+		t.Error("reused a file listed only by a manifest someone else signed")
+	}
+	// A file swapped in the bucket under a name CI signed is rebuilt too.
+	os.WriteFile(filepath.Join(out, first.Key), built, 0o644)
+	publish(ci)
+	os.WriteFile(filepath.Join(out, first.Key), []byte("forged"), 0o644)
+	if reused() {
+		t.Error("reused a file whose hash differs from the signed manifest")
+	}
+}
 
 // Vector masks exactly these values in a node's logs: each line of a nested
 // or multi-line secret, and nothing short enough to mask ordinary text.

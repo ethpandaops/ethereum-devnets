@@ -110,6 +110,7 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 			return fmt.Errorf("%w; run devnetctl keygen", err)
 		}
 	}
+	published := publishedValidators(o.out, n.Name, sign.PublicKey(key))
 	nodeSecrets := map[string][]byte{}
 	validatorFiles := map[string]bundle.File{}
 	for _, h := range hosts {
@@ -128,7 +129,7 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 		}
 		files := map[string][]byte{"vars.yaml": vars}
 		if len(h.Validators) > 0 {
-			f, err := validatorsFile(o.out, n.Name, h, in.Hosts[h.Name].AgePublicKey, validatorKeys)
+			f, err := validatorsFile(o.out, n.Name, h, in.Hosts[h.Name].AgePublicKey, validatorKeys, published)
 			if err != nil {
 				return fmt.Errorf("%s: %w", h.Name, err)
 			}
@@ -223,12 +224,51 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 	return nil
 }
 
+// publishedValidators maps each validators file the published revisions
+// list to its SHA-256, read from the pointer and manifests sync pull put in
+// out, after checking their signatures against publicKey. Anyone with write
+// access to the bucket could replace a validators file, and anyone can
+// encrypt one to a node's public age key, so only files CI signed earlier
+// are reused. Without a pointer that verifies, bundle rebuilds every file.
+func publishedValidators(out, network, publicKey string) map[string]string {
+	files := map[string]string{}
+	raw, err := os.ReadFile(filepath.Join(out, bundle.PointerKey(network)))
+	if err != nil {
+		return files
+	}
+	var p bundle.Pointer
+	if err := sign.Open(publicKey, "pointer", raw, &p); err != nil || p.Network != network {
+		fmt.Fprintf(os.Stderr, "%s: published pointer doesn't verify (%v); rebuilding every validators file\n", network, err)
+		return files
+	}
+	revs := map[string]bool{p.Revision: true}
+	for _, r := range p.Nodes {
+		revs[r] = true
+	}
+	for rev := range revs {
+		raw, err := os.ReadFile(filepath.Join(out, bundle.ManifestKey(network, rev)))
+		if err != nil {
+			continue
+		}
+		var m bundle.Manifest
+		if err := sign.Open(publicKey, "manifest", raw, &m); err != nil || m.Network != network || m.Revision != rev {
+			fmt.Fprintf(os.Stderr, "%s: manifest of revision %s doesn't verify (%v); rebuilding its validators files\n", network, rev, err)
+			continue
+		}
+		for _, f := range m.Validators {
+			files[f.Key] = f.SHA256
+		}
+	}
+	return files
+}
+
 // validatorsFile writes the node's validator keys, laid out for its client
 // and encrypted to it, to <out>/<network>/validators/<sha>.age, unless that
-// file is already there: sha covers everything that decides the content, so
-// an unchanged node keeps its file and doesn't download its keys again. CI
-// syncs the bucket's validators/ prefix into out before bundling.
-func validatorsFile(out, network string, h render.Host, agePub string, all []keys.Key) (bundle.File, error) {
+// file is already there with the hash a published manifest gives it: sha
+// covers everything that decides the content, so an unchanged node keeps its
+// file and doesn't download its keys again. CI syncs the bucket's
+// validators/ prefix into out before bundling.
+func validatorsFile(out, network string, h render.Host, agePub string, all []keys.Key, published map[string]string) (bundle.File, error) {
 	sel, err := keys.Select(all, h.Validators)
 	if err != nil {
 		return bundle.File{}, err
@@ -240,8 +280,8 @@ func validatorsFile(out, network string, h render.Host, agePub string, all []key
 	}
 	key := bundle.ValidatorsKey(network, hex.EncodeToString(id.Sum(nil)))
 	p := filepath.Join(out, key)
-	if b, err := os.ReadFile(p); err == nil {
-		return bundle.File{Key: key, SHA256: bundle.Hash(b)}, nil
+	if b, err := os.ReadFile(p); err == nil && published[key] == bundle.Hash(b) {
+		return bundle.File{Key: key, SHA256: published[key]}, nil
 	}
 	layout, err := keys.Layout(h.CL, all, h.Validators)
 	if err != nil {
