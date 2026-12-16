@@ -1,0 +1,3 @@
+checkpointz:
+  image:
+    tag: pq-orb-latest
