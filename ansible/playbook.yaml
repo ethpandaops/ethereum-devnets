@@ -145,6 +145,12 @@
         - ethpandaops.general.upgradoor_agent
       # With logs off, vector_cleanup makes the vector role remove its
       # container: Vector's only sink ships logs out.
+    # The vector role restarts Vector on a config change through a handler,
+    # which would otherwise run only at the end of this play. Until then the
+    # old Vector ships without the new revision's redaction, so run it before
+    # anything below starts a container that could log a new secret.
+    - name: Restart Vector with its new config before starting containers
+      ansible.builtin.meta: flush_handlers
     # Prints the network's fake secret, delivered like a real one, every five
     # minutes. Vector must mask it, so Loki should only ever show
     # "leak canary <redacted>"; a shipped "leakcanary-" means redaction broke.
