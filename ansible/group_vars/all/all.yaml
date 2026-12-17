@@ -57,8 +57,10 @@ bootstrap_default_user_authorized_keys_plain: []
 # the GitHub verify environment.
 devnet_status_authorized_key: 'restrict,command="cat /proc/uptime; cat /var/lib/devnet/status.json 2>/dev/null || true" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEeqIX3mRrc70LSEsXOI3gZAs/q8pIoFPWzf2cKEZ25S ethereum-devnets-ci-status'
 
-# Per-client team SSH rosters are fetched at runtime from the coredevs registry
-# (see each client group_vars file). https://github.com/ethpandaops/coredevs
+# Per-client team SSH rosters come from the coredevs registry (see each client
+# group_vars file). devnetctl render resolves these queries into the inventory,
+# taking only each team's Protocol Guild and manual members, not the GitHub
+# orgs coredevs also folds in. https://github.com/ethpandaops/coredevs
 coredevs_api_url: https://coredevs.analytics.production.platform.ethpandaops.io
 
 # ethpandaops core team, sourced from the coredevs ethpandaops team. Handles not
