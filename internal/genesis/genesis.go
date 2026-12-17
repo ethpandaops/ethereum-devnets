@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -59,6 +60,10 @@ var Forks = []struct{ Name, Prefix string }{
 }
 
 const farFuture = "18446744073709551615"
+
+// defaultGasLimit is scheduled from Gloas when network.yaml sets no
+// gas_limit. Without a schedule, clients vote for their own 60M default.
+const defaultGasLimit = 200000000
 
 // ForkEpochs fills in the epochs network.yaml leaves out: forks before the
 // last scheduled one activate at genesis, forks after it stay far in the
@@ -114,10 +119,16 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 		w(up+"_FORK_VERSION", "0x"+f.Prefix+p.ForkSuffix)
 		w(up+"_FORK_EPOCH", epochs[i])
 	}
-	if g := n.Genesis.GasLimit; g > 0 {
-		// As hegota-devnets sets them; the generator's own schedule is empty.
-		w("GENESIS_GASLIMIT", strconv.FormatInt(g, 10))
-		w("GAS_LIMIT_SCHEDULE", fmt.Sprintf(`[{"epoch": 0, "gas_limit": %d}]`, g))
+	gloas := epochs[slices.IndexFunc(Forks, func(f struct{ Name, Prefix string }) bool { return f.Name == "gloas" })]
+	gasLimit := n.Genesis.GasLimit
+	if gasLimit == 0 && gloas != farFuture {
+		gasLimit = defaultGasLimit
+	}
+	if gasLimit > 0 {
+		w("GENESIS_GASLIMIT", strconv.FormatInt(gasLimit, 10))
+		if gloas != farFuture {
+			w("GAS_LIMIT_SCHEDULE", fmt.Sprintf(`[{"epoch": %s, "gas_limit": %d}]`, gloas, gasLimit))
+		}
 	}
 	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
 	w("GENESIS_DELAY", "60")

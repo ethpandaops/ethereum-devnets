@@ -68,29 +68,39 @@ func TestPremine(t *testing.T) {
 }
 
 // The generator sources the env file in a shell, so the schedule must come
-// out as the JSON it parses, and a network without gas_limit must leave the
-// generator's defaults alone.
+// out as the JSON it parses. A network with Gloas always has a schedule, from
+// the Gloas epoch, and one without has none.
 func TestGasLimit(t *testing.T) {
 	const mnemonic = "test test test test test test test test test test test junk"
-	sourced := func(g int64) string {
-		n := &spec.Network{Name: "pilot-devnet-1", Genesis: spec.Genesis{Validators: 64, GasLimit: g}}
-		env, err := Env(n, Derive(n), mnemonic, 1, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		cmd := exec.Command("sh", "-c", `. /dev/stdin; printf '%s|%s' "${GENESIS_GASLIMIT-unset}" "${GAS_LIMIT_SCHEDULE-unset}"`)
-		cmd.Stdin = strings.NewReader(env)
-		out, err := cmd.Output()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(out)
-	}
-	if got, want := sourced(150000000), `150000000|[{"epoch": 0, "gas_limit": 150000000}]`; got != want {
-		t.Errorf("sourced = %s, want %s", got, want)
-	}
-	if got := sourced(0); got != "unset|unset" {
-		t.Errorf("without gas_limit, sourced = %s, want both unset", got)
+	for _, tc := range []struct {
+		name  string
+		limit int64
+		forks map[string]int
+		want  string
+	}{
+		{"default at genesis", 0, map[string]int{"gloas": 0}, `200000000|[{"epoch": 0, "gas_limit": 200000000}]`},
+		{"default at a later Gloas", 0, map[string]int{"fulu": 0, "gloas": 5}, `200000000|[{"epoch": 5, "gas_limit": 200000000}]`},
+		{"Gloas implied by a later fork", 0, map[string]int{"fulu": 0, "pq": 0}, `200000000|[{"epoch": 0, "gas_limit": 200000000}]`},
+		{"set", 150000000, map[string]int{"gloas": 1}, `150000000|[{"epoch": 1, "gas_limit": 150000000}]`},
+		{"set without Gloas", 150000000, map[string]int{"fulu": 0}, "150000000|unset"},
+		{"no Gloas", 0, map[string]int{"fulu": 0}, "unset|unset"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			n := &spec.Network{Name: "pilot-devnet-1", Genesis: spec.Genesis{Validators: 64, GasLimit: tc.limit, Forks: tc.forks}}
+			env, err := Env(n, Derive(n), mnemonic, 1, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("sh", "-c", `. /dev/stdin; printf '%s|%s' "${GENESIS_GASLIMIT-unset}" "${GAS_LIMIT_SCHEDULE-unset}"`)
+			cmd.Stdin = strings.NewReader(env)
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(out) != tc.want {
+				t.Errorf("sourced = %s, want %s", out, tc.want)
+			}
+		})
 	}
 }
 
