@@ -1,2 +1,12 @@
 validator_bls_sync_files: []
 teku_pq_args: "{{ ['--xmss-leaves=' ~ pq_xmss_leaves, '--vrf-slots=' ~ pq_vrf_slots] if ethereum_node_cl_validator_enabled | bool else [] }}"
+teku_container_env:
+  VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
+  VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
+  LETSENCRYPT_HOST: "{{ ethereum_node_beacon_hostname }}"
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://xatu-sentry:4317
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: grpc
+  OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
+teku_container_command_extra_args: >-
+  {{ teku_container_command_extra_simple_args + teku_pq_args
+     + ['--telemetry-events=cl,orbit,cl-attestation', '--telemetry-attestation-slots=4,8,16,24'] }}

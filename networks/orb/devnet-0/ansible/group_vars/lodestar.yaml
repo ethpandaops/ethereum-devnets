@@ -14,3 +14,13 @@ lodestar_validator_container_command_extra_args:
   - --pq.xmssCacheUrl={{ devnet_pq_xmss_cache_path }}
   - --pq.vrfStateUrl={{ devnet_pq_vrf_state_path }}
   - --pq.initLeafRecords
+lodestar_container_env:
+  VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
+  VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
+  LETSENCRYPT_HOST: "{{ ethereum_node_beacon_hostname }}"
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://xatu-sentry:4317
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: grpc
+  OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
+lodestar_container_command_extra_args: >-
+  {{ lodestar_container_command_extra_simple_args
+     + ['--telemetryEvents=cl,orbit,cl-attestation', '--telemetryAttestationSlots=4,8,16,24'] }}
