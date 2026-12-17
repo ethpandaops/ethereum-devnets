@@ -1,8 +1,8 @@
 # Needs no secrets. Pushes to master run on the dedicated ethereum-devnets
 # runners, whose group allows only reviewed workflows on master (add
 # check.yaml@refs/heads/master next to deploy.yaml there). Pull requests run
-# on GitHub's runners: a branch could change this file, and code it runs on
-# the dedicated runners could read the next deploy's secrets.
+# on the org's shared self-hosted pool: a branch could change this file, and
+# code it runs on the dedicated runners could read the next deploy's secrets.
 name: check
 
 on:
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: ${{ github.event_name == 'push' && fromJSON('["self-hosted", "ethereum-devnets"]') || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'push' && fromJSON('["self-hosted", "ethereum-devnets"]') || fromJSON('["self-hosted-ghr", "size-s-x64"]') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
