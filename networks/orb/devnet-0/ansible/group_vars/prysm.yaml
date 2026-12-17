@@ -4,3 +4,4 @@ prysm_validator_container_command_extra_args:
   - --graffiti={{ inventory_hostname }}
   - --xmss-leaves={{ pq_xmss_leaves }}
   - --vrf-slots={{ pq_vrf_slots }}
+  - --init-signing-protection

@@ -16,5 +16,5 @@ silver_validator_container_volumes: >-
   {{ [silver_validator_datadir ~ ':/validator-data', eth_testnet_config_dir ~ ':/network-config:ro']
      + devnet_pq_keys_volumes }}
 silver_validator_container_command_extra_args: >-
-  {{ ['--network=/network-config', '--graffiti=' ~ inventory_hostname, '--init-leaf-records']
+  {{ ['--network=/network-config', '--graffiti=' ~ inventory_hostname]
      + devnet_pq_validator_args }}
