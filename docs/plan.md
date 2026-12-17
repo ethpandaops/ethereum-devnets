@@ -412,7 +412,8 @@ Follow-ups that came out of the pilot:
 - [ ] Deferred: build `devnetctl rollout` and `rollout.yaml`, so a broken change stops at the canaries. Until then `devnetctl bundle` points every node at each revision at once, and we fix forward
 - [ ] Alert when a node's applier fails, goes silent or gets stuck ([platform#5356](https://github.com/ethpandaops/platform/pull/5356), in review)
 - [x] Check every deploy: a verify job waits until every deployed node applies the revision, and fails on a node that fails it twice or never reports
-- [ ] Send every network change, infra included, through a pull request whose checks show what it changes, then lock master ([#1](https://github.com/ethpandaops/ethereum-devnets/issues/1)); the pull request comment is built, locking master waits for the repo going public
+- [x] Send every network change, infra included, through a pull request whose checks show what it changes, and tell it when its revision deploys and goes live ([#1](https://github.com/ethpandaops/ethereum-devnets/issues/1))
+- [ ] Lock master once the repo is public, and have the collection workflow open a pull request instead of pushing
 - [ ] Hold a move's recipients in the pointer until every donor reports the revision applied, so a silent donor stalls the move without relying on the operator's check
 
 The pilot serves `/api/v1/nodes/validator-ranges`, which cartographoor reads. The node inventory endpoint that template-devnets also publishes is left out, because nothing reads it.

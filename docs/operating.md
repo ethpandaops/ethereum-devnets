@@ -47,6 +47,15 @@ as a new node that never booted. Everything already reached the nodes by
 then, so a red verify means fixing forward. Its summary shows the nodes that
 didn't make it, as `devnetctl status` would.
 
+A deploy rebuilds every network that changed since the last deploy that
+succeeded, and every network when a shared file changed (`ansible/`,
+`defaults/`, the Go code). It counts from the last successful deploy, not
+the previous push, because GitHub drops a deploy still queued when a newer
+one queues: three quick merges can deploy only the first and the last, and
+the last then also carries the middle one's changes. Deploys run one at a
+time. A node always finishes the revision it is applying, then picks up the
+newer one, which holds every earlier change.
+
 ## Create a network
 
 ```bash
@@ -331,6 +340,10 @@ verifying or decrypting the bundle failed. The same
 state shows in upgradoor's UI as the host's busy and health checks, and as
 `devnet_applier_*` metrics.
 
+CI's verify job reads the same file over SSH as `devnet-status`, a user on
+every node with no sudo whose one key may only print the node's uptime and
+`status.json`.
+
 The Ansible output stays in the node's journal and is never shipped,
 because it can contain secrets. Don't paste it anywhere without reading it
 first.
@@ -350,6 +363,14 @@ first.
   the node's Vector runs the current `/data/vector/vector.toml`, fix the
   cause, and rotate any secret that container could have logged. A test
   container you start on a node ships its output as well.
+- **Verify is red, or a pull request says "Not live everywhere".** The
+  revision reached every node, but some failed it or never applied it. Run
+  `devnetctl status -network <network>` to see which and why, then fix
+  forward in a new commit. A node that never reported is often a new
+  machine that didn't boot; check it in the cloud console.
+- **A network should run a change but doesn't.** Check its newest revision
+  with `devnetctl status`. To rebuild one network now, run the deploy
+  workflow by hand from the Actions tab with its `network.yaml`.
 - **The check job fails with "Rendered files are out of date".** Run
   `devnetctl render` and commit what it changes.
 - **`up` or `infra plan` fails with 401.** A token expired. Run
