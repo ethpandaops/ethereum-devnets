@@ -31,6 +31,12 @@ genesis changes after launch, or when
 validators move from one node to another in one push. Run `devnetctl diff`
 locally to see the same before you push.
 
+After the merge, the deploy run comments on the pull request: **Deploying**
+with the revision and networks, or **Nothing to deploy** when the merge
+changes nothing the nodes run. Once every node runs the revision, that
+comment turns into **Live**. When verify fails it says so and posts a new
+comment with the nodes that didn't make it, so the author gets notified.
+
 To follow a deploy, open the deploy run in the Actions tab: its summary names
 each network's new revision, such as `20261216T094423Z-392004c`. A node has
 it once its `status.json` shows that revision as `applied` with phase `idle`
