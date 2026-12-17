@@ -7,13 +7,15 @@ is doing. Run everything from the repository root; `devnetctl` below means
 ## Every change follows one loop
 
 ```bash
-# 1. edit network.yaml, or use a command that edits it
-devnetctl up -network pilot-devnet-1   # 2. infra, render, commit; asks before each
-git push                               # 3. deploy
+git switch -c <branch> origin/master            # 1. a branch per change
+# 2. edit network.yaml, or use a command that edits it
+devnetctl up -network pilot-devnet-1            # 3. infra, render, commit; asks before each
+git push -u origin HEAD && gh pr create --fill  # 4. open a pull request
+# 5. merge it once check is green: merging deploys
 ```
 
 `up` shows the infrastructure plan and asks before applying, so a change
-with no new machines just renders and commits. After the push, CI builds new
+with no new machines just renders and commits. After the merge, CI builds new
 bundles (about 2 minutes, in the repo's Actions tab), each node's applier
 picks its own up within a minute, and ArgoCD syncs the tooling within a few
 minutes.
@@ -21,15 +23,18 @@ minutes.
 Changes that need no machines, such as images, tooling or overrides, only
 need `devnetctl render` and a commit instead of `up`; `up` is never wrong.
 
-To have a change reviewed, push a branch and open a pull request instead of
-step 3. Run `up` before opening it: the infrastructure has to exist before
-merge, because merging is what deploys. A comment on the pull request,
-updated on every push, shows what it does to each network, from `devnetctl
+Master only takes pull requests. Run `up` before opening one: the
+infrastructure has to exist before merge, because merging is what deploys.
+For a new network, merge well before genesis, because its nodes can't start
+until the merge deploys them. A pull request merges once `check` passes on a
+branch that is up to date with master, and with a code owner's review when it
+touches `.github/`, `.sops.yaml` or the gitleaks settings. A comment on the
+pull request, updated on every push to its branch, shows what it does to each network, from `devnetctl
 diff`: servers added, replaced or removed, validator ranges, images, tooling
 and shipping. The check fails when infrastructure isn't applied, when
 genesis changes after launch, or when
-validators move from one node to another in one push. Run `devnetctl diff`
-locally to see the same before you push.
+validators move from one node to another in one merge. Run `devnetctl diff`
+locally to see the same before you open it.
 
 After the merge, the deploy run comments on the pull request: **Deploying**
 with the revision and networks, or **Nothing to deploy** when the merge
@@ -124,12 +129,12 @@ of them may run at a time.
 ## Take a network down
 
 ```bash
-devnetctl down -network <network> && git push
+devnetctl down -network <network>   # then open a pull request and merge it
 ```
 
 `down` lists every server and DNS record the destroy removes and asks you to
 type the network's name. It then moves the network's directory to
-`networks-archive/<family>/<name>/` in a commit, and the push takes its
+`networks-archive/<family>/<name>/` in a commit, and merging it takes its
 tooling out of ArgoCD. The archive keeps everything but the `*.sops.yaml`
 secrets, so you can look up how a past network was set up: its
 `network.yaml`, overrides, genesis and rendered configs. Nothing deploys,
@@ -143,7 +148,7 @@ devnetctl nodes add -network pilot-devnet-1 lighthouse-geth                  # o
 devnetctl nodes add -network pilot-devnet-1 -count 3 -cloud digitalocean teku-besu
 devnetctl nodes add -network pilot-devnet-1 -builder teku-nethermind         # an ePBS builder
 devnetctl nodes remove -network pilot-devnet-1 nimbus-ethrex-1
-devnetctl up -network pilot-devnet-1 && git push
+devnetctl up -network pilot-devnet-1   # then open a pull request and merge it
 ```
 
 New nodes never take the name of a host that still runs, so removing
@@ -165,13 +170,13 @@ images:
   geth: ethereum/client-go:v1.17.12
 ```
 
-Render, commit, push. upgradoor rolls the new image across the nodes a few at
+Render, commit, and merge a pull request. upgradoor rolls the new image across the nodes a few at
 a time and stops if the network's health drops; when `upgradoor` is in the
 network's `tooling:`, watch it at `https://upgradoor.<network>.ethpandaops.io`.
 
 To bump an image for every network that doesn't pin it, edit
 `defaults/images.yaml` instead, run `devnetctl render` with no `-network` so
-every network re-renders, and commit all the changed files. The push
+every network re-renders, and commit all the changed files. Merging
 redeploys every network.
 
 ## Move validators
@@ -181,12 +186,12 @@ A node may hold several, such as `[0-250, 900-950]`. `validate` rejects a
 validator on two nodes and any genesis validator that is on no node and not
 listed under `unassigned`.
 
-Moving keys in a single push risks the donor and the recipient signing at the
+Moving keys in a single merge risks the donor and the recipient signing at the
 same time, which slashes. Until the rollout does it in two phases on its own,
-do it in two pushes:
+do it in two pull requests:
 
 1. Take the range off the donor and list it as offline, then render, commit
-   and push:
+   and merge:
 
    ```yaml
    unassigned:
@@ -199,7 +204,7 @@ do it in two pushes:
    donor shown as silent or unreachable hasn't dropped the keys yet: wait
    until it has applied the revision.
 3. Remove it from `unassigned`, add it to the recipient's `validators`, and
-   push again.
+   merge a second pull request.
 
 A node whose range changes stops the client that holds its keys, removes
 them, waits two epochs, then loads its new range. So the donor's remaining
@@ -220,7 +225,7 @@ need a funded account use the ones listed in [genesis.md](genesis.md).
 
 To change a tool's Helm values on one network, add
 `kubernetes/<chart>.yaml` next to its `network.yaml`, then render, commit and
-push. It has the same shape as `defaults/tooling/<chart>/values.yaml`, so
+merge. It has the same shape as `defaults/tooling/<chart>/values.yaml`, so
 values sit under the subchart's key; without it, the override silently does
 nothing:
 
@@ -286,12 +291,12 @@ gh workflow run collection.yaml
 ```
 
 The `collection` workflow compares the pin with the collection's master. When
-master has moved, it checks the new commit, pushes the bump to master (listing
-the collection commits in the message), and starts deploy, which rolls it out
-to every node at once. So pick a quiet moment: not during a launch, a
-validator move or a benchmark. To see what a bump would bring in, compare the
+master has moved, it checks the new commit, then opens a pull request with
+the bump, listing the collection commits, and starts check on it. Merging it
+rolls the collection out to every node at once, so merge at a quiet moment:
+not during a launch, a validator move or a benchmark. To see what a bump would bring in, compare the
 pinned commit with master in the collection repo. To undo one, revert the bump
-commit.
+in a pull request.
 
 ## Add resources only one network needs
 
@@ -305,7 +310,7 @@ reads every node's status over SSH and lists the ones that need attention
 first: not created, unreachable, bootstrapping, silent, or failed with the
 task that failed. It exits non-zero until every node is idle on the newest
 revision, so `devnetctl status -network pilot-devnet-1 && echo rolled out`
-works after a push. Add `-i <key>` if your SSH key isn't the default.
+works after a merge. Add `-i <key>` if your SSH key isn't the default.
 The header names the newest revision's commit and age, and counts nodes per
 state, most urgent first. Only nodes that need attention get a row, most
 urgent first: failed nodes collapse into one line per failing task with its
@@ -323,7 +328,7 @@ key gets there if your GitHub handle is in the `ethpandaops` team of
 [ethpandaops/coredevs](https://github.com/ethpandaops/coredevs) or in
 `github_all_extra_users` in `ansible/group_vars/all/all.yaml`, and render
 fetches the keys from your GitHub account. After a change to either, or to
-your keys, run render, commit and push.
+your keys, run render and merge a pull request with the result.
 
 ```bash
 ssh devops@lighthouse-geth-1.pilot-devnet-1.ethpandaops.io
@@ -379,7 +384,7 @@ first.
 - **`sops` can't decrypt.** Your age key isn't on the file yet; see
   [admins.md](admins.md#secrets-access).
 - **A tool is missing in ArgoCD.** Check it is in `tooling:` and that
-  `kubernetes/<tool>/` was rendered and pushed. App names are
+  `kubernetes/<tool>/` was rendered and merged. App names are
   `services-<network>-<tool>`.
 - **A node was never created.** `up` creates only what `network.yaml` lists
   after render; check `config/hosts.yaml`.

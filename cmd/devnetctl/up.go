@@ -198,7 +198,7 @@ func runUp(path, envFile string, d *spec.Defaults, delay time.Duration) error {
 	}
 	fmt.Print(status.String())
 	if ok, err := p.confirm("Commit these files?"); err != nil || !ok {
-		return errors.Join(err, errors.New("left uncommitted; commit and push them to deploy"))
+		return errors.Join(err, errors.New("left uncommitted; commit them and open a pull request to deploy"))
 	}
 	for _, args := range [][]string{
 		{"add", "--", netDir},
@@ -210,8 +210,19 @@ func runUp(path, envFile string, d *spec.Defaults, delay time.Duration) error {
 			return err
 		}
 	}
-	fmt.Println("Committed. Push it to deploy: git push")
+	fmt.Println("Committed. " + pullRequestHint("merging it deploys."))
 	return nil
+}
+
+// pullRequestHint tells the admin how to get a commit merged, since master
+// only takes pull requests. On master it first moves the commit to a branch.
+func pullRequestHint(merging string) string {
+	out, _ := exec.Command("git", "branch", "--show-current").Output()
+	open := "git push -u origin HEAD && gh pr create --fill"
+	if b := strings.TrimSpace(string(out)); b == "master" || b == "" {
+		open = "git switch -c <branch> && git branch -f master origin/master && " + open
+	}
+	return "Open a pull request; " + merging + "\n  " + open
 }
 
 // planSummary sorts `tofu show -json` resource changes into what the plan

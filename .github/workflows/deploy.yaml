@@ -12,7 +12,7 @@
 # and the variable PUBLIC_BASE_URL, the public bucket's custom domain.
 #
 # The verify job then waits for every deployed node to apply the revision. It
-# runs on the org's shared pool, so a long wait never holds up the next deploy
+# runs on a GitHub-hosted runner, so a long wait never holds up the next deploy
 # on these runners, with one secret from the "verify" environment (master
 # only): STATUS_SSH_KEY, the key of each node's devnet-status user, which may
 # only run the status read.
@@ -322,7 +322,7 @@ jobs:
     # Also after a deploy that failed partway: its earlier networks' nodes
     # have the revision.
     if: ${{ !cancelled() && needs.deploy.outputs.networks != '' }}
-    runs-on: [self-hosted-ghr, size-s-x64]
+    runs-on: ubuntu-24.04
     environment: verify
     timeout-minutes: 40
     permissions:
