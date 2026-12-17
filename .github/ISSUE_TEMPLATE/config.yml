@@ -1,0 +1,6 @@
+# Issues must use a form, so a report names its network.
+blank_issues_enabled: false
+contact_links:
+  - name: SSH access to a devnet's nodes
+    url: https://github.com/ethpandaops/coredevs
+    about: Access comes from your client team's list in ethpandaops/coredevs. Ask to be added there.

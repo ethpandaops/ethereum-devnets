@@ -1,0 +1,49 @@
+name: Report a problem with a devnet
+description: A node, client, tool or the network itself isn't behaving.
+title: "<network>: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Only ethPandaOps collaborators can open pull requests here, so issues are how you reach us. The more of the below you fill in, the faster we can look.
+  - type: input
+    id: network
+    attributes:
+      label: Network
+      description: Its name, as in the URLs, such as `glamsterdam-devnet-9`.
+      placeholder: glamsterdam-devnet-9
+    validations:
+      required: true
+  - type: input
+    id: nodes
+    attributes:
+      label: Nodes or tools
+      description: Which nodes, such as `lighthouse-geth-3`, or tools, such as dora or the faucet. Leave empty if the whole network is affected.
+      placeholder: lighthouse-geth-3, teku-besu-1
+  - type: textarea
+    id: what
+    attributes:
+      label: What's wrong
+      description: What you see, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: since
+    attributes:
+      label: Since when
+      description: A time in UTC, a slot or epoch, or a block number.
+      placeholder: 2026-12-17 09:30 UTC, or epoch 1240
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Links and logs
+      description: Dora or Grafana links, log lines, error messages. Don't paste anything secret, such as keys or passwords; this issue may be public.
+  - type: dropdown
+    id: client
+    attributes:
+      label: Is it your client?
+      description: Tells us whether you can dig in on the node yourself.
+      options:
+        - "Yes, I work on the client involved"
+        - "No"

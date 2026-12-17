@@ -60,3 +60,4 @@ examples.
 - [docs/genesis.md](docs/genesis.md): which genesis accounts are funded and who uses them.
 - [docs/plan.md](docs/plan.md): the design and why, and what is still to do.
 - [AGENTS.md](AGENTS.md): rules for anyone, person or AI agent, changing this repo.
+- [CONTRIBUTING.md](CONTRIBUTING.md): pull requests are for collaborators; everyone else opens an issue.
