@@ -123,7 +123,7 @@ nodes:
 		{"no chain", strings.Replace(valid, "  chain_id: 708091751\n", "", 1), "set genesis.chain_id: 708091751"},
 		{"pq later", strings.Replace(valid, "pq: 0", "pq: 1", 1), "pq fork must be at genesis"},
 		{"no pq fork", strings.Replace(valid, ", pq: 0", "", 1), "pq fork must be at genesis"},
-		{"client without pq", strings.Replace(valid, "prysm-geth-1", "nimbus-geth-1", 1), "nodes.nimbus-geth-1: nimbus isn't set up"},
+		{"client without pq", strings.Replace(valid, "prysm-geth-1", "grandine-geth-1", 1), "nodes.grandine-geth-1: grandine isn't set up"},
 		{"builder", withBuilder(valid, "buildoor-lighthouse-geth-1: { builder_index: 0 }"), "builders have no post-quantum keys"},
 		{"bad name", strings.Replace(valid, "-708091751-validator", "-708091751-builder", 1), "does not match schema"},
 	} {

@@ -88,7 +88,7 @@ type PQ struct {
 
 // PQClients are the consensus clients whose group_vars wire up leanXMSS
 // keys and caches, as pq-devnets runs them.
-var PQClients = []string{"lighthouse", "lodestar", "prysm", "teku", "silver"}
+var PQClients = []string{"lighthouse", "lodestar", "prysm", "teku", "silver", "ethlambda", "nimbus"}
 
 var pqKeySet = regexp.MustCompile(`(^|/)([0-9a-f]{16})-([0-9]+)-validator$`)
 

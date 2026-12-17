@@ -37,12 +37,15 @@ nimbus_container_env:
   VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
   VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
   LETSENCRYPT_HOST: "{{ ethereum_node_beacon_hostname }}"
-nimbus_container_volumes:
-  - "{{ nimbus_datadir }}:/data"
-  - "{{ nimbus_auth_jwt_path }}:/execution-auth.jwt:ro"
-  - "{{ eth_testnet_config_dir }}:/network-config:ro"
+nimbus_container_volumes: >-
+  {{ [nimbus_datadir ~ ':/data', nimbus_auth_jwt_path ~ ':/execution-auth.jwt:ro', eth_testnet_config_dir ~ ':/network-config:ro']
+     + (devnet_pq_keys_volumes if ethereum_node_cl_validator_enabled | bool else []) }}
 nimbus_container_command_extra_args: >-
-  {{ nimbus_container_command_extra_simple_args + nimbus_container_command_extra_bootnode_args }}
+  {{ nimbus_container_command_extra_simple_args + nimbus_container_command_extra_bootnode_args
+     + nimbus_container_command_extra_pq_args }}
+nimbus_container_command_extra_pq_args: >-
+  {{ ['--vrf-cache-url=' ~ devnet_pq_vrf_state_path, '--xmss-cache-url=' ~ devnet_pq_xmss_cache_path]
+     if devnet_pq_keys_enabled | bool and ethereum_node_cl_validator_enabled | bool else [] }}
 nimbus_container_command_extra_simple_args:
   - --network=/network-config
   - --validator-monitor-auto=false

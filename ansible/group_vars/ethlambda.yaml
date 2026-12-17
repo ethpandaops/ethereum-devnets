@@ -38,10 +38,11 @@ ethlambda_container_volumes:
 ethlambda_container_command_extra_args:
   - --network=/network-config
   - --bootnodes={{ ethereum_cl_bootnodes | join(',') }}
-ethlambda_validator_container_volumes:
-  - "{{ ethlambda_validator_datadir }}:/validator-data"
-  - "{{ eth_testnet_config_dir }}:/network-config:ro"
-ethlambda_validator_container_command_extra_args:
-  - --graffiti={{ inventory_hostname }}
+ethlambda_validator_container_volumes: >-
+  {{ [ethlambda_validator_datadir ~ ':/validator-data', eth_testnet_config_dir ~ ':/network-config:ro']
+     + devnet_pq_keys_volumes }}
+ethlambda_validator_container_command_extra_args: >-
+  {{ ['--graffiti=' ~ inventory_hostname]
+     + (['--pq-key-files-dir=/pq-keys'] if devnet_pq_keys_enabled | bool else []) }}
 ethlambda_validator_datadir: /data/ethlambda-validator
 ethlambda_container_pull: true
