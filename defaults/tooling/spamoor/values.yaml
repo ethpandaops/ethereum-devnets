@@ -9,6 +9,8 @@ spamoor:
     repository: registry-1.docker.io/ethpandaops/spamoor
     tag: master-latest
     pullPolicy: Always
+  customArgs:
+    - --startup-defaults=regular-chain-load
   resources:
     requests:
       cpu: 250m
