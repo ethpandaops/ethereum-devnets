@@ -25,4 +25,4 @@ prysm_container_env:
   OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
 prysm_container_command_extra_args: >-
   {{ prysm_container_command_extra_simple_args + prysm_container_command_extra_bootnode_args
-     + ['--telemetry-events=cl,orbit,cl-attestation', '--telemetry-attestation-slots=4,8,16,24'] }}
+     + ['--telemetry-events=cl,orbit,cl-attestation,cl-ptc', '--telemetry-attestation-slots=4,8,16,24', '--telemetry-ptc-slots=6,10,18,26'] }}

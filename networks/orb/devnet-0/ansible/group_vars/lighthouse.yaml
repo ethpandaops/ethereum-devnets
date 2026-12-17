@@ -16,7 +16,7 @@ lighthouse_container_env:
   OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
 lighthouse_container_command_extra_args: >-
   {{ lighthouse_container_command_extra_simple_args
-     + ['--telemetry-events=cl,orbit,cl-attestation,bandwidth', '--telemetry-attestation-slots=4,8,16,24'] }}
+     + ['--telemetry-events=cl,orbit,cl-attestation,cl-ptc,bandwidth', '--telemetry-attestation-slots=4,8,16,24', '--telemetry-ptc-slots=6,10,18,26'] }}
 lighthouse_validator_container_env:
   OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://xatu-sentry:4317
   OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: grpc
