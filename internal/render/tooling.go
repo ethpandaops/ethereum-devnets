@@ -201,11 +201,41 @@ func doraValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
 		"endpoints":          cl,
 		"executionEndpoints": el,
 		"blockDbConfig":      map[string]any{"path": n.Name},
+		"extraEnv":           doraEnv(n),
 	}
 	if builders {
 		d["buildoorOverviewUrl"] = "https://buildoor." + sub
 	}
 	return map[string]any{"dora": d}
+}
+
+func doraEnv(n *spec.Network) []any {
+	env := [][2]string{
+		{"FRONTEND_PPROF", "true"},
+		{"FRONTEND_SHOW_SENSITIVE_PEER_INFOS", "true"},
+		{"API_CORS_ORIGINS", "*"},
+		{"FRONTEND_ENABLE_DAS_GUARDIAN_MASS_SCAN", "true"},
+	}
+	if n.Shipping.XatuOn() {
+		dsn := func(stage, host string) string {
+			return "https://pandaops-dora:<path:/secrets/services/services.enc.yaml#clickhouse | jsonPath {." + stage + ".chproxy.pandaops-dora}>@" + host + ".xatu.ethpandaops.io"
+		}
+		env = append(env,
+			[2]string{"XATU_ENABLED", "true"},
+			[2]string{"XATU_NETWORK_NAME", n.Name},
+			[2]string{"XATU_RAW_CLICKHOUSE_DSN", dsn("raw", "clickhouse")},
+			[2]string{"XATU_RAW_CLICKHOUSE_CACHED_DSN", dsn("raw", "clickhouse-raw-cached")},
+			[2]string{"XATU_RAW_DATABASE", n.Name},
+			[2]string{"XATU_CBT_CLICKHOUSE_DSN", dsn("refined", "clickhouse-refined")},
+			[2]string{"XATU_CBT_CLICKHOUSE_CACHED_DSN", dsn("refined", "clickhouse-refined-cached")},
+			[2]string{"XATU_CBT_DATABASE", n.Name},
+		)
+	}
+	out := make([]any, len(env))
+	for i, e := range env {
+		out[i] = map[string]any{"name": e[0], "value": e[1]}
+	}
+	return out
 }
 
 // upgradoorBeacons is how many beacon nodes the controller watches.
