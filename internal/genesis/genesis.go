@@ -61,9 +61,35 @@ var Forks = []struct{ Name, Prefix string }{
 
 const farFuture = "18446744073709551615"
 
-// defaultGasLimit is scheduled from Gloas when network.yaml sets no
-// gas_limit. Without a schedule, clients vote for their own 60M default.
-const defaultGasLimit = 200000000
+// scheduledGasLimit is the gas limit scheduled from Gloas when network.yaml
+// has no gas_limit_schedule. Without a schedule, clients vote for their own
+// 60M default.
+const scheduledGasLimit = 200000000
+
+// gasLimitSchedule is the EIP-8261 GAS_LIMIT_SCHEDULE as the generator's
+// JSON, empty for a network without Gloas.
+func gasLimitSchedule(set []spec.GasLimitEntry, gloas string) (string, error) {
+	if gloas == farFuture {
+		if len(set) > 0 {
+			return "", fmt.Errorf("genesis.gas_limit_schedule needs the gloas fork")
+		}
+		return "", nil
+	}
+	first, err := strconv.Atoi(gloas)
+	if err != nil {
+		return "", err
+	}
+	if len(set) == 0 {
+		set = []spec.GasLimitEntry{{Epoch: first, GasLimit: scheduledGasLimit}}
+	}
+	for _, e := range set {
+		if e.Epoch < first {
+			return "", fmt.Errorf("genesis.gas_limit_schedule: epoch %d is before gloas at epoch %d", e.Epoch, first)
+		}
+	}
+	out, err := json.Marshal(set)
+	return string(out), err
+}
 
 // ForkEpochs fills in the epochs network.yaml leaves out: forks before the
 // last scheduled one activate at genesis, forks after it stay far in the
@@ -119,16 +145,16 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 		w(up+"_FORK_VERSION", "0x"+f.Prefix+p.ForkSuffix)
 		w(up+"_FORK_EPOCH", epochs[i])
 	}
-	gloas := epochs[slices.IndexFunc(Forks, func(f struct{ Name, Prefix string }) bool { return f.Name == "gloas" })]
-	gasLimit := n.Genesis.GasLimit
-	if gasLimit == 0 && gloas != farFuture {
-		gasLimit = defaultGasLimit
+	if g := n.Genesis.GasLimit; g > 0 {
+		w("GENESIS_GASLIMIT", strconv.FormatInt(g, 10))
 	}
-	if gasLimit > 0 {
-		w("GENESIS_GASLIMIT", strconv.FormatInt(gasLimit, 10))
-		if gloas != farFuture {
-			w("GAS_LIMIT_SCHEDULE", fmt.Sprintf(`[{"epoch": %s, "gas_limit": %d}]`, gloas, gasLimit))
-		}
+	gloas := epochs[slices.IndexFunc(Forks, func(f struct{ Name, Prefix string }) bool { return f.Name == "gloas" })]
+	schedule, err := gasLimitSchedule(n.Genesis.GasLimitSchedule, gloas)
+	if err != nil {
+		return "", err
+	}
+	if schedule != "" {
+		w("GAS_LIMIT_SCHEDULE", schedule)
 	}
 	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
 	w("GENESIS_DELAY", "60")

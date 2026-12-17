@@ -34,9 +34,23 @@
           }
         },
         "gas_limit": {
-          "description": "Gas limit of the genesis block, also set from the Gloas epoch in the consensus config's EIP-8261 GAS_LIMIT_SCHEDULE. Left out, it is 200000000.",
+          "description": "Gas limit of the genesis block. Left out, it is 200000000. The limit after genesis follows gas_limit_schedule.",
           "type": "integer",
           "minimum": 1
+        },
+        "gas_limit_schedule": {
+          "description": "The consensus config's EIP-8261 GAS_LIMIT_SCHEDULE: the gas limit proposers vote for by default from each epoch on. No entry may be before the Gloas epoch. Left out, it is 200000000 from the Gloas epoch.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["epoch", "gas_limit"],
+            "properties": {
+              "epoch": { "type": "integer", "minimum": 0 },
+              "gas_limit": { "type": "integer", "minimum": 1 }
+            }
+          }
         },
         "chain_id": {
           "description": "Chain ID, the EL's and the CL's DEPOSIT_CHAIN_ID. Left out, it is derived from the network's name. Set it when keys built for a chain ID must be used, such as a post-quantum key set, whose keys only match the chain ID they were built for.",
