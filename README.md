@@ -59,6 +59,6 @@ examples.
 - [docs/admins.md](docs/admins.md): becoming an admin, once.
 - [docs/operating.md](docs/operating.md): creating and changing networks, and debugging nodes.
 - [docs/genesis.md](docs/genesis.md): which genesis accounts are funded and who uses them.
-- [docs/plan.md](docs/plan.md): the design and why, and what is still to do.
+- [docs/design.md](docs/design.md): how it works and why. Open work is in [issues labelled `roadmap`](https://github.com/ethpandaops/ethereum-devnets/issues?q=is%3Aopen+label%3Aroadmap).
 - [AGENTS.md](AGENTS.md): rules for anyone, person or AI agent, changing this repo.
 - [CONTRIBUTING.md](CONTRIBUTING.md): pull requests are for collaborators; everyone else opens an issue.
