@@ -140,6 +140,8 @@ func main() {
 			return nil
 		})
 		fs.StringVar(&o.state, "state", "", "list only nodes in this state, such as failed or applying")
+		fs.DurationVar(&o.wait, "wait", 0, "poll every -interval until every node runs the revision, failing after this long")
+		fs.StringVar(&o.revision, "revision", "", "revision -wait waits for (default: the newest any node wants)")
 		paths, rest, err := parseNetworkArgs(fs, args, true)
 		if err == nil && len(rest) > 0 {
 			err = unexpected(rest)
@@ -147,6 +149,8 @@ func main() {
 		exitOn(err)
 		d, err := spec.LoadDefaults()
 		switch {
+		case err == nil && o.wait > 0:
+			err = waitStatus(paths, d, o, os.Stdout)
 		case err == nil && o.watch:
 			err = watchStatus(paths, d, o, os.Stdout)
 		case err == nil:

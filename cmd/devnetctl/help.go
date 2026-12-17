@@ -67,7 +67,7 @@ buckets and its emptied OpenTofu state stay. Rerun it after a failure: it skips 
 
 Example:
   devnetctl down -network <network> && git push`},
-		{"status", "status [-network <network>]... [-node n,...] [-state s] [-all] [-i key] [-json] [-watch [-interval 15s]]",
+		{"status", "status [-network <network>]... [-node n,...] [-state s] [-all] [-i key] [-json] [-watch [-interval 15s]] [-wait 30m [-revision id]]",
 			"Show what every node's applier is doing, read over SSH",
 			`Reads each node's /var/lib/devnet/status.json over SSH as devops, 64 at a
 time, so it works with metrics and logs shipping off. Every node network.yaml
@@ -86,12 +86,19 @@ in place and cut to the window on a terminal. Otherwise it exits non-zero
 unless every node is idle on its network's newest revision. Without -network
 it checks every network.
 
+-wait polls every -interval until every node is idle on -revision or a newer
+one (default: the newest revision any node wants). It fails early when a node
+has failed that revision twice in a row, and after -wait with the nodes that
+never got there, such as a new node that never reported. The deploy workflow
+runs it after every deploy.
+
 Examples:
   devnetctl status -network pilot-devnet-1
   devnetctl status -network pilot-devnet-1 -i ~/.ssh/id_ed25519
   devnetctl status -network pilot-devnet-1 -watch
   devnetctl status -network pilot-devnet-1 -state failed
   devnetctl status -network pilot-devnet-1 -node lighthouse-geth-3,lighthouse-geth-4 -all
+  devnetctl status -network pilot-devnet-1 -wait 20m
   devnetctl status -json | jq '.[].nodes[] | select(.state != "idle")'`},
 		{"nodes", "nodes add|remove -network <network> ...",
 			"Add or remove nodes in network.yaml, with names that never clash",

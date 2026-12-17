@@ -34,7 +34,12 @@ locally to see the same before you push.
 To follow a deploy, open the deploy run in the Actions tab: its summary names
 each network's new revision, such as `20261216T094423Z-392004c`. A node has
 it once its `status.json` shows that revision as `applied` with phase `idle`
-(see [below](#see-what-a-node-is-doing)).
+(see [below](#see-what-a-node-is-doing)). The run's verify job waits for
+that on every node of the networks it deployed, and turns red when a node
+fails the revision twice in a row or hasn't applied it after 30 minutes, such
+as a new node that never booted. Everything already reached the nodes by
+then, so a red verify means fixing forward. Its summary shows the nodes that
+didn't make it, as `devnetctl status` would.
 
 ## Create a network
 

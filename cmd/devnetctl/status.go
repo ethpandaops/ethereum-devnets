@@ -36,6 +36,10 @@ type statusOpts struct {
 	// nodes limits status to these nodes; state shows only nodes in it.
 	nodes []string
 	state string
+	// wait, when set, makes status poll until every node is idle on
+	// revision (default: the newest any node wants), see waitStatus.
+	wait     time.Duration
+	revision string
 	// tty is set when stdout is a terminal, so -watch redraws in place;
 	// color when it may also use colors (no NO_COLOR, TERM isn't dumb).
 	tty, color bool
@@ -134,32 +138,9 @@ func runStatus(paths []string, d *spec.Defaults, o statusOpts, w io.Writer) erro
 	var behind int
 	var all []map[string]any
 	for i, path := range paths {
-		raw, err := os.ReadFile(path)
+		n, hosts, in, err := statusHosts(path, d, o)
 		if err != nil {
 			return err
-		}
-		n, err := spec.Load(path, raw, d)
-		if err != nil {
-			return err
-		}
-		in, err := render.LoadInfra(filepath.Join(filepath.Dir(path), "config", "infra.json"))
-		if errors.Is(err, fs.ErrNotExist) {
-			in, err = &render.Infra{}, nil
-		}
-		if err != nil {
-			return err
-		}
-		hosts := render.Hosts(n, d)
-		if len(o.nodes) > 0 {
-			var picked []render.Host
-			for _, name := range o.nodes {
-				i := slices.IndexFunc(hosts, func(h render.Host) bool { return h.Name == name })
-				if i < 0 {
-					return fmt.Errorf("%s: no node %s", n.Name, name)
-				}
-				picked = append(picked, hosts[i])
-			}
-			hosts = picked
 		}
 		nodes := readStatuses(hosts, in, o)
 		latest := ""
@@ -200,6 +181,140 @@ func runStatus(paths []string, d *spec.Defaults, o statusOpts, w io.Writer) erro
 		return notIdleError(behind)
 	}
 	return nil
+}
+
+// statusHosts loads the network at path and the hosts status reads: every
+// host, or those o.nodes names.
+func statusHosts(path string, d *spec.Defaults, o statusOpts) (*spec.Network, []render.Host, *render.Infra, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	n, err := spec.Load(path, raw, d)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	in, err := render.LoadInfra(filepath.Join(filepath.Dir(path), "config", "infra.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		in, err = &render.Infra{}, nil
+	}
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	hosts := render.Hosts(n, d)
+	if len(o.nodes) > 0 {
+		var picked []render.Host
+		for _, name := range o.nodes {
+			i := slices.IndexFunc(hosts, func(h render.Host) bool { return h.Name == name })
+			if i < 0 {
+				return nil, nil, nil, fmt.Errorf("%s: no node %s", n.Name, name)
+			}
+			picked = append(picked, hosts[i])
+		}
+		hosts = picked
+	}
+	return n, hosts, in, nil
+}
+
+// failFastAttempts is how many runs in a row a node may fail a revision
+// before -wait gives up on it. The applier retries after 1, 2, 4… minutes,
+// so one failure is often a flaky mirror; two are rarely.
+const failFastAttempts = 2
+
+// waitStatus reads every network's nodes every o.interval until each is idle
+// on its target revision or a newer one: o.revision, or else the newest any
+// node wants. It returns early when a node has failed the target
+// failFastAttempts times in a row, and after o.wait with the nodes that
+// never got there, including new nodes that never reported. Either way it
+// prints each network's status as status does.
+func waitStatus(paths []string, d *spec.Defaults, o statusOpts, w io.Writer) error {
+	type network struct {
+		n      *spec.Network
+		hosts  []render.Host
+		in     *render.Infra
+		target string
+		nodes  []nodeStatus
+	}
+	var nets []*network
+	for _, path := range paths {
+		n, hosts, in, err := statusHosts(path, d, o)
+		if err != nil {
+			return err
+		}
+		nets = append(nets, &network{n: n, hosts: hosts, in: in, target: o.revision})
+	}
+	deadline := time.Now().Add(o.wait)
+	report := func() {
+		for i, nw := range nets {
+			if i > 0 {
+				fmt.Fprintln(w)
+			}
+			current := 0
+			for _, s := range nw.nodes {
+				if reached(s, nw.target) {
+					current++
+				}
+			}
+			printStatus(w, nw.n.Name, nw.target, revisionSubject(nw.target), current, nw.nodes, o, time.Now())
+		}
+	}
+	for {
+		var pending, failed []string
+		for _, nw := range nets {
+			nw.nodes = readStatuses(nw.hosts, nw.in, o)
+			if o.revision == "" {
+				for _, s := range nw.nodes {
+					nw.target = max(nw.target, s.Desired)
+				}
+			}
+			for _, s := range nw.nodes {
+				switch waitVerdict(s, nw.target) {
+				case "failed":
+					failed = append(failed, fmt.Sprintf("%s/%s", nw.n.Name, s.Node))
+				case "pending":
+					pending = append(pending, fmt.Sprintf("%s/%s (%s)", nw.n.Name, s.Node, s.State))
+				}
+			}
+		}
+		switch {
+		case len(failed) > 0:
+			report()
+			return fmt.Errorf("failed %d times in a row: %s", failFastAttempts, strings.Join(failed, ", "))
+		case len(pending) == 0:
+			report()
+			return nil
+		case !time.Now().Add(o.interval).Before(deadline):
+			report()
+			n, more := len(pending), ""
+			if n > 10 {
+				pending, more = pending[:10], fmt.Sprintf(" and %d more", n-10)
+			}
+			return fmt.Errorf("%d node(s) not on the revision after %s: %s%s", n, o.wait, strings.Join(pending, ", "), more)
+		}
+		if !o.json {
+			fmt.Fprintf(w, "%s: %d node(s) not there yet\n", time.Now().UTC().Format("15:04:05"), len(pending))
+		}
+		time.Sleep(o.interval)
+	}
+}
+
+// reached says whether s is idle on target or a newer revision. Revisions
+// start with their UTC time, so they sort by age.
+func reached(s nodeStatus, target string) bool {
+	return target != "" && s.State == "idle" && s.Applied >= target
+}
+
+// waitVerdict is done when s reached target, failed when it failed target
+// (or a newer revision) failFastAttempts times in a row, and pending
+// otherwise: applying, retrying, unreachable, or not created yet.
+func waitVerdict(s nodeStatus, target string) string {
+	switch {
+	case reached(s, target):
+		return "done"
+	case target != "" && s.State == "failed" && s.Desired >= target && s.Attempt >= failFastAttempts:
+		return "failed"
+	}
+	return "pending"
 }
 
 // readStatuses reads every host's status over SSH, o.parallel at a time.

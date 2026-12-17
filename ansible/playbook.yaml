@@ -112,6 +112,30 @@
       ansible.builtin.file:
         path: /root/.ssh/authorized_keys
         state: absent
+    # The deploy check reads status.json as this user. Its password is "*",
+    # not locked: sshd can refuse keys for a locked account.
+    - name: Create the status user
+      ansible.builtin.user:
+        name: devnet-status
+        system: true
+        shell: /bin/sh
+        home: /var/lib/devnet-status
+        password: "*"
+        groups: []
+    - name: Create the status user's .ssh
+      ansible.builtin.file:
+        path: /var/lib/devnet-status/.ssh
+        state: directory
+        owner: devnet-status
+        group: devnet-status
+        mode: "0700"
+    - name: Let the deploy check read the status
+      ansible.builtin.copy:
+        dest: /var/lib/devnet-status/.ssh/authorized_keys
+        content: "{{ devnet_status_authorized_key }}\n"
+        owner: devnet-status
+        group: devnet-status
+        mode: "0600"
     # Secrets reach containers as mounted files, never as flags, which show in
     # ps, docker inspect and upgradoor. A group's group_vars define
     # devnet_secret_file_<x>: {name, content}, so only its nodes get the secret.

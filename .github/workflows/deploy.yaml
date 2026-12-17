@@ -10,6 +10,12 @@
 #   R2_PUBLIC_ACCESS_KEY_ID          ethereum-devnets-public-deploy token
 #   R2_PUBLIC_SECRET_ACCESS_KEY
 # and the variable PUBLIC_BASE_URL, the public bucket's custom domain.
+#
+# The verify job then waits for every deployed node to apply the revision. It
+# runs on the org's shared pool, so a long wait never holds up the next deploy
+# on these runners, with one secret from the "verify" environment (master
+# only): STATUS_SSH_KEY, the key of each node's devnet-status user, which may
+# only run the status read.
 name: deploy
 
 on:
@@ -24,10 +30,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: deploy
-  cancel-in-progress: false
-
 env:
   DEVNET_R2_ENDPOINT: https://539bc53131934672bf85e7260ec0b218.r2.cloudflarestorage.com
 
@@ -37,6 +39,14 @@ jobs:
     runs-on: [self-hosted, ethereum-devnets]
     environment: deploy
     timeout-minutes: 60
+    # Per job, not per run: a run waiting in verify mustn't hold the next
+    # deploy.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    outputs:
+      revision: ${{ steps.deploy.outputs.revision }}
+      networks: ${{ steps.deploy.outputs.networks }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,6 +158,7 @@ jobs:
           done
 
       - name: Deploy
+        id: deploy
         if: steps.pick.outputs.networks != ''
         env:
           NETWORKS: ${{ steps.pick.outputs.networks }}
@@ -160,6 +171,7 @@ jobs:
           set -eu
           out="$HOME/.cache/ethereum-devnets/dist"
           rev="$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::7}"
+          deployed=""
           for n in $NETWORKS; do
             dir=$(dirname "$n")
             if [ ! -f "$dir/config/infra.json" ] || [ ! -d "$dir/config/network-config" ]; then
@@ -171,7 +183,10 @@ jobs:
             devnetctl bundle -out "$out" -revision "$rev" -applier-dir "$RUNNER_TEMP/applier" -network "$n"
             devnetctl sync push -out "$out" -network "$n"
             echo "- \`$n\`: revision \`$rev\`" >> "$GITHUB_STEP_SUMMARY"
+            deployed="$deployed $n"
           done
+          echo "revision=$rev" >> "$GITHUB_OUTPUT"
+          echo "networks=$(echo $deployed)" >> "$GITHUB_OUTPUT"
 
       # What config.<network> serves: genesis files, bootnode lists and
       # validator ranges. None of it is secret.
@@ -193,3 +208,67 @@ jobs:
       - name: Remove secrets
         if: always()
         run: rm -rf "$RUNNER_TEMP/secrets"
+
+  # Waits until every node of the deployed networks is idle on this revision,
+  # or a newer one, and fails when one fails it twice in a row or hasn't got
+  # there after 30 minutes. Everything reached the nodes already: a failure
+  # here means fix forward. A newer deploy of the same networks cancels it.
+  verify:
+    needs: deploy
+    if: needs.deploy.outputs.networks != ''
+    runs-on: [self-hosted-ghr, size-s-x64]
+    environment: verify
+    timeout-minutes: 40
+    concurrency:
+      group: verify-${{ needs.deploy.outputs.networks }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # status names the revision's commit from git history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Write SSH key
+        env:
+          STATUS_SSH_KEY: ${{ secrets.STATUS_SSH_KEY }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$STATUS_SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+      # Fails if the key could ever run more than the status read, such as
+      # after someone drops its command= restriction.
+      - name: The key reads status and nothing else
+        env:
+          NETWORKS: ${{ needs.deploy.outputs.networks }}
+        run: |
+          set -eu
+          n=${NETWORKS%% *}
+          ip=$(grep -o '"ipv4": "[0-9.]*"' "$(dirname "$n")/config/infra.json" | head -1 | cut -d'"' -f4)
+          out=$(ssh -i "$RUNNER_TEMP/ssh/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "devnet-status@$ip" id 2>&1 || true)
+          if echo "$out" | grep -q 'uid='; then
+            echo "::error::the status key ran a command of its choosing on $ip"
+            echo "$out"
+            exit 1
+          fi
+      - name: Wait for the nodes
+        env:
+          NETWORKS: ${{ needs.deploy.outputs.networks }}
+          REVISION: ${{ needs.deploy.outputs.revision }}
+        run: |
+          set -o pipefail
+          args=""
+          for n in $NETWORKS; do args="$args -network $n"; done
+          {
+            echo '```'
+            go run ./cmd/devnetctl status $args -user devnet-status -i "$RUNNER_TEMP/ssh/key" -revision "$REVISION" -wait 30m -interval 30s 2>&1
+            rc=$?
+            echo '```'
+            exit $rc
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Remove SSH key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ssh"

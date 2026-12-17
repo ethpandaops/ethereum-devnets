@@ -340,11 +340,12 @@ Jobs split by whether they touch secrets. The check job (gofmt, vet, tests, gitl
 
 The two runners are small DigitalOcean droplets, `ethereum-devnets-ci-1` in ams3 and `ethereum-devnets-ci-2` in nyc3, created and configured in `ethpandaops/ethPandaOps/github-actions-runners`. Their runner group serves only this repo, and only `check.yaml`, `deploy.yaml` and `collection.yaml` from master, so neither another repo's jobs nor a branch's workflow can land on them. The second runner is for availability, so a launch doesn't depend on one machine. They are long-lived, and update and reboot themselves at night once no job is running.
 
-The runners hold no secrets at rest. Every credential is a secret of the `deploy` GitHub environment, which only master can use:
+The runners hold no secrets at rest. Every credential is a secret of a GitHub environment that only master can use:
 
 | Environment | Holds | Used by | Gate |
 | --- | --- | --- | --- |
 | `deploy` | CI age key, CI signing key, write tokens for the networks and public buckets | `deploy.yaml` | `master` only |
+| `verify` | SSH key of each node's `devnet-status` user, which may only print the node's uptime and `status.json` | `deploy.yaml`'s verify job, on the org's shared pool | `master` only |
 
 The deploy job writes the age and signing keys to files for its run and deletes them in its last step. Between jobs a runner keeps only `~/.cache/ethereum-devnets/dist`: each live network's key batches, encrypted to CI and the team, and its validators files, encrypted to their nodes, so the next deploy doesn't download them again. Anything else that ran on a runner could read the next deploy's keys while they are on disk, which is why only reviewed workflows from master may run there, and why whoever can push to master is trusted with the deploy secrets.
 
@@ -409,7 +410,8 @@ Follow-ups that came out of the pilot:
 - [ ] Prune old revisions and torn-down networks' prefixes from the networks bucket
 - [ ] Deferred: build `devnetctl rollout` and `rollout.yaml`, so a broken change stops at the canaries. Until then `devnetctl bundle` points every node at each revision at once, and we fix forward
 - [ ] Alert when a node's applier fails, goes silent or gets stuck ([platform#5356](https://github.com/ethpandaops/platform/pull/5356), in review)
-- [ ] Send every network change, infra included, through a pull request whose checks show what it changes, then lock master ([#1](https://github.com/ethpandaops/ethereum-devnets/issues/1))
+- [x] Check every deploy: a verify job waits until every deployed node applies the revision, and fails on a node that fails it twice or never reports
+- [ ] Send every network change, infra included, through a pull request whose checks show what it changes, then lock master ([#1](https://github.com/ethpandaops/ethereum-devnets/issues/1)); the pull request comment is built, locking master waits for the repo going public
 - [ ] Hold a move's recipients in the pointer until every donor reports the revision applied, so a silent donor stalls the move without relying on the operator's check
 
 The pilot serves `/api/v1/nodes/validator-ranges`, which cartographoor reads. The node inventory endpoint that template-devnets also publishes is left out, because nothing reads it.

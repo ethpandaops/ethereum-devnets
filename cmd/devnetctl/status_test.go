@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -109,4 +110,52 @@ func stripCodes(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// A deploy's check passes once a node runs that revision or a newer one,
+// and gives up early only on a node failing it repeatedly, not on one
+// still failing an older revision or failing once.
+func TestWaitVerdict(t *testing.T) {
+	const target = "20261217T090000Z-bbbbbbb"
+	const older, newer = "20261217T080000Z-aaaaaaa", "20261217T100000Z-ccccccc"
+	for _, c := range []struct {
+		s    nodeStatus
+		want string
+	}{
+		{nodeStatus{State: "idle", Applied: target}, "done"},
+		{nodeStatus{State: "idle", Applied: newer}, "done"},
+		{nodeStatus{State: "idle", Applied: older}, "pending"},
+		{nodeStatus{State: "applying", Applied: older, Desired: target}, "pending"},
+		{nodeStatus{State: "failed", Desired: target, Attempt: 1}, "pending"},
+		{nodeStatus{State: "failed", Desired: target, Attempt: 2}, "failed"},
+		{nodeStatus{State: "failed", Desired: newer, Attempt: 3}, "failed"},
+		{nodeStatus{State: "failed", Desired: older, Attempt: 5}, "pending"},
+		{nodeStatus{State: "unreachable"}, "pending"},
+		{nodeStatus{State: "not created"}, "pending"},
+	} {
+		if got := waitVerdict(c.s, target); got != c.want {
+			t.Errorf("%+v: got %s, want %s", c.s, got, c.want)
+		}
+	}
+	if got := waitVerdict(nodeStatus{State: "idle", Applied: older}, ""); got != "pending" {
+		t.Errorf("no target yet: got %s, want pending", got)
+	}
+}
+
+// The deploy check's SSH key may run only statusScript on the nodes; if the
+// two drift apart, the check reads the wrong thing.
+func TestStatusKeyCommand(t *testing.T) {
+	raw, err := os.ReadFile("../../ansible/group_vars/all/all.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.Contains(line, "ethereum-devnets-ci-status") {
+			if want := `restrict,command="` + statusScript + `" ssh-ed25519 `; !strings.Contains(line, want) {
+				t.Errorf("status key line doesn't start with %q:\n%s", want, line)
+			}
+			return
+		}
+	}
+	t.Error("no ethereum-devnets-ci-status key in ansible/group_vars/all/all.yaml")
 }
