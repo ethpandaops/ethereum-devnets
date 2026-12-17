@@ -112,16 +112,16 @@ Then:
   mnemonic of another fingerprint.
 - CI's `keygen` imports the genesis validators' keystores from the set into
   the network's encrypted key batches once, instead of deriving BLS keys.
-- `bundle` adds each node's validators' cache records (`.xmss`, `.vrf`) to
-  its validators file whenever its validators change. The applier writes
+- `bundle` adds the set's parameters (`.json`) and each node's validators'
+  records (`.bin`, `.xmss`, `.vrf`) to its validators file whenever its validators change. The applier writes
   them as sparse files to `/var/lib/devnet/pq_keys`, which the validator
   clients mount read-only.
 
 CI reads the set with the networks token it already has. Nothing writes
 under `pq-keys/` but an admin adding a set, once, with the deploy token.
 
-Only lighthouse, prysm, teku, lodestar and silver are set up for it, from the
-`devnet_pq_*` variables in `ansible/group_vars/all/all.yaml`; a network
+Only lighthouse, prysm, teku, lodestar, silver, ethlambda and nimbus are set
+up for it, from the `devnet_pq_*` variables in `ansible/group_vars/all/all.yaml`; a network
 override of a client's validator flags replaces those too. Builders aren't
 supported yet. Networks that share a key set share its chain ID, so only one
 of them may run at a time.

@@ -148,9 +148,9 @@ func (s *Set) Records(ctx context.Context, r spec.Range) ([]byte, error) {
 	return s.c.GetRange(ctx, s.Base+".bin", int64(r.Start)*binRecord, int64(r.Len())*binRecord)
 }
 
-// Caches returns the .xmss and .vrf records of validators in ranges, keyed
-// as "<file>@<offset>", the byte offset each run of records sits at in the
-// whole file. Clients index the files by validator, so a node writes them at
+// Caches returns the .json, and the .bin, .xmss and .vrf records of
+// validators in ranges, keyed as "<file>@<offset>", the byte offset each run
+// of records sits at in the whole file. Clients index the files by validator, so a node writes them at
 // those offsets into sparse files of the same names. Each record is checked
 // against the key set: a tree cache starts with the range of leaves, and a
 // VRF record with the VRF root in the .bin.
@@ -159,7 +159,7 @@ func (s *Set) Caches(ctx context.Context, ranges []spec.Range) (map[string][]byt
 	var head [8]byte
 	binary.LittleEndian.PutUint32(head[:4], s.Leaves[0])
 	binary.LittleEndian.PutUint32(head[4:], s.Leaves[1])
-	out := map[string][]byte{}
+	out := map[string][]byte{name + ".json@0": s.Params}
 	for _, r := range ranges {
 		bin, err := s.Records(ctx, r)
 		if err != nil {
@@ -184,6 +184,7 @@ func (s *Set) Caches(ctx context.Context, ranges []spec.Range) (map[string][]byt
 				return nil, fmt.Errorf("%s.vrf: validator %d's record doesn't hold its VRF root", s.Base, r.Start+i)
 			}
 		}
+		out[fmt.Sprintf("%s.bin@%d", name, int64(r.Start)*binRecord)] = bin
 		out[fmt.Sprintf("%s.xmss@%d", name, int64(r.Start)*s.XMSSRecord)] = xmss
 		out[fmt.Sprintf("%s.vrf@%d", name, int64(r.Start)*s.VRFRecord)] = vrf
 	}

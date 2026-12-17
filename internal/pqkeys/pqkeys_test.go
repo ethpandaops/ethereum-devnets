@@ -121,8 +121,11 @@ func TestCaches(t *testing.T) {
 	}
 	name := "0011223344556677-7-validator"
 	x, v := got[fmt.Sprintf("%s.xmss@%d", name, xmssRec)], got[fmt.Sprintf("%s.vrf@%d", name, vrfRec)]
-	if len(got) != 2 || !bytes.Equal(x, objs[base+".xmss"][xmssRec:3*xmssRec]) || !bytes.Equal(v, objs[base+".vrf"][vrfRec:3*vrfRec]) {
+	if len(got) != 4 || !bytes.Equal(x, objs[base+".xmss"][xmssRec:3*xmssRec]) || !bytes.Equal(v, objs[base+".vrf"][vrfRec:3*vrfRec]) {
 		t.Fatalf("Caches(1-3) = %d files, want validators 1 and 2's records at their offsets", len(got))
+	}
+	if !bytes.Equal(got[name+".json@0"], objs[base+".json"]) || !bytes.Equal(got[name+".bin@80"], objs[base+".bin"][80:240]) {
+		t.Error("Caches(1-3) lacks the parameters, or validators 1 and 2's public keys at their offset")
 	}
 	if _, err := s.Caches(context.Background(), []spec.Range{{Start: 3, End: 5}}); err == nil {
 		t.Error("cut records past the key set")
