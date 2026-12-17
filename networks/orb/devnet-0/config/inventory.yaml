@@ -2303,7 +2303,7 @@ all:
             xatu_cl_mimicry: ethpandaops/xatu:latest
             xatu_mimicry: ethpandaops/xatu:latest
             xatu_relay_monitor: ethpandaops/xatu:latest
-            xatu_sentry: ethpandaops/xatu:latest
+            xatu_sentry: ethpandaops/xatu:orb-devnet-0-debian
             zcli: electra
         devnet_github_keys:
             0w3n-d: !unsafe |-
