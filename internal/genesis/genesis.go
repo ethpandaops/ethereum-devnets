@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -59,6 +60,36 @@ var Forks = []struct{ Name, Prefix string }{
 }
 
 const farFuture = "18446744073709551615"
+
+// gloasGasLimit is the default of a network with Gloas: of the genesis block
+// when Gloas is at genesis, and of the schedule from the Gloas epoch. Without
+// a schedule, clients vote for their own 60M default.
+const gloasGasLimit = 200000000
+
+// gasLimitSchedule is the EIP-8261 GAS_LIMIT_SCHEDULE as the generator's
+// JSON, empty for a network without Gloas.
+func gasLimitSchedule(set []spec.GasLimitEntry, gloas string) (string, error) {
+	if gloas == farFuture {
+		if len(set) > 0 {
+			return "", fmt.Errorf("genesis.gas_limit_schedule needs the gloas fork")
+		}
+		return "", nil
+	}
+	first, err := strconv.Atoi(gloas)
+	if err != nil {
+		return "", err
+	}
+	if len(set) == 0 {
+		set = []spec.GasLimitEntry{{Epoch: first, GasLimit: gloasGasLimit}}
+	}
+	for _, e := range set {
+		if e.Epoch < first {
+			return "", fmt.Errorf("genesis.gas_limit_schedule: epoch %d is before gloas at epoch %d", e.Epoch, first)
+		}
+	}
+	out, err := json.Marshal(set)
+	return string(out), err
+}
 
 // ForkEpochs fills in the epochs network.yaml leaves out: forks before the
 // last scheduled one activate at genesis, forks after it stay far in the
@@ -114,10 +145,20 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 		w(up+"_FORK_VERSION", "0x"+f.Prefix+p.ForkSuffix)
 		w(up+"_FORK_EPOCH", epochs[i])
 	}
-	if g := n.Genesis.GasLimit; g > 0 {
-		// As hegota-devnets sets them; the generator's own schedule is empty.
-		w("GENESIS_GASLIMIT", strconv.FormatInt(g, 10))
-		w("GAS_LIMIT_SCHEDULE", fmt.Sprintf(`[{"epoch": 0, "gas_limit": %d}]`, g))
+	gloas := epochs[slices.IndexFunc(Forks, func(f struct{ Name, Prefix string }) bool { return f.Name == "gloas" })]
+	gasLimit := n.Genesis.GasLimit
+	if gasLimit == 0 && gloas == "0" {
+		gasLimit = gloasGasLimit
+	}
+	if gasLimit > 0 {
+		w("GENESIS_GASLIMIT", strconv.FormatInt(gasLimit, 10))
+	}
+	schedule, err := gasLimitSchedule(n.Genesis.GasLimitSchedule, gloas)
+	if err != nil {
+		return "", err
+	}
+	if schedule != "" {
+		w("GAS_LIMIT_SCHEDULE", schedule)
 	}
 	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
 	w("GENESIS_DELAY", "60")

@@ -65,15 +65,23 @@ func (s Shipping) LogsOn() bool { return s.Logs == nil || *s.Logs }
 // snooper's events to the network's xatu ingest.
 func (s Shipping) XatuOn() bool { return s.Xatu == nil || *s.Xatu }
 
+// GasLimitEntry is the gas limit proposers vote for by default from Epoch on.
+type GasLimitEntry struct {
+	Epoch    int   `yaml:"epoch" json:"epoch"`
+	GasLimit int64 `yaml:"gas_limit" json:"gas_limit"`
+}
+
 type Genesis struct {
 	Validators int            `yaml:"validators"`
 	Forks      map[string]int `yaml:"forks"`
-	// GasLimit is the genesis block's gas limit and the epoch-0 entry of the
-	// EIP-8261 GAS_LIMIT_SCHEDULE; 0 keeps the generator's 200M and empty schedule.
-	GasLimit     int64  `yaml:"gas_limit"`
-	BalanceTiers string `yaml:"balance_tiers"`
-	ChainID      uint64 `yaml:"chain_id"`
-	PQ           *PQ    `yaml:"pq"`
+	// GasLimit is the genesis block's gas limit; 0 means 200M.
+	GasLimit int64 `yaml:"gas_limit"`
+	// GasLimitSchedule is the EIP-8261 GAS_LIMIT_SCHEDULE; empty means 200M
+	// from the Gloas epoch.
+	GasLimitSchedule []GasLimitEntry `yaml:"gas_limit_schedule"`
+	BalanceTiers     string          `yaml:"balance_tiers"`
+	ChainID          uint64          `yaml:"chain_id"`
+	PQ               *PQ             `yaml:"pq"`
 	// PQKeys names a precomputed leanXMSS key set in the PQ keys bucket by
 	// its path without extension, <prefix>/<fingerprint>-<chain_id>-validator.
 	// Validators then use its keys instead of BLS keys from the mnemonic.
