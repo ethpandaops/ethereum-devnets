@@ -82,6 +82,9 @@ dora:
           name: lodestar-geth-9
           url: https://bn-lodestar-geth-9.srv.orb-devnet-0.ethpandaops.io
         - authGroup: pandaops
+          name: nimbus-geth-1
+          url: https://bn-nimbus-geth-1.srv.orb-devnet-0.ethpandaops.io
+        - authGroup: pandaops
           name: prysm-geth-1
           url: https://bn-prysm-geth-1.srv.orb-devnet-0.ethpandaops.io
         - authGroup: pandaops
@@ -144,9 +147,6 @@ dora:
         - authGroup: pandaops
           name: teku-geth-1
           url: https://bn-teku-geth-1.srv.orb-devnet-0.ethpandaops.io
-        - authGroup: pandaops
-          name: teku-geth-10
-          url: https://bn-teku-geth-10.srv.orb-devnet-0.ethpandaops.io
         - authGroup: pandaops
           name: teku-geth-2
           url: https://bn-teku-geth-2.srv.orb-devnet-0.ethpandaops.io
@@ -240,6 +240,9 @@ dora:
           name: lodestar-geth-9
           url: https://rpc-lodestar-geth-9.srv.orb-devnet-0.ethpandaops.io
         - authGroup: pandaops
+          name: nimbus-geth-1
+          url: https://rpc-nimbus-geth-1.srv.orb-devnet-0.ethpandaops.io
+        - authGroup: pandaops
           name: prysm-geth-1
           url: https://rpc-prysm-geth-1.srv.orb-devnet-0.ethpandaops.io
         - authGroup: pandaops
@@ -302,9 +305,6 @@ dora:
         - authGroup: pandaops
           name: teku-geth-1
           url: https://rpc-teku-geth-1.srv.orb-devnet-0.ethpandaops.io
-        - authGroup: pandaops
-          name: teku-geth-10
-          url: https://rpc-teku-geth-10.srv.orb-devnet-0.ethpandaops.io
         - authGroup: pandaops
           name: teku-geth-2
           url: https://rpc-teku-geth-2.srv.orb-devnet-0.ethpandaops.io

@@ -204,6 +204,16 @@ tracoor-single:
               name: lodestar-geth-9
             - ethereum:
                 beacon:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-nimbus-geth-1.srv.orb-devnet-0.ethpandaops.io
+                execution:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-nimbus-geth-1.srv.orb-devnet-0.ethpandaops.io
+                    traceDisableMemory: true
+                    traceDisableStack: true
+                    traceDisableStorage: true
+                overrideNetworkName: orb-devnet-0
+              name: nimbus-geth-1
+            - ethereum:
+                beacon:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-geth-1.srv.orb-devnet-0.ethpandaops.io
                 execution:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-prysm-geth-1.srv.orb-devnet-0.ethpandaops.io
@@ -412,16 +422,6 @@ tracoor-single:
                     traceDisableStorage: true
                 overrideNetworkName: orb-devnet-0
               name: teku-geth-1
-            - ethereum:
-                beacon:
-                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-geth-10.srv.orb-devnet-0.ethpandaops.io
-                execution:
-                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-teku-geth-10.srv.orb-devnet-0.ethpandaops.io
-                    traceDisableMemory: true
-                    traceDisableStack: true
-                    traceDisableStorage: true
-                overrideNetworkName: orb-devnet-0
-              name: teku-geth-10
             - ethereum:
                 beacon:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-geth-2.srv.orb-devnet-0.ethpandaops.io

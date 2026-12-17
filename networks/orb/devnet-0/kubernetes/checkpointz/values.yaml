@@ -63,6 +63,9 @@ checkpointz:
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-9.srv.orb-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: lodestar-geth-9
+                - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-nimbus-geth-1.srv.orb-devnet-0.ethpandaops.io
+                  dataProvider: true
+                  name: nimbus-geth-1
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-geth-1.srv.orb-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: prysm-geth-1
@@ -126,9 +129,6 @@ checkpointz:
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-geth-1.srv.orb-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: teku-geth-1
-                - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-geth-10.srv.orb-devnet-0.ethpandaops.io
-                  dataProvider: true
-                  name: teku-geth-10
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-geth-2.srv.orb-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: teku-geth-2

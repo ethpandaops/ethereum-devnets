@@ -62,6 +62,9 @@ assertoor:
         - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-9.srv.orb-devnet-0.ethpandaops.io
           executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-geth-9.srv.orb-devnet-0.ethpandaops.io
           name: lodestar-geth-9
+        - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-nimbus-geth-1.srv.orb-devnet-0.ethpandaops.io
+          executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-nimbus-geth-1.srv.orb-devnet-0.ethpandaops.io
+          name: nimbus-geth-1
         - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-geth-1.srv.orb-devnet-0.ethpandaops.io
           executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-prysm-geth-1.srv.orb-devnet-0.ethpandaops.io
           name: prysm-geth-1
@@ -125,9 +128,6 @@ assertoor:
         - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-geth-1.srv.orb-devnet-0.ethpandaops.io
           executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-teku-geth-1.srv.orb-devnet-0.ethpandaops.io
           name: teku-geth-1
-        - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-geth-10.srv.orb-devnet-0.ethpandaops.io
-          executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-teku-geth-10.srv.orb-devnet-0.ethpandaops.io
-          name: teku-geth-10
         - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-geth-2.srv.orb-devnet-0.ethpandaops.io
           executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-teku-geth-2.srv.orb-devnet-0.ethpandaops.io
           name: teku-geth-2
@@ -175,6 +175,7 @@ assertoor:
             - lodestar-geth-7
             - lodestar-geth-8
             - lodestar-geth-9
+            - nimbus-geth-1
             - prysm-geth-1
             - prysm-geth-10
             - prysm-geth-2
@@ -196,7 +197,6 @@ assertoor:
             - silver-geth-8
             - silver-geth-9
             - teku-geth-1
-            - teku-geth-10
             - teku-geth-2
             - teku-geth-3
             - teku-geth-4
@@ -247,7 +247,6 @@ assertoor:
             - silver-geth-8
             - silver-geth-9
             - teku-geth-1
-            - teku-geth-10
             - teku-geth-2
             - teku-geth-3
             - teku-geth-4

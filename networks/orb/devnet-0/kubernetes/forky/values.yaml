@@ -113,6 +113,11 @@ forky:
                   name: lodestar-geth-9
                   type: beacon_node
                 - config:
+                    address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-nimbus-geth-1.srv.orb-devnet-0.ethpandaops.io
+                    polling_interval: 12s
+                  name: nimbus-geth-1
+                  type: beacon_node
+                - config:
                     address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-prysm-geth-1.srv.orb-devnet-0.ethpandaops.io
                     polling_interval: 12s
                   name: prysm-geth-1
@@ -216,11 +221,6 @@ forky:
                     address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-geth-1.srv.orb-devnet-0.ethpandaops.io
                     polling_interval: 12s
                   name: teku-geth-1
-                  type: beacon_node
-                - config:
-                    address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-geth-10.srv.orb-devnet-0.ethpandaops.io
-                    polling_interval: 12s
-                  name: teku-geth-10
                   type: beacon_node
                 - config:
                     address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-teku-geth-2.srv.orb-devnet-0.ethpandaops.io
