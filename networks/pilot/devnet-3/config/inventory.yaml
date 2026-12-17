@@ -804,7 +804,7 @@ all:
             erigon: erigontech/erigon:v3.8.3
             ethlambda: ethpandaops/ethlambda:main
             ethrex: ghcr.io/lambdaclass/ethrex:33.0.0
-            geth: ethereum/client-go:v1.17.11
+            geth: ethereum/client-go:v1.17.12
             grandine: sifrai/grandine:3.0.0-rc.5
             lighthouse: sigp/lighthouse:v8.4.0-rc.1
             lodestar: chainsafe/lodestar:v2.0.0
@@ -1211,7 +1211,6 @@ all:
             syjn99: !unsafe |-
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIKM0K8fb6gWo8ErSVkhRP/zkjN2LOzUiEQxr0LjvyE3
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINvewjWBCOWkzmFzeIFT8PCDV+tJz7wlZs7JXrzNVuQB
-                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFF8PhtOJMinPYDvWAghm/jmlB8XSAeJrLJr/pG9/4JE
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMGUEDpov52zaM4WmCYO5iWy2E8PRhirf6jP3Yp9CAQe
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII8EvKhPd5beUF3Sbtz1552Ft+HyYDiHRKGJda1W/K6d
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHY6+fxPgD0xAelWJs7Eo3nydeqWMlLkbcGVlUm2h7Mm
