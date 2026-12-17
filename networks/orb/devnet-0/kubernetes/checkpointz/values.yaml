@@ -3,6 +3,9 @@ checkpointz:
     config:
         beacon:
             upstreams:
+                - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-ethlambda-geth-1.srv.orb-devnet-0.ethpandaops.io
+                  dataProvider: true
+                  name: ethlambda-geth-1
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-1.srv.orb-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: lighthouse-geth-1
@@ -36,9 +39,6 @@ checkpointz:
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-1.srv.orb-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: lodestar-geth-1
-                - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-10.srv.orb-devnet-0.ethpandaops.io
-                  dataProvider: true
-                  name: lodestar-geth-10
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-2.srv.orb-devnet-0.ethpandaops.io
                   dataProvider: true
                   name: lodestar-geth-2

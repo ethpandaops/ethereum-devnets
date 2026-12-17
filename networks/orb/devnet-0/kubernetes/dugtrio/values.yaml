@@ -3,6 +3,8 @@ dugtrio:
     dugtrioFrontendTitle: 'Dugtrio: orb-devnet-0'
     dugtrioProxyCount: 2
     endpoints:
+        - name: ethlambda-geth-1
+          url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-ethlambda-geth-1.srv.orb-devnet-0.ethpandaops.io
         - name: lighthouse-geth-1
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-1.srv.orb-devnet-0.ethpandaops.io
         - name: lighthouse-geth-10
@@ -25,8 +27,6 @@ dugtrio:
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-9.srv.orb-devnet-0.ethpandaops.io
         - name: lodestar-geth-1
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-1.srv.orb-devnet-0.ethpandaops.io
-        - name: lodestar-geth-10
-          url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-10.srv.orb-devnet-0.ethpandaops.io
         - name: lodestar-geth-2
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-2.srv.orb-devnet-0.ethpandaops.io
         - name: lodestar-geth-3

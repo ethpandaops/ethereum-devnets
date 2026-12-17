@@ -96,6 +96,7 @@ erpc:
                     - trace_transaction
                     - trace_block
               upstreams:
+                - endpoint: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-ethlambda-geth-1.srv.orb-devnet-0.ethpandaops.io
                 - endpoint: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-1.srv.orb-devnet-0.ethpandaops.io
                 - endpoint: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-10.srv.orb-devnet-0.ethpandaops.io
                 - endpoint: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-2.srv.orb-devnet-0.ethpandaops.io
@@ -107,7 +108,6 @@ erpc:
                 - endpoint: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-8.srv.orb-devnet-0.ethpandaops.io
                 - endpoint: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-9.srv.orb-devnet-0.ethpandaops.io
                 - endpoint: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-geth-1.srv.orb-devnet-0.ethpandaops.io
-                - endpoint: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-geth-10.srv.orb-devnet-0.ethpandaops.io
                 - endpoint: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-geth-2.srv.orb-devnet-0.ethpandaops.io
                 - endpoint: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-geth-3.srv.orb-devnet-0.ethpandaops.io
                 - endpoint: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-geth-4.srv.orb-devnet-0.ethpandaops.io

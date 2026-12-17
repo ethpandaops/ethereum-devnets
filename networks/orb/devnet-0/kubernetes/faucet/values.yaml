@@ -32,6 +32,9 @@ powfaucet:
     faucetRecurringLimitsAmountWei: 5e+21
     faucetRecurringLimitsByAddrOnly: false
     faucetRpcEndpoints:
+        - name: ethlambda-geth-1
+          priority: 5
+          url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-ethlambda-geth-1.srv.orb-devnet-0.ethpandaops.io
         - name: lighthouse-geth-1
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-1.srv.orb-devnet-0.ethpandaops.io
@@ -65,9 +68,6 @@ powfaucet:
         - name: lodestar-geth-1
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-geth-1.srv.orb-devnet-0.ethpandaops.io
-        - name: lodestar-geth-10
-          priority: 5
-          url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-geth-10.srv.orb-devnet-0.ethpandaops.io
         - name: lodestar-geth-2
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-geth-2.srv.orb-devnet-0.ethpandaops.io
@@ -182,7 +182,7 @@ powfaucet:
         - name: teku-geth-9
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-teku-geth-9.srv.orb-devnet-0.ethpandaops.io
-    faucetRpcUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-1.srv.orb-devnet-0.ethpandaops.io
+    faucetRpcUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-ethlambda-geth-1.srv.orb-devnet-0.ethpandaops.io
     faucetTitle: orb-devnet-0 PoW Faucet
     fullnameOverride: powfaucet
     httpProxyCount: 2
