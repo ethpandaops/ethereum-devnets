@@ -1,9 +1,3 @@
-xatu_sentry_otlp_metric_name_prefixes:
-  - eth.cl.gossip.
-  - eth.cl.p2p.stream.io
-  - eth.cl.p2p.rpc.io
-xatu_sentry_otlp_metric_event_names:
-  - OTEL_METRICS_SUM
 xatu_sentry_config: |
   logging: "info"
   metricsAddr: ":9090"
@@ -14,13 +8,16 @@ xatu_sentry_config: |
   beaconCommittees:
     enabled: true
   otlp:
-    enabled: {{ orbit_telemetry_enabled | bool | lower }}
-    metricNamePrefixes: {{ xatu_sentry_otlp_metric_name_prefixes | to_json }}
+    enabled: true
+    metricNamePrefixes:
+      - eth.cl.gossip.
+      - eth.cl.p2p.stream.io
+      - eth.cl.p2p.rpc.io
   outputs:
     - name: grpc
       type: xatu
       filter:
-        excludeEventNames: {{ xatu_sentry_otlp_metric_event_names | to_json }}
+        excludeEventNames: [OTEL_METRICS_SUM]
       config:
         address: {{ xatu_sentry_config_server_address }}
         tls: {{ xatu_sentry_config_server_tls_enabled }}
@@ -29,7 +26,7 @@ xatu_sentry_config: |
     - name: grpc_metrics
       type: xatu
       filter:
-        eventNames: {{ xatu_sentry_otlp_metric_event_names | to_json }}
+        eventNames: [OTEL_METRICS_SUM]
       config:
         address: {{ xatu_sentry_config_server_address }}
         tls: {{ xatu_sentry_config_server_tls_enabled }}

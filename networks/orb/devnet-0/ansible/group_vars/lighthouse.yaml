@@ -4,14 +4,10 @@ validator_keys_sync_files:
   - src: "{{ validator_keys_local_dir }}/secrets/"
     dest: "{{ lighthouse_validator_datadir }}/pq-secrets/"
 validator_bls_sync_files: []
-lighthouse_container_env: >-
-  {{ lighthouse_container_env_base
-     | combine(lighthouse_container_env_telemetry if orbit_telemetry_enabled | bool else {}) }}
-lighthouse_container_env_base:
+lighthouse_container_env:
   VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
   VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
   LETSENCRYPT_HOST: "{{ ethereum_node_beacon_hostname }}"
-lighthouse_container_env_telemetry:
   OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://xatu-sentry:4317
   OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: grpc
   OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://xatu-sentry:4317
@@ -20,16 +16,12 @@ lighthouse_container_env_telemetry:
   OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
 lighthouse_container_command_extra_args: >-
   {{ lighthouse_container_command_extra_simple_args
-     + (['--telemetry-events=cl,orbit,cl-attestation,bandwidth', '--telemetry-attestation-slots=4,8,16,24']
-        if orbit_telemetry_enabled | bool else []) }}
-lighthouse_validator_container_env: >-
-  {{ {'OTEL_EXPORTER_OTLP_LOGS_ENDPOINT': 'http://xatu-sentry:4317',
-      'OTEL_EXPORTER_OTLP_LOGS_PROTOCOL': 'grpc',
-      'OTEL_RESOURCE_ATTRIBUTES': 'eth.node.id=' ~ inventory_hostname}
-     if orbit_telemetry_enabled | bool else {} }}
-lighthouse_validator_container_command_extra_args: >-
-  {{ lighthouse_validator_pq_args + (['--telemetry-events=orbit'] if orbit_telemetry_enabled | bool else []) }}
-lighthouse_validator_pq_args:
+     + ['--telemetry-events=cl,orbit,cl-attestation,bandwidth', '--telemetry-attestation-slots=4,8,16,24'] }}
+lighthouse_validator_container_env:
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://xatu-sentry:4317
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: grpc
+  OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
+lighthouse_validator_container_command_extra_args:
   - --testnet-dir=/network-config
   - --graffiti={{ inventory_hostname }}
   - --pq-keystores-dir=/validator-data/pq-keys
@@ -38,3 +30,4 @@ lighthouse_validator_pq_args:
   - --vrf-slots={{ pq_vrf_slots }}
   - --xmss-cache-file={{ devnet_pq_xmss_cache_path }}
   - --vrf-cache-file={{ devnet_pq_vrf_state_path }}
+  - --telemetry-events=orbit
