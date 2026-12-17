@@ -70,11 +70,13 @@ nodes:
   prysm-geth-9: {size: c-4-intel, validators: [44316-44416]}
   prysm-geth-10: {size: c-4-intel, validators: [44416-44516]}
   teku-geth-9: {size: c-4-intel, validators: [44516-44616]}
-  teku-geth-10: {size: c-4-intel, validators: [44616-44716]}
   lodestar-geth-9: {size: c-4-intel, validators: [44716-44816]}
   silver-geth-9: {size: c-4-intel, validators: [44916-45016]}
   silver-geth-10: {size: c-4-intel, validators: [45016-45116]}
   ethlambda-geth-1: {size: c-4-intel, validators: [44816-44916]}
+  nimbus-geth-1: {size: c-4-intel}
+unassigned:
+  - {range: 44616-44716, reason: offline, note: moving from teku-geth-10 to nimbus-geth-1}
 # Kubernetes tools; devnetctl render always adds config.<network>.
 tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, forkmon, forky, tracoor, syncoor, slashoor]
 images:
@@ -85,6 +87,7 @@ images:
   lodestar: ethpandaops/lodestar:orb-devnet-0
   silver: ethpandaops/silver:orb-devnet-0
   ethlambda: ethpandaops/ethlambda:orb-devnet-0
+  nimbus: ethpandaops/nimbus-eth2:orb-devnet-0
   geth: ethpandaops/geth:hegota-devnet-0
   ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:pq-orb
   xatu_sentry: ethpandaops/xatu:orb-devnet-0-debian

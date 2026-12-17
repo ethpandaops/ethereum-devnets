@@ -92,6 +92,9 @@ powfaucet:
         - name: lodestar-geth-9
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-geth-9.srv.orb-devnet-0.ethpandaops.io
+        - name: nimbus-geth-1
+          priority: 5
+          url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-nimbus-geth-1.srv.orb-devnet-0.ethpandaops.io
         - name: prysm-geth-1
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-prysm-geth-1.srv.orb-devnet-0.ethpandaops.io
@@ -155,9 +158,6 @@ powfaucet:
         - name: teku-geth-1
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-teku-geth-1.srv.orb-devnet-0.ethpandaops.io
-        - name: teku-geth-10
-          priority: 5
-          url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-teku-geth-10.srv.orb-devnet-0.ethpandaops.io
         - name: teku-geth-2
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-teku-geth-2.srv.orb-devnet-0.ethpandaops.io

@@ -214,6 +214,15 @@ hosts:
       el: geth
       supernode: false
       validators: 44716-44816
+    - name: nimbus-geth-1
+      group: nimbus-geth
+      cloud: digitalocean
+      region: sgp1
+      arch: amd64
+      size: c-4-intel
+      cl: nimbus
+      el: geth
+      supernode: false
     - name: prysm-geth-1
       group: prysm-geth
       cloud: digitalocean
@@ -504,14 +513,4 @@ hosts:
       el: geth
       supernode: false
       validators: 44516-44616
-    - name: teku-geth-10
-      group: teku-geth
-      cloud: digitalocean
-      region: nyc3
-      arch: amd64
-      size: c-4-intel
-      cl: teku
-      el: geth
-      supernode: false
-      validators: 44616-44716
 network: orb-devnet-0
