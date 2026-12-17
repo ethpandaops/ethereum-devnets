@@ -406,7 +406,7 @@ Follow-ups that came out of the pilot:
 - [x] Set `upgradoor_agent_status_files` once upgradoor releases status-file forwarding, so its UI shows the applier's phase
 - [ ] Teach cartographoor to read this repo ([cartographoor#128](https://github.com/ethpandaops/cartographoor/pull/128), in review)
 - [x] Limit pull requests to collaborators, with issue forms for everyone else
-- [ ] Make the repo public. At the same time, move pull request checks from the shared pool to GitHub-hosted runners, turn on secret scanning push protection, require approval for workflows on fork pull requests from outside collaborators, and protect master, requiring code owner reviews so `.github/CODEOWNERS` takes effect
+- [ ] Make the repo public. At the same time, move pull request checks from the shared pool to GitHub-hosted runners, turn on secret scanning push protection, require approval for workflows on fork pull requests from outside collaborators, and protect master, requiring code owner reviews so `.github/CODEOWNERS` takes effect, and a passing `check` on a branch that is up to date with master, so the diff comment and the checks see what the merge will deploy
 - [ ] Build `devnetctl keys publish`, so an admin can generate and upload a big network's key batches while OpenTofu runs; post-quantum keys will need it
 - [ ] Prune old revisions and torn-down networks' prefixes from the networks bucket
 - [ ] Deferred: build `devnetctl rollout` and `rollout.yaml`, so a broken change stops at the canaries. Until then `devnetctl bundle` points every node at each revision at once, and we fix forward
