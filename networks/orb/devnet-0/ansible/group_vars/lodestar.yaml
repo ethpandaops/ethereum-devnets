@@ -13,3 +13,4 @@ lodestar_validator_container_command_extra_args:
   - --pq.vrfSlots={{ pq_vrf_slots }}
   - --pq.xmssCacheUrl={{ devnet_pq_xmss_cache_path }}
   - --pq.vrfStateUrl={{ devnet_pq_vrf_state_path }}
+  - --pq.initLeafRecords
