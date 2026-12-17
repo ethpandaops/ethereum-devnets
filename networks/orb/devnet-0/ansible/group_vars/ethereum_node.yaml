@@ -5,6 +5,7 @@ xatu_sentry_config: |
   ethereum:
     beaconNodeAddress: {{ xatu_sentry_config_beacon_uri }}
     overrideNetworkName: {{ xatu_sentry_config_network_name_override }}
+    beaconSubscriptions: {{ xatu_sentry_beacon_subscriptions | to_json }}
   beaconCommittees:
     enabled: true
   otlp:
