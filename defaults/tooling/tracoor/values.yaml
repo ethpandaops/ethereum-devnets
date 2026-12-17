@@ -9,7 +9,7 @@ tracoor-single:
   image:
     repository: ethpandaops/tracoor
     tag: 0.1.2-debian
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
   resources:
     requests:
       cpu: 1000m

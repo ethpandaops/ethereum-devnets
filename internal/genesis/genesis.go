@@ -218,7 +218,7 @@ func Generate(image, env, dest string, secrets []string, pqCache map[string][]by
 
 	// The entrypoint sources values.env under set -x, so its log carries the
 	// mnemonic: keep it in memory and print it only redacted.
-	args := []string{"run", "--rm", "-u", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "-v", out + ":/data", "-v", in + ":/config"}
+	args := []string{"run", "--rm", "--pull=always", "-u", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "-v", out + ":/data", "-v", in + ":/config"}
 	if len(pqCache) > 0 {
 		cache, err := os.MkdirTemp("", "devnetctl-genesis-pq-")
 		if err != nil {

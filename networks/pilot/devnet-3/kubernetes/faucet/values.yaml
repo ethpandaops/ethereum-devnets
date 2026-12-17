@@ -73,7 +73,7 @@ powfaucet:
     fullnameOverride: powfaucet
     httpProxyCount: 2
     image:
-        pullPolicy: IfNotPresent
+        pullPolicy: Always
         repository: registry-1.docker.io/pk910/powfaucet
         tag: v2.5.1
     ingress:
