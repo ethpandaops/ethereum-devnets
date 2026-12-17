@@ -23,6 +23,7 @@ hosts:
       cl: ethlambda
       el: geth
       supernode: false
+      validators: 44816-44916
     - name: lighthouse-geth-1
       group: lighthouse-geth
       cloud: digitalocean

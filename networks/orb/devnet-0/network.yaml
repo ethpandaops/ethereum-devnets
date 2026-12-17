@@ -74,9 +74,7 @@ nodes:
   lodestar-geth-9: {size: c-4-intel, validators: [44716-44816]}
   silver-geth-9: {size: c-4-intel, validators: [44916-45016]}
   silver-geth-10: {size: c-4-intel, validators: [45016-45116]}
-  ethlambda-geth-1: {size: c-4-intel}
-unassigned:
-  - {range: 44816-44916, reason: offline, note: moving from lodestar-geth-10 to ethlambda-geth-1}
+  ethlambda-geth-1: {size: c-4-intel, validators: [44816-44916]}
 # Kubernetes tools; devnetctl render always adds config.<network>.
 tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, forkmon, forky, tracoor, syncoor, slashoor]
 images:

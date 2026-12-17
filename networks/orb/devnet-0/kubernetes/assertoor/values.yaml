@@ -206,6 +206,7 @@ assertoor:
             - teku-geth-8
             - teku-geth-9
         validatorPairNames:
+            - ethlambda-geth-1
             - lighthouse-geth-1
             - lighthouse-geth-10
             - lighthouse-geth-2

@@ -94,11 +94,12 @@ all:
                         - rjl493456442
                     cloud: digitalocean
                     cloud_region: lon1
-                    devnet_validators_enabled: false
+                    devnet_validators_enabled: true
                     eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
                     ethereum_node_cl_supernode_enabled: false
-                    ethereum_node_cl_validator_enabled: false
+                    ethereum_node_cl_validator_enabled: true
                     ipv6: 2a03:b0c0:1:e0:0:2:22ce:5001
+                    validator_keys_expected_range: 44816-44916
                     validator_keys_local_dir: /var/lib/devnet/validator_keys
         execution_node:
             children:
