@@ -154,6 +154,20 @@ func main() {
 		}
 		exitOn(err)
 		return
+	case "diff":
+		fs := flag.NewFlagSet("diff", flag.ExitOnError)
+		setUsage(fs, "diff")
+		base := fs.String("base", "origin/master", "branch or commit to compare against")
+		fs.Parse(args)
+		if fs.NArg() > 0 {
+			exitOn(unexpected(fs.Args()))
+		}
+		d, err := spec.LoadDefaults()
+		if err == nil {
+			err = runDiff(*base, d, os.Stdout)
+		}
+		exitOn(err)
+		return
 	case "nodes":
 		d, err := spec.LoadDefaults()
 		if err == nil {

@@ -66,6 +66,10 @@ go run ./cmd/devnetctl validate
 go run ./cmd/devnetctl render  # then git status: nothing under networks/ may change
 ```
 
+`devnetctl diff` shows what the change does to each network and fails on
+unsafe ones, such as validators moved between nodes in one push; CI runs it
+on pull requests.
+
 `validate` and `render` need no credentials. `infra plan` needs an admin's
 credentials and is read-only.
 

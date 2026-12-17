@@ -64,3 +64,40 @@ jobs:
             git diff --stat -- networks
             exit 1
           fi
+      # What merging does to each network, for review: servers added,
+      # replaced or removed, validators, images, tooling. It fails on
+      # changes that break a network, such as infra not applied before
+      # merge. CI holds no cloud tokens, so it predicts OpenTofu's plan from
+      # network.yaml instead of running it; the admin's devnetctl up shows
+      # the real one.
+      - name: What this pull request changes
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: go run ./cmd/devnetctl diff -base "origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"
+      # Needs no credentials: init skips the backend, and validate reads no
+      # state. The lock files are committed, so init may not change them.
+      - name: OpenTofu fmt and validate
+        if: ${{ !cancelled() }}
+        env:
+          TOFU_VERSION: 1.13.11
+        run: |
+          d="$RUNNER_TEMP/tofu"
+          mkdir -p "$d/plugins"
+          case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; *) echo "unsupported arch"; exit 1 ;; esac
+          base="https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}"
+          tgz="tofu_${TOFU_VERSION}_linux_${arch}.tar.gz"
+          curl -fsSL --retry 5 -o "$d/$tgz" "$base/$tgz"
+          curl -fsSL --retry 5 -o "$d/sums" "$base/tofu_${TOFU_VERSION}_SHA256SUMS"
+          (cd "$d" && grep " $tgz\$" sums | sha256sum -c -)
+          tar -xzf "$d/$tgz" -C "$d" tofu
+          "$d/tofu" fmt -check -recursive -diff infra networks
+          export TF_PLUGIN_CACHE_DIR="$d/plugins"
+          for dir in networks/*/*/infra; do
+            ls "$dir"/*.tf >/dev/null 2>&1 || continue
+            echo "== $dir"
+            export TF_DATA_DIR="$d/data/$dir"
+            "$d/tofu" -chdir="$dir" init -backend=false -input=false -lockfile=readonly >/dev/null
+            "$d/tofu" -chdir="$dir" validate
+          done

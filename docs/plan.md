@@ -369,7 +369,7 @@ The existing ApplicationSets keep serving glamsterdam and the other live repos u
 
 ## AI native means one schema, one CLI, and state you can read
 
-An agent working in this repo needs what a new teammate does. `AGENTS.md` explains the layout and the rules, and `devnetctl help <command>` explains each command with examples. The JSON schema makes a bad spec fail in `devnetctl validate` before CI does. `devnetctl status` shows what every node is running, and `-json` gives it to an agent as data. Not built yet: skills for common operations, such as creating a devnet or bumping a client, and a rendered summary of each pull request's changes for review.
+An agent working in this repo needs what a new teammate does. `AGENTS.md` explains the layout and the rules, and `devnetctl help <command>` explains each command with examples. The JSON schema makes a bad spec fail in `devnetctl validate` before CI does. `devnetctl status` shows what every node is running, and `-json` gives it to an agent as data. `devnetctl diff` summarizes what a change does to each network, and the check job posts it on every pull request. Not built yet: skills for common operations, such as creating a devnet or bumping a client.
 
 ## Rollout: prove it on a small pilot, then at 100 nodes
 

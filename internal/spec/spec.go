@@ -191,15 +191,21 @@ type Defaults struct {
 }
 
 func LoadDefaults() (*Defaults, error) {
+	return ParseDefaults(devnets.DefaultImages, devnets.DefaultClouds)
+}
+
+// ParseDefaults reads defaults/images.yaml and defaults/clouds.yaml, such as
+// another commit's.
+func ParseDefaults(images, cloudsYAML []byte) (*Defaults, error) {
 	d := &Defaults{}
-	if err := yaml.Unmarshal(devnets.DefaultImages, &d.Images); err != nil {
+	if err := yaml.Unmarshal(images, &d.Images); err != nil {
 		return nil, fmt.Errorf("defaults/images.yaml: %w", err)
 	}
 	var clouds map[string]struct {
 		Regions   []string `yaml:"regions"`
 		Available []string `yaml:"available"`
 	}
-	if err := yaml.Unmarshal(devnets.DefaultClouds, &clouds); err != nil {
+	if err := yaml.Unmarshal(cloudsYAML, &clouds); err != nil {
 		return nil, fmt.Errorf("defaults/clouds.yaml: %w", err)
 	}
 	d.Regions, d.Available = map[string][]string{}, map[string][]string{}

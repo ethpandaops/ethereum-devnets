@@ -109,6 +109,20 @@ Examples:
   devnetctl nodes add -network pilot-devnet-1 -count 3 -cloud digitalocean teku-besu
   devnetctl nodes add -network pilot-devnet-1 -builder teku-nethermind
   devnetctl nodes remove -network pilot-devnet-1 nimbus-ethrex-1 prysm-nimbusel-1`},
+		{"diff", "diff [-base origin/master]",
+			"Show what your changes do to each network, and fail on unsafe ones",
+			`Compares the working tree with its merge base with -base and prints, as
+Markdown, per network: servers OpenTofu adds, removes or replaces, validator
+ranges, images, tooling, shipping and other changed files. A change to the
+shared ansible/, defaults/ or Go code lists every network. It fails when a
+change would break a network: genesis changed after launch, validators moved
+from one node to another in one push, or infrastructure not applied
+(config/infra.json doesn't match network.yaml). CI posts it on every pull
+request. Needs no credentials.
+
+Examples:
+  devnetctl diff
+  devnetctl diff -base HEAD~1`},
 		{"validate", "validate [-network <network>]...",
 			"Check network.yaml and the network's ansible/ overrides; every network by default",
 			`Catches schema errors, duplicate or missing validators, unknown regions and
