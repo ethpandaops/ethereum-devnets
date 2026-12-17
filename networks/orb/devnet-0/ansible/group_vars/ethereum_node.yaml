@@ -1,0 +1,38 @@
+xatu_sentry_otlp_metric_name_prefixes:
+  - eth.cl.gossip.
+  - eth.cl.p2p.stream.io
+  - eth.cl.p2p.rpc.io
+xatu_sentry_otlp_metric_event_names:
+  - OTEL_METRICS_SUM
+xatu_sentry_config: |
+  logging: "info"
+  metricsAddr: ":9090"
+  name: "{{ xatu_sentry_config_name }}"
+  ethereum:
+    beaconNodeAddress: {{ xatu_sentry_config_beacon_uri }}
+    overrideNetworkName: {{ xatu_sentry_config_network_name_override }}
+  beaconCommittees:
+    enabled: true
+  otlp:
+    enabled: {{ orbit_telemetry_enabled | bool | lower }}
+    metricNamePrefixes: {{ xatu_sentry_otlp_metric_name_prefixes | to_json }}
+  outputs:
+    - name: grpc
+      type: xatu
+      filter:
+        excludeEventNames: {{ xatu_sentry_otlp_metric_event_names | to_json }}
+      config:
+        address: {{ xatu_sentry_config_server_address }}
+        tls: {{ xatu_sentry_config_server_tls_enabled }}
+        headers:
+          authorization: "Basic {{ (xatu_sentry_config_server_auth_user + ':' + xatu_sentry_config_server_auth_password) | b64encode }}"
+    - name: grpc_metrics
+      type: xatu
+      filter:
+        eventNames: {{ xatu_sentry_otlp_metric_event_names | to_json }}
+      config:
+        address: {{ xatu_sentry_config_server_address }}
+        tls: {{ xatu_sentry_config_server_tls_enabled }}
+        workers: 8
+        headers:
+          authorization: "Basic {{ (xatu_sentry_config_server_auth_user + ':' + xatu_sentry_config_server_auth_password) | b64encode }}"
