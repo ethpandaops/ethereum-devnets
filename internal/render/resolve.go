@@ -147,6 +147,9 @@ type Sources struct {
 	URL func(url string) (string, error)
 }
 
+// rosterSources are the coredevs sources whose members get SSH on nodes.
+var rosterSources = []string{"protocol-guild", "manual"}
+
 // HTTPSources fetches from coredevs and GitHub, caching each answer.
 func HTTPSources(coredevsURL string) Sources {
 	cache := map[string]string{}
@@ -162,17 +165,25 @@ func HTTPSources(coredevsURL string) Sources {
 		return b, nil
 	}
 	return Sources{
+		// Only the Protocol Guild and manual sources: coredevs also folds in
+		// whole GitHub orgs, such as sigp for Lighthouse, which reach well
+		// past the client devs who need SSH on devnet nodes.
 		Roster: func(team string) ([]string, error) {
-			body, err := get(coredevsURL + "/api/v1/users/" + team + "?format=txt")
-			if err != nil {
-				return nil, err
-			}
+			seen := map[string]bool{}
 			var handles []string
-			for _, l := range strings.Split(body, "\n") {
-				if l = strings.TrimSpace(l); l != "" {
-					handles = append(handles, l)
+			for _, source := range rosterSources {
+				body, err := get(coredevsURL + "/api/v1/users/" + team + "?format=txt&source=" + source)
+				if err != nil {
+					return nil, err
+				}
+				for _, l := range strings.Split(body, "\n") {
+					if l = strings.TrimSpace(l); l != "" && !seen[strings.ToLower(l)] {
+						seen[strings.ToLower(l)] = true
+						handles = append(handles, l)
+					}
 				}
 			}
+			slices.SortFunc(handles, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
 			return handles, nil
 		},
 		Keys: func(user string) (string, error) {

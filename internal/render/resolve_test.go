@@ -2,6 +2,8 @@ package render
 
 import (
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -88,5 +90,31 @@ func TestNetworkVarsNotShadowed(t *testing.T) {
 				t.Errorf("%s sets %s, which devnetctl render sets per network", f, k)
 			}
 		}
+	}
+}
+
+// SSH rosters take a team's Protocol Guild and manual members only, never
+// the GitHub org members coredevs also lists, merged case-insensitively.
+func TestHTTPSourcesRosterSkipsOrgMembers(t *testing.T) {
+	bySource := map[string]string{
+		"protocol-guild": "michaelsproul\nrealbigsean\n",
+		"manual":         "AgeManning\nmichaelsproul\n",
+		"github-org":     "kirk-baird\n",
+		"":               "AgeManning\nkirk-baird\nmichaelsproul\nrealbigsean\n",
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/users/lighthouse" || r.URL.Query().Get("format") != "txt" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(bySource[r.URL.Query().Get("source")]))
+	}))
+	defer srv.Close()
+	got, err := HTTPSources(srv.URL).Roster("lighthouse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"AgeManning", "michaelsproul", "realbigsean"}; !slices.Equal(got, want) {
+		t.Errorf("roster = %v, want %v", got, want)
 	}
 }
