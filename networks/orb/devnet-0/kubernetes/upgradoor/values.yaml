@@ -36,7 +36,7 @@ upgradoor:
             maxIndependentPercent: 25
             maxLeasedPercent: 10
             maxUnavailablePercent: 10
-            minParticipationPercent: 90
+            minParticipationPercent: 0
             policyImage: auto
             policyKinds: {}
             policyPackages: auto
