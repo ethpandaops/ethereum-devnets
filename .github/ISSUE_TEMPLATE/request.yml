@@ -1,0 +1,45 @@
+name: Request a change
+description: A new client image, more nodes, a tool, a config change, or a new devnet.
+title: "<network>: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only ethPandaOps collaborators can open pull requests here, so describe the change and we'll make it.
+
+        **SSH access to nodes isn't requested here.** It comes from your client team's list in [ethpandaops/coredevs](https://github.com/ethpandaops/coredevs): open an issue or pull request there to be added, and the nodes pick up your GitHub keys on their next deploy.
+  - type: input
+    id: network
+    attributes:
+      label: Network
+      description: Its name, such as `glamsterdam-devnet-9`, or "new" for a new devnet.
+      placeholder: glamsterdam-devnet-9
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of change
+      options:
+        - Client image (a new tag or build)
+        - Add or remove nodes
+        - Client flags or config
+        - A tool, such as dora, spamoor or the faucet
+        - A new devnet
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: The change
+      description: |
+        Be exact: for an image, the full reference such as `sigp/lighthouse:v8.4.0`; for nodes, the client pair and how many; for flags, the flag and value, and which nodes.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why, and by when
+      description: What it's for, and whether it has to land before a fork or a call.
