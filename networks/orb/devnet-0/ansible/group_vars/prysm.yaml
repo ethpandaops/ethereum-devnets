@@ -1,7 +1,17 @@
-validator_bls_sync_files: []
+prysm_validator_container_command_pq:
+  - --accept-terms-of-use=true
+  - --datadir=/validator-data
+  - --xmss-keys-dir=/validator-data/xmss-keys
+  - --xmss-secrets-dir=/validator-data/xmss-secrets
+  - --enable-beacon-rest-api
+  - --beacon-rest-api-provider={{ ethereum_node_cl_beacon_endpoint }}
+  - --suggested-fee-recipient={{ prysm_validator_fee_recipient }}
+  - --monitoring-host=0.0.0.0
+  - --monitoring-port={{ prysm_ports_metrics }}
+  - --init-signing-protection
+
 prysm_validator_container_command_extra_args:
   - --chain-config-file=/network-config/config.yaml
   - --graffiti={{ inventory_hostname }}
   - --xmss-leaves={{ pq_xmss_leaves }}
   - --vrf-slots={{ pq_vrf_slots }}
-  - --init-signing-protection
