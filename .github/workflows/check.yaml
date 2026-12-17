@@ -69,13 +69,34 @@ jobs:
       # changes that break a network, such as infra not applied before
       # merge. CI holds no cloud tokens, so it predicts OpenTofu's plan from
       # network.yaml instead of running it; the admin's devnetctl up shows
-      # the real one.
+      # the real one. pr-comment.yaml posts it on the pull request from this
+      # artifact: this job runs the branch's code, so it gets no write token.
       - name: What this pull request changes
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         shell: bash
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: go run ./cmd/devnetctl diff -base "origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          d="$RUNNER_TEMP/pr-diff"
+          mkdir -p "$d"
+          echo "$PR_NUMBER" > "$d/pr"
+          echo "$HEAD_SHA" > "$d/sha"
+          set +e
+          go run ./cmd/devnetctl diff -base "origin/$BASE_REF" > "$d/diff.md"
+          rc=$?
+          set -e
+          echo "$rc" > "$d/rc"
+          cat "$d/diff.md" >> "$GITHUB_STEP_SUMMARY"
+          cat "$d/diff.md"
+          exit "$rc"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        with:
+          name: pr-diff
+          path: ${{ runner.temp }}/pr-diff/
+          retention-days: 7
       # Needs no credentials: init skips the backend, and validate reads no
       # state. The lock files are committed, so init may not change them.
       - name: OpenTofu fmt and validate
