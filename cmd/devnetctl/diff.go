@@ -78,15 +78,11 @@ func runDiff(base string, d *spec.Defaults, w io.Writer) error {
 		}
 	}
 
-	fmt.Fprintf(w, "## Changes since %s (%s)\n\n", base, mb[:7])
+	fmt.Fprintf(w, "Compared with `%s` (%s).\n\n", base, mb[:7])
 	if len(shared) > 0 {
 		fmt.Fprintf(w, "Shared files changed, which reach every network on the next push: %s\n\n", summarizePaths(shared))
 	}
-	if len(dirs) == 0 {
-		fmt.Fprintln(w, "No network changes.")
-		return nil
-	}
-	problems := 0
+	problems, shown := 0, 0
 	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
 		name := filepath.Base(filepath.Dir(dir)) + "-" + filepath.Base(dir)
 		nd := diffDir(dir, mb, dirs[dir], bd, d)
@@ -102,6 +98,10 @@ func runDiff(base string, d *spec.Defaults, w io.Writer) error {
 		}
 		fmt.Fprintln(w)
 		problems += len(nd.problems)
+		shown++
+	}
+	if shown == 0 {
+		fmt.Fprintln(w, "No network changes.")
 	}
 	if problems > 0 {
 		return fmt.Errorf("%d problem(s); see above", problems)
@@ -182,16 +182,23 @@ func diffDir(dir, mb string, files []string, bd, d *spec.Defaults) netDiff {
 		}
 	}
 
-	var other []string
+	var other, rendered []string
 	for _, f := range files {
-		generated := f == "network.yaml" || strings.HasPrefix(f, "config/") ||
-			(strings.HasPrefix(f, "kubernetes/") && strings.Count(f, "/") > 1)
-		if !generated {
+		switch {
+		case f == "network.yaml":
+		case strings.HasPrefix(f, "config/") || (strings.HasPrefix(f, "kubernetes/") && strings.Count(f, "/") > 1):
+			rendered = append(rendered, "`"+f+"`")
+		default:
 			other = append(other, "`"+f+"`")
 		}
 	}
 	if len(other) > 0 {
 		nd.line("Other files: %s", strings.Join(other, ", "))
+	}
+	// Rendered files that change on their own, such as inventory.yaml when
+	// someone's SSH keys change, still change what the nodes get.
+	if len(nd.lines)+len(nd.problems) == 0 && len(rendered) > 0 {
+		nd.line("Only rendered files changed, such as SSH key lists: %s", strings.Join(rendered, ", "))
 	}
 	return nd
 }

@@ -55,6 +55,7 @@ jobs:
       # Deploy ships the committed config/ and kubernetes/ files, so a
       # network.yaml change without its render would silently deploy the old
       # hosts and tools. Render needs no secrets.
+      # Restores the checkout afterwards, so later steps see the commit.
       - name: Rendered files are current
         run: |
           go run ./cmd/devnetctl render >/dev/null
@@ -62,6 +63,8 @@ jobs:
             echo "::error::Rendered files are out of date; run devnetctl render and commit the result"
             git status --short -- networks
             git diff --stat -- networks
+            git checkout -q -- networks
+            git clean -qfd -- networks
             exit 1
           fi
       # What merging does to each network, for review: servers added,
