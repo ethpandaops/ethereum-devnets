@@ -18,3 +18,8 @@ silver_validator_container_volumes: >-
 silver_validator_container_command_extra_args: >-
   {{ ['--network=/network-config', '--graffiti=' ~ inventory_hostname]
      + devnet_pq_validator_args }}
+silver_validator_container_entrypoint:
+  - /bin/sh
+  - -c
+  - ulimit -n 524288 && exec /usr/local/bin/silver-vc "$@"
+  - silver-vc
