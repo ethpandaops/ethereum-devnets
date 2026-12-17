@@ -79,10 +79,12 @@ jobs:
       # the real one. pr-comment.yaml posts it on the pull request from this
       # artifact: this job runs the branch's code, so it gets no write token.
       - name: What this pull request changes
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        # Also on a dispatch, as for the collection workflow's pull requests,
+        # whose output lands in the run summary only.
+        if: ${{ !cancelled() && github.event_name != 'push' }}
         shell: bash
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ github.base_ref || 'master' }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
