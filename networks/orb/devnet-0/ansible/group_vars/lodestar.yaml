@@ -14,6 +14,8 @@ lodestar_validator_container_command_extra_args:
   - --pq.xmssCacheUrl={{ devnet_pq_xmss_cache_path }}
   - --pq.vrfStateUrl={{ devnet_pq_vrf_state_path }}
   - --pq.initLeafRecords
+  # No builders on this devnet: propose local blocks without waiting out the 500ms p2p bid window
+  - --builder.selection=executiononly
 lodestar_container_env:
   VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
   VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
