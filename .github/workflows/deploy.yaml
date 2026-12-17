@@ -44,9 +44,14 @@ jobs:
     concurrency:
       group: deploy
       cancel-in-progress: false
+    # Comments on the merged pull request; see "Tell the pull request".
+    permissions:
+      contents: read
+      pull-requests: write
     outputs:
       revision: ${{ steps.deploy.outputs.revision }}
       networks: ${{ steps.deploy.outputs.networks }}
+      comments: ${{ steps.comment.outputs.ids }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -209,6 +214,51 @@ jobs:
         if: always()
         run: rm -rf "$RUNNER_TEMP/secrets"
 
+      # Comments on each pull request merged in this push: deploying a
+      # revision, nothing to deploy, or the deploy failing. The verify job
+      # edits a "deploying" comment once every node runs it. A push without
+      # a pull request gets only the run's summary.
+      - name: Tell the pull request
+        id: comment
+        if: ${{ always() && github.event_name == 'push' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          JOB_STATUS: ${{ job.status }}
+          REVISION: ${{ steps.deploy.outputs.revision }}
+          NETWORKS: ${{ steps.deploy.outputs.networks }}
+        with:
+          script: |
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const shas = (context.payload.commits || []).map((c) => c.id);
+            if (!shas.includes(context.sha)) shas.push(context.sha);
+            const prs = new Set();
+            for (const sha of shas) {
+              const { data } = await github.rest.repos.listPullRequestsAssociatedWithCommit({ ...context.repo, commit_sha: sha });
+              for (const pr of data) if (pr.merged_at && pr.base.ref === context.ref.replace('refs/heads/', '')) prs.add(pr.number);
+            }
+            if (!prs.size) {
+              core.info('No merged pull request in this push.');
+              return;
+            }
+            const nets = (process.env.NETWORKS || '').split(' ').filter(Boolean)
+              .map((n) => '`' + n.split('/').slice(1, 3).join('-') + '`');
+            let body;
+            if (process.env.JOB_STATUS === 'failure') {
+              body = `**Deploy failed**, so no node got this merge. See the [deploy run](${run}).`;
+            } else if (process.env.JOB_STATUS === 'cancelled') {
+              body = `**Deploy cancelled** before every network got this merge. See the [deploy run](${run}).`;
+            } else if (!nets.length) {
+              body = `**Nothing to deploy**: this merge changes nothing the nodes run ([deploy run](${run})).`;
+            } else {
+              body = `**Deploying** revision \`${process.env.REVISION}\` to ${nets.join(', ')} ([deploy run](${run})). This comment updates once every node runs it.`;
+            }
+            const ids = [];
+            for (const number of prs) {
+              const { data } = await github.rest.issues.createComment({ ...context.repo, issue_number: number, body: '<!-- devnet-deploy -->\n' + body });
+              ids.push(data.id);
+            }
+            core.setOutput('ids', ids.join(','));
+
   # Waits until every node of the deployed networks is idle on this revision,
   # or a newer one, and fails when one fails it twice in a row or hasn't got
   # there after 30 minutes. Everything reached the nodes already: a failure
@@ -219,6 +269,9 @@ jobs:
     runs-on: [self-hosted-ghr, size-s-x64]
     environment: verify
     timeout-minutes: 40
+    permissions:
+      contents: read
+      pull-requests: write
     concurrency:
       group: verify-${{ needs.deploy.outputs.networks }}
       cancel-in-progress: true
@@ -255,6 +308,7 @@ jobs:
             exit 1
           fi
       - name: Wait for the nodes
+        id: wait
         env:
           NETWORKS: ${{ needs.deploy.outputs.networks }}
           REVISION: ${{ needs.deploy.outputs.revision }}
@@ -262,13 +316,58 @@ jobs:
           set -o pipefail
           args=""
           for n in $NETWORKS; do args="$args -network $n"; done
+          rc=0
           {
             echo '```'
-            go run ./cmd/devnetctl status $args -user devnet-status -i "$RUNNER_TEMP/ssh/key" -revision "$REVISION" -wait 30m -interval 30s 2>&1
-            rc=$?
+            go run ./cmd/devnetctl status $args -user devnet-status -i "$RUNNER_TEMP/ssh/key" -revision "$REVISION" -wait 30m -interval 30s 2>&1 || rc=$?
             echo '```'
-            exit $rc
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/verify.txt"
+          exit $rc
       - name: Remove SSH key
         if: always()
         run: rm -rf "$RUNNER_TEMP/ssh"
+      # Updates the deploy job's "deploying" comment: live, or cancelled. On
+      # a failure it also posts a new comment, since GitHub notifies nobody
+      # of an edit.
+      - name: Tell the pull request
+        if: ${{ always() && needs.deploy.outputs.comments != '' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          COMMENTS: ${{ needs.deploy.outputs.comments }}
+          OUTCOME: ${{ steps.wait.outcome }}
+          REVISION: ${{ needs.deploy.outputs.revision }}
+        with:
+          script: |
+            const fs = require('fs');
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const rev = process.env.REVISION;
+            let out = '';
+            try { out = fs.readFileSync(`${process.env.RUNNER_TEMP}/verify.txt`, 'utf8'); } catch {}
+            const lines = out.split('\n').filter((l) => !l.startsWith('```') && !/^\d\d:\d\d:\d\d: /.test(l));
+            const headers = lines.filter((l) => /^\S+: (all \d+|\d+ of \d+) nodes? idle/.test(l));
+            const m = rev.match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/);
+            const mins = m ? Math.round((Date.now() - Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6])) / 60000) : null;
+            const after = mins === null ? '' : `, ${mins}m after it was published`;
+            let edit, post;
+            if (process.env.OUTCOME === 'success') {
+              edit = `**Live**: every node runs revision \`${rev}\`${after} ([run](${run})).\n\n` + headers.map((h) => `- ${h}`).join('\n');
+            } else if (process.env.OUTCOME === 'cancelled') {
+              edit = `**Check cancelled** for revision \`${rev}\`, usually because a newer deploy of these networks took it over ([run](${run})).`;
+            } else if (!lines.some((l) => l.trim())) {
+              edit = `**Not checked**: verify couldn't read the nodes for revision \`${rev}\` ([run](${run})).`;
+              post = `**Couldn't check whether revision \`${rev}\` is live**: the verify job stopped before reading the nodes. See the [run](${run}).`;
+            } else {
+              const why = lines.filter((l) => l.trim()).pop();
+              edit = `**Not live everywhere**: revision \`${rev}\` reached every node, but some didn't apply it ([run](${run})). Details in the comment below.`;
+              post = `**Revision \`${rev}\` didn't apply on every node** ([run](${run})): ${why}\n\n` +
+                'It already reached every node, so fix forward.\n\n<details><summary>Node status</summary>\n\n```\n' +
+                lines.slice(-80).join('\n').trim() + '\n```\n</details>';
+            }
+            for (const id of process.env.COMMENTS.split(',').filter(Boolean).map(Number)) {
+              const { data: c } = await github.rest.issues.getComment({ ...context.repo, comment_id: id });
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: id, body: '<!-- devnet-deploy -->\n' + edit });
+              if (post) {
+                const number = Number(c.issue_url.split('/').pop());
+                await github.rest.issues.createComment({ ...context.repo, issue_number: number, body: '<!-- devnet-deploy -->\n' + post });
+              }
+            }
