@@ -49,7 +49,8 @@ didn't make it, as `devnetctl status` would.
 
 A deploy rebuilds every network that changed since the last deploy that
 succeeded, and every network when a shared file changed (`ansible/`,
-`defaults/`, the Go code). It counts from the last successful deploy, not
+`defaults/`, the Go code, `deploy.yaml`). Docs and the rest of
+`.github/` deploy nothing. It counts from the last successful deploy, not
 the previous push, because GitHub drops a deploy still queued when a newer
 one queues: three quick merges can deploy only the first and the last, and
 the last then also carries the middle one's changes. Deploys run one at a
