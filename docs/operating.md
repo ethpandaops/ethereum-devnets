@@ -23,10 +23,11 @@ need `devnetctl render` and a commit instead of `up`; `up` is never wrong.
 
 To have a change reviewed, push a branch and open a pull request instead of
 step 3. Run `up` before opening it: the infrastructure has to exist before
-merge, because merging is what deploys. The check job's summary shows what
-the pull request does to each network, from `devnetctl diff`: servers added,
-replaced or removed, validator ranges, images, tooling and shipping. It fails
-when infrastructure isn't applied, when genesis changes after launch, or when
+merge, because merging is what deploys. A comment on the pull request,
+updated on every push, shows what it does to each network, from `devnetctl
+diff`: servers added, replaced or removed, validator ranges, images, tooling
+and shipping. The check fails when infrastructure isn't applied, when
+genesis changes after launch, or when
 validators move from one node to another in one push. Run `devnetctl diff`
 locally to see the same before you push.
 
