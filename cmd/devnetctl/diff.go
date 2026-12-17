@@ -100,7 +100,7 @@ func runDiff(base string, d *spec.Defaults, w io.Writer) error {
 		problems += len(nd.problems)
 		shown++
 	}
-	if shown == 0 {
+	if shown == 0 && len(shared) == 0 {
 		fmt.Fprintln(w, "No network changes.")
 	}
 	if problems > 0 {
