@@ -345,7 +345,7 @@ The runners hold no secrets at rest. Every credential is a secret of a GitHub en
 | Environment | Holds | Used by | Gate |
 | --- | --- | --- | --- |
 | `deploy` | CI age key, CI signing key, write tokens for the networks and public buckets | `deploy.yaml` | `master` only |
-| `verify` | SSH key of each node's `devnet-status` user, which may only print the node's uptime and `status.json` | `deploy.yaml`'s verify job, on the org's shared pool | `master` only |
+| `verify` | SSH key of each node's `devnet-status` user, which may only print the node's uptime and `status.json` | `deploy.yaml`'s verify job, on GitHub-hosted runners | `master` only |
 
 The deploy job writes the age and signing keys to files for its run and deletes them in its last step. Between jobs a runner keeps only `~/.cache/ethereum-devnets/dist`: each live network's key batches, encrypted to CI and the team, and its validators files, encrypted to their nodes, so the next deploy doesn't download them again. Anything else that ran on a runner could read the next deploy's keys while they are on disk, which is why only reviewed workflows from master may run there, and why whoever can push to master is trusted with the deploy secrets.
 
@@ -406,7 +406,7 @@ Follow-ups that came out of the pilot:
 - [x] Set `upgradoor_agent_status_files` once upgradoor releases status-file forwarding, so its UI shows the applier's phase
 - [ ] Teach cartographoor to read this repo ([cartographoor#128](https://github.com/ethpandaops/cartographoor/pull/128), in review)
 - [x] Limit pull requests to collaborators, with issue forms for everyone else
-- [x] Make the repo public. At the same time, move pull request checks from the shared pool to GitHub-hosted runners, turn on secret scanning push protection, require approval for workflows on fork pull requests from outside collaborators, and protect master, requiring code owner reviews so `.github/CODEOWNERS` takes effect, and a passing `check` on a branch that is up to date with master, so the diff comment and the checks see what the merge will deploy
+- [x] Make the repo public. At the same time, move pull request checks, the PR comment and the verify job from the shared pool to GitHub-hosted runners, turn on secret scanning push protection, require approval for workflows on fork pull requests from outside collaborators, and protect master, requiring code owner reviews so `.github/CODEOWNERS` takes effect, and a passing `check` on a branch that is up to date with master, so the diff comment and the checks see what the merge will deploy
 - [ ] Build `devnetctl keys publish`, so an admin can generate and upload a big network's key batches while OpenTofu runs; post-quantum keys will need it
 - [ ] Prune old revisions and torn-down networks' prefixes from the networks bucket
 - [ ] Deferred: build `devnetctl rollout` and `rollout.yaml`, so a broken change stops at the canaries. Until then `devnetctl bundle` points every node at each revision at once, and we fix forward
