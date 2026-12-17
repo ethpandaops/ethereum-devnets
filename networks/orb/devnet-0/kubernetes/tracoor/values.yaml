@@ -4,6 +4,16 @@ tracoor-single:
         agents:
             - ethereum:
                 beacon:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-ethlambda-geth-1.srv.orb-devnet-0.ethpandaops.io
+                execution:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-ethlambda-geth-1.srv.orb-devnet-0.ethpandaops.io
+                    traceDisableMemory: true
+                    traceDisableStack: true
+                    traceDisableStorage: true
+                overrideNetworkName: orb-devnet-0
+              name: ethlambda-geth-1
+            - ethereum:
+                beacon:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-1.srv.orb-devnet-0.ethpandaops.io
                 execution:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-geth-1.srv.orb-devnet-0.ethpandaops.io
@@ -112,16 +122,6 @@ tracoor-single:
                     traceDisableStorage: true
                 overrideNetworkName: orb-devnet-0
               name: lodestar-geth-1
-            - ethereum:
-                beacon:
-                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-10.srv.orb-devnet-0.ethpandaops.io
-                execution:
-                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lodestar-geth-10.srv.orb-devnet-0.ethpandaops.io
-                    traceDisableMemory: true
-                    traceDisableStack: true
-                    traceDisableStorage: true
-                overrideNetworkName: orb-devnet-0
-              name: lodestar-geth-10
             - ethereum:
                 beacon:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-2.srv.orb-devnet-0.ethpandaops.io

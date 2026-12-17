@@ -1,4 +1,4 @@
-# orb-devnet-0: a mainnet-shaped PQ devnet. 50 nodes, all geth, 10 per CL,
+# orb-devnet-0: a mainnet-shaped PQ devnet. 50 nodes, all geth, 10 per CL at launch,
 # in four operator classes after xatu's mainnet snapshot at epoch 496,355.
 # Starts on the pq fork; its validator keys are the precomputed leanVM 0.24
 # set in pq-keys-65536-private/orb-708091751/, built for chain ID 708091751.
@@ -72,9 +72,11 @@ nodes:
   teku-geth-9: {size: c-4-intel, validators: [44516-44616]}
   teku-geth-10: {size: c-4-intel, validators: [44616-44716]}
   lodestar-geth-9: {size: c-4-intel, validators: [44716-44816]}
-  lodestar-geth-10: {size: c-4-intel, validators: [44816-44916]}
   silver-geth-9: {size: c-4-intel, validators: [44916-45016]}
   silver-geth-10: {size: c-4-intel, validators: [45016-45116]}
+  ethlambda-geth-1: {size: c-4-intel}
+unassigned:
+  - {range: 44816-44916, reason: offline, note: moving from lodestar-geth-10 to ethlambda-geth-1}
 # Kubernetes tools; devnetctl render always adds config.<network>.
 tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, forkmon, forky, tracoor, syncoor, slashoor]
 images:
@@ -84,6 +86,7 @@ images:
   teku: ethpandaops/teku:orb-devnet-0
   lodestar: ethpandaops/lodestar:orb-devnet-0
   silver: ethpandaops/silver:orb-devnet-0
+  ethlambda: ethpandaops/ethlambda:orb-devnet-0
   geth: ethpandaops/geth:hegota-devnet-0
   ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:pq-orb
   xatu_sentry: ethpandaops/xatu:orb-devnet-0-debian

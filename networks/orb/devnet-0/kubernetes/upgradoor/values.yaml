@@ -11,6 +11,7 @@ upgradoor:
             registryAuthFile: /etc/upgradoor/registry-auth/config.json
         network:
             beaconEndpoints:
+                - https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-ethlambda-geth-1.srv.orb-devnet-0.ethpandaops.io
                 - https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-1.srv.orb-devnet-0.ethpandaops.io
                 - https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-10.srv.orb-devnet-0.ethpandaops.io
                 - https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-2.srv.orb-devnet-0.ethpandaops.io
@@ -20,7 +21,6 @@ upgradoor:
                 - https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-6.srv.orb-devnet-0.ethpandaops.io
                 - https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-7.srv.orb-devnet-0.ethpandaops.io
                 - https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-8.srv.orb-devnet-0.ethpandaops.io
-                - https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-9.srv.orb-devnet-0.ethpandaops.io
             name: orb-devnet-0
             validatorRangesUrl: https://config.orb-devnet-0.ethpandaops.io/api/v1/nodes/validator-ranges
         server:

@@ -13,6 +13,11 @@ forky:
             retention_period: 24h
             sources:
                 - config:
+                    address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-ethlambda-geth-1.srv.orb-devnet-0.ethpandaops.io
+                    polling_interval: 12s
+                  name: ethlambda-geth-1
+                  type: beacon_node
+                - config:
                     address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-geth-1.srv.orb-devnet-0.ethpandaops.io
                     polling_interval: 12s
                   name: lighthouse-geth-1
@@ -66,11 +71,6 @@ forky:
                     address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-1.srv.orb-devnet-0.ethpandaops.io
                     polling_interval: 12s
                   name: lodestar-geth-1
-                  type: beacon_node
-                - config:
-                    address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-10.srv.orb-devnet-0.ethpandaops.io
-                    polling_interval: 12s
-                  name: lodestar-geth-10
                   type: beacon_node
                 - config:
                     address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lodestar-geth-2.srv.orb-devnet-0.ethpandaops.io

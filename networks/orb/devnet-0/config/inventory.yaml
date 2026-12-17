@@ -53,6 +53,7 @@ all:
                     validator_keys_local_dir: /var/lib/devnet/validator_keys
         consensus_node:
             children:
+                ethlambda: {}
                 lighthouse: {}
                 lodestar: {}
                 prysm: {}
@@ -65,11 +66,46 @@ all:
             children:
                 consensus_node: {}
                 execution_node: {}
+        ethlambda:
+            children:
+                ethlambda_geth: {}
+        ethlambda_geth:
+            hosts:
+                ethlambda-geth-1:
+                    ansible_host: 188.166.155.10
+                    arch: amd64
+                    bootstrap_default_user_authorized_keys_github_all:
+                        - barnabasbusa
+                        - parithosh
+                        - pk910
+                        - qu0b
+                        - samcm
+                        - savid
+                        - skylenet
+                    bootstrap_default_user_authorized_keys_github_team_cl:
+                        - ilitteri
+                        - MegaRedHand
+                        - pablodeymo
+                    bootstrap_default_user_authorized_keys_github_team_el:
+                        - gballet
+                        - jrhea
+                        - lightclient
+                        - MariusVanDerWijden
+                        - rjl493456442
+                    cloud: digitalocean
+                    cloud_region: lon1
+                    devnet_validators_enabled: false
+                    eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
+                    ethereum_node_cl_supernode_enabled: false
+                    ethereum_node_cl_validator_enabled: false
+                    ipv6: 2a03:b0c0:1:e0:0:2:22ce:5001
+                    validator_keys_local_dir: /var/lib/devnet/validator_keys
         execution_node:
             children:
                 geth: {}
         geth:
             children:
+                ethlambda_geth: {}
                 lighthouse_geth: {}
                 lodestar_geth: {}
                 prysm_geth: {}
@@ -836,44 +872,6 @@ all:
                     ethereum_node_cl_validator_enabled: true
                     ipv6: 2a03:b0c0:3:f0:0:3:7029:b000
                     validator_keys_expected_range: 44716-44816
-                    validator_keys_local_dir: /var/lib/devnet/validator_keys
-                lodestar-geth-10:
-                    ansible_host: 165.22.62.212
-                    arch: amd64
-                    bootstrap_default_user_authorized_keys_github_all:
-                        - barnabasbusa
-                        - parithosh
-                        - pk910
-                        - qu0b
-                        - samcm
-                        - savid
-                        - skylenet
-                    bootstrap_default_user_authorized_keys_github_team_cl:
-                        - ensi321
-                        - g11tech
-                        - grapebaba
-                        - markolazic01
-                        - matthewkeil
-                        - nazarhussain
-                        - nflaig
-                        - philknows
-                        - spiral-ladder
-                        - twoeths
-                        - wemeetagain
-                    bootstrap_default_user_authorized_keys_github_team_el:
-                        - gballet
-                        - jrhea
-                        - lightclient
-                        - MariusVanDerWijden
-                        - rjl493456442
-                    cloud: digitalocean
-                    cloud_region: sgp1
-                    devnet_validators_enabled: true
-                    eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
-                    ethereum_node_cl_supernode_enabled: false
-                    ethereum_node_cl_validator_enabled: true
-                    ipv6: 2400:6180:0:d2:0:3:67af:4000
-                    validator_keys_expected_range: 44816-44916
                     validator_keys_local_dir: /var/lib/devnet/validator_keys
         mev_boost:
             children:
@@ -1983,7 +1981,7 @@ all:
         default_ethereum_client_images:
             besu: hyperledger/besu:latest
             erigon: erigontech/erigon:main-latest
-            ethlambda: ethpandaops/ethlambda:main
+            ethlambda: ethpandaops/ethlambda:orb-devnet-0
             ethrex: ghcr.io/lambdaclass/ethrex:latest
             geth: ethpandaops/geth:hegota-devnet-0
             grandine: ethpandaops/grandine:develop
@@ -2065,6 +2063,9 @@ all:
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILIjCPzm18zPOzp80e6H7xuTJ2lCkB8IGqpK3tzxbvS9
             MariusVanDerWijden: !unsafe ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQClFiUn4Yc9zFVCQ040PkLqg8SFj86R9pyl5XsxES5ynlv6IqxGdADNV+Qg1aA/w6AyF0ri0LhMYan66USdoTyMMZZVpUdHXhKKoQH3pM2saOBw7NDPxN1yU0DuSK4fQozKIpebg6JqSrwRKeEhQQCL7ZpRpinBIlCFbKOV/Z/1XhKdO59CYJLieu482JMrNGPiEZMoi7GEqLH3d/7fw9OtAB4cgONUAjsr5rOSb954z06KrU3xNdgyiIn816JFRjzPMN2HqtN7OApgsdM41zyqeE/wRdogZuafdVTEqmdK1zcuHl0ZcLW2MoUCWXxzA7s5aLpoV6Tb6qLD3+Po6HIZ
             Matilda-Clerke: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4MOP0yWmqCUyOcHgM4vub9aE2SBr32jTFtQlYj165Q
+            MegaRedHand: !unsafe |-
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHkJZRfwUylxyBygdCp/ZRZKR+md82wqZ3PbaQBKR2Sh
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAkK0TfJHMmWxGCqgm1C6A+go5GIEg6anlJzYKpIE04B
             StefanBratanov: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMbU/vfJtpiUlvKL1GhcMAvMG5kL78E9ea0/O0gtj85Q
             aarshkshah1992: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIs5Ao9JObzYJgZiQCaVi6SLnIcI2EfSVAkrswNJvhU2
             alexX512: !unsafe |-
@@ -2100,6 +2101,9 @@ all:
             grapebaba: !unsafe |-
                 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDKSw0TurO8OZvMfmygCF7avXTOGPvFqIsvRLstnYxxfzypHDYHw6kdI/4utD2XWGGHSyKok2/UnkpqKfGD+5z7sZCGt3YCBtx2CYjN10UrTHoqPH3/FVqVwSFe2XKrC5khM0pkehPmB8y4dbdeA7oEw/fymyMIQvsgS6kNcU71CtorjoMtkIxBHLi2f0Xi193JIsNusXmSASLaw+thjregNQTd3CEoWknBE7lxlwyDMmClSkcL417HF0yIVzglVQMt4LkpcNbaCtnw5cd0sxkaDXt4ZuI938MhfuVMGRgtE5p7erGX3LLqL6Vm3zad8+qSDoJ1h3iA0DWPFtWq+9dGoCunPRkvXxWMlTsEXNasNotUC1OrgoOKpl79/dAr6XnJ8cutUZ7tw6yECOsER9/EoePOKaBctgbxvj+uJ93T7tuyablzVky7zm56lyhqRgwLe4wFfikU/DhU4Q77WNhgkLDuC3o/gJnt45cziC8WHJcpcvmImuuWA7xm+3wC05U=
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMUIYnBeycpZBGdiMZ1WpvfexMtI75aNubLPpVsdlD61
+            ilitteri: !unsafe |-
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGD2zY/wMpNobVCo6LGLQucYZaI0ZIcQkw5M12nw4h80
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHHe7wqYE/QspcG0BdrS/zCB6wxrw2sL2KIlVhzFXElB
             james-prysm: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBEdFC1RcvI9TgeV0E5LBc8UuzBMfe80hkz2k7bcVKXZ
             jking-aus: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDcrgVOX384Ruy/8cpi4SGiyQgNeM0YbSAgM4Bk6IlJ2
             jrhea: !unsafe ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDodSDz3gAB/yLthl2Rj7paRTPxrUC27jZOtETt7l4L7JRKGABb91kwPC3rs8SgXBrT5fXxoKs/SqMT2kPt7q6/0YgdSPjnCzTBK4e2ZAY0ZYc0a/DV728raykZ7bgLKXUdme9L+FfH0jbopy8PcPipgsMEa6CVCusTL2wlqWYQz7bVI932lmBxGW6XCoyb25Zr/vmfB5rOQudNc4bj+KPOJiwrUmFhG7Y9akuKOSUdZaUlrYwyByviYLVCSL2qyAXl216G0bxdxKcPxNJH5AZ/RDKMArIWkel57H8CxWXhbySXkR9Z7fEi4V4OqOSnqBwAgNg0vwAKIVqcgBLUl3h6/8opSMieLo7rMC7mVEL5CeqH63wEjuMwZwoACrXphNO0nSb+hNSZyE5jPk2lZjg5Y4S2Y0TFcpjoO9Xj6NvJ0Vs3DgNAkIEdt7GKierQh0lHmPAjbwGuSA7DaVTa6T0ZU13tKuBytnJWo0elcZ98Nt+V6pfI5mD0VjY31q0HWmY3lMcvxHhTwrLLfalVnqplv+IMLn+aDCXa6RItpTTCwYYB9lIxj+rf9BkN5gaFyrHgeh9ms0u6kj0KPZvigR+vdTCpNj4smBq1laEFUAl8vhU2nBMAR8H7MvY1FLSGYeOtglFSCuEV3poc1n1W4wgUhxRgOWA168BrWY4RCgWMiQ==
@@ -2131,6 +2135,11 @@ all:
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKwlgkeyMEzKNrFXICMDdBaqj24qV84tdwttLxqMDaQ0
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID8fWGy77lCDQXB7+4EtaLaOgDDQe9bz2fP4f1EWpBTg
             nisdas: !unsafe
+            pablodeymo: !unsafe |-
+                ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCVmMX8T7IofB02zaC9onC8szrxlMU/cyIC2nMVMlP3j6q0v0vbXofTpUjmdIbS6DBt453ndlyUphnkoYU3oqFnl/qhADnYg0t/CYBNTO/T0vqhHH+xrd50FV2xq2+ll4cxNv1iYtEolS3CNHRa6/z+M9FXL5BK/PVOvZ6w0qrGxO1E4b4jE8XSadJjdp2XOOH/i4/Y61luxblce6ChOQ2XI0Xkwfl2zW2TJM+M2racdTsc157nmTyvvJveCtSri0/hxzhXhlAeT11WRm5ivVB1PzP9eOtIjMsLWT5hVRDY7ViCqQ16+YQ2HIbXeRRHRQk8pOXgoBlpFRCY7Lx7dJi8W0mHF8Sj7H31gxYn1oSbnTpHTQKZ69+lLAn1PIwhXLIH76bs0281gsr/UKyAW3k7Uf3dEzuNWUYiy0lovN0FvqOEjF7al3eJvbqkdhB1ymVu9UCCUDvNZ5Yn/4vpzQmKqgBckNDOszbvb7s+4F0Pj1XC2Zlz7AwxZ8TrSdVQ1rU=
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB97lRCvvU65OROfKoD8uiyO3xGZ0klolOSbb3AAmJ4W
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEfzQznXB4ObwsOLQB4SSnchuoFYeNzaWvQsiFhG+ksl
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnytHol5alwso3ixrA/8PNDAWCjBZSkCerIU8ooL+Ct
             parithosh: !unsafe |-
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAiL82k0HKfSFp3JgdpShVvx9mRDk5fyYQyto00tBdeC
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOCaGt9t5OUBJdR9ccTbCMNTQgyXTAogtgSyK/sH4h9X

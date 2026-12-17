@@ -22,6 +22,9 @@ dora:
     enableEnsResolver: true
     endpoints:
         - authGroup: pandaops
+          name: ethlambda-geth-1
+          url: https://bn-ethlambda-geth-1.srv.orb-devnet-0.ethpandaops.io
+        - authGroup: pandaops
           name: lighthouse-geth-1
           url: https://bn-lighthouse-geth-1.srv.orb-devnet-0.ethpandaops.io
         - authGroup: pandaops
@@ -54,9 +57,6 @@ dora:
         - authGroup: pandaops
           name: lodestar-geth-1
           url: https://bn-lodestar-geth-1.srv.orb-devnet-0.ethpandaops.io
-        - authGroup: pandaops
-          name: lodestar-geth-10
-          url: https://bn-lodestar-geth-10.srv.orb-devnet-0.ethpandaops.io
         - authGroup: pandaops
           name: lodestar-geth-2
           url: https://bn-lodestar-geth-2.srv.orb-devnet-0.ethpandaops.io
@@ -180,6 +180,9 @@ dora:
           name: mainnet
     executionEndpoints:
         - authGroup: pandaops
+          name: ethlambda-geth-1
+          url: https://rpc-ethlambda-geth-1.srv.orb-devnet-0.ethpandaops.io
+        - authGroup: pandaops
           name: lighthouse-geth-1
           url: https://rpc-lighthouse-geth-1.srv.orb-devnet-0.ethpandaops.io
         - authGroup: pandaops
@@ -212,9 +215,6 @@ dora:
         - authGroup: pandaops
           name: lodestar-geth-1
           url: https://rpc-lodestar-geth-1.srv.orb-devnet-0.ethpandaops.io
-        - authGroup: pandaops
-          name: lodestar-geth-10
-          url: https://rpc-lodestar-geth-10.srv.orb-devnet-0.ethpandaops.io
         - authGroup: pandaops
           name: lodestar-geth-2
           url: https://rpc-lodestar-geth-2.srv.orb-devnet-0.ethpandaops.io
