@@ -1,3 +1,4 @@
+validator_bls_sync_files: []
 prysm_validator_container_command_pq:
   - --accept-terms-of-use=true
   - --datadir=/validator-data
