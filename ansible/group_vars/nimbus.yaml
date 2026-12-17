@@ -44,7 +44,7 @@ nimbus_container_command_extra_args: >-
   {{ nimbus_container_command_extra_simple_args + nimbus_container_command_extra_bootnode_args
      + nimbus_container_command_extra_pq_args }}
 nimbus_container_command_extra_pq_args: >-
-  {{ ['--vrf-cache-url=' ~ devnet_pq_vrf_state_path, '--xmss-cache-url=' ~ devnet_pq_xmss_cache_path]
+  {{ ['--vrf-state-url=' ~ devnet_pq_vrf_state_path, '--xmss-cache-url=' ~ devnet_pq_xmss_cache_path]
      if devnet_pq_keys_enabled | bool and ethereum_node_cl_validator_enabled | bool else [] }}
 nimbus_container_command_extra_simple_args:
   - --network=/network-config
