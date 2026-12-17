@@ -170,8 +170,15 @@ func diffDir(dir, mb string, files []string, bd, d *spec.Defaults) netDiff {
 		}
 		if len(missing)+len(extra) > 0 {
 			slices.Sort(extra)
-			nd.problem("Infrastructure isn't applied (missing %s; still running %s): run `devnetctl up -network %s` and commit before merging.",
-				orNone(missing), orNone(extra), head.Name)
+			var why []string
+			if len(missing) > 0 {
+				why = append(why, "no server yet for "+strings.Join(missing, ", "))
+			}
+			if len(extra) > 0 {
+				why = append(why, "servers still running for removed "+strings.Join(extra, ", "))
+			}
+			nd.problem("Infrastructure isn't applied (%s): run `devnetctl up -network %s` and commit before merging.",
+				strings.Join(why, "; "), head.Name)
 		}
 	}
 
@@ -365,13 +372,6 @@ func summarizePaths(files []string) string {
 		}
 	}
 	return strings.Join(out, ", ")
-}
-
-func orNone(s []string) string {
-	if len(s) == 0 {
-		return "none"
-	}
-	return strings.Join(s, ", ")
 }
 
 func orNone1(s string) string {
