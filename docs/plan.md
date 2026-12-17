@@ -400,11 +400,11 @@ An agent working in this repo needs what a new teammate does. `AGENTS.md` explai
 
 Follow-ups that came out of the pilot:
 
-- [ ] Speed up first boot, which took 8 minutes for `lighthouse-geth-4`, with the four changes in [Node provisioning timings](https://ampcode.com/artifacts/node-provisioning-timings-2cf385a0-c20c-44f7-8ad6-31e3a708a567)
+- [x] Measure first boot: 8 minutes for `lighthouse-geth-4`. Fast enough for now, so it stays as is: nginx has to come before the client, which people reach through it, and we skipped pre-pulling images
 - [x] Build `devnetctl status`, which reads every node's applier status over SSH
-- [ ] Build a Grafana dashboard on the applier metrics
+- [x] Build a Grafana dashboard on the applier metrics ([platform#5360](https://github.com/ethpandaops/platform/pull/5360))
 - [x] Set `upgradoor_agent_status_files` once upgradoor releases status-file forwarding, so its UI shows the applier's phase
-- [ ] Teach cartographoor to read this repo ([cartographoor#128](https://github.com/ethpandaops/cartographoor/pull/128), in review)
+- [x] Teach cartographoor to read this repo ([cartographoor#129](https://github.com/ethpandaops/cartographoor/pull/129))
 - [x] Limit pull requests to collaborators, with issue forms for everyone else
 - [ ] Make the repo public. At the same time, move pull request checks from the shared pool to GitHub-hosted runners, turn on secret scanning push protection, require approval for workflows on fork pull requests from outside collaborators, and protect master, requiring code owner reviews so `.github/CODEOWNERS` takes effect, and a passing `check` on a branch that is up to date with master, so the diff comment and the checks see what the merge will deploy
 - [ ] Build `devnetctl keys publish`, so an admin can generate and upload a big network's key batches while OpenTofu runs; post-quantum keys will need it
