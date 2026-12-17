@@ -44,8 +44,10 @@ jobs:
     concurrency:
       group: deploy
       cancel-in-progress: false
-    # Comments on the merged pull request; see "Tell the pull request".
+    # Reads earlier runs to find the last deployed commit, and comments on
+    # merged pull requests; see "Tell the pull request".
     permissions:
+      actions: read
       contents: read
       pull-requests: write
     outputs:
@@ -99,12 +101,35 @@ jobs:
           done
           printf '}\n```\n' >> "$GITHUB_STEP_SUMMARY"
 
+      # The commit the last push whose deploy job succeeded deployed. Changes
+      # count from there, not from the previous push: GitHub drops a deploy
+      # still queued when a newer one queues, and a failed deploy shipped only
+      # part of its change, so the previous push may never have deployed.
+      - name: Find the last deployed commit
+        id: last
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { data } = await github.rest.actions.listWorkflowRuns({ ...context.repo, workflow_id: 'deploy.yaml', branch: 'master', event: 'push', per_page: 50 });
+            for (const run of data.workflow_runs) {
+              // Its deploy job, not the run: verify may still be waiting.
+              if (run.id === context.runId) continue;
+              const { data: jobs } = await github.rest.actions.listJobsForWorkflowRun({ ...context.repo, run_id: run.id, filter: 'latest' });
+              if (jobs.jobs.some((j) => j.name === 'deploy' && j.conclusion === 'success')) {
+                core.info(`last deployed: ${run.head_sha} (run ${run.id})`);
+                core.setOutput('sha', run.head_sha);
+                return;
+              }
+            }
+            core.info('no successful deploy in the last 50 runs; deploying every network');
+
       # A change outside networks/ (playbook, defaults, code) can change every
       # network's bundle; a change inside one network's directory only its own.
       - name: Pick networks
         id: pick
         env:
-          BEFORE: ${{ github.event.before }}
+          BEFORE: ${{ steps.last.outputs.sha }}
           INPUT: ${{ inputs.network }}
         run: |
           all=$(ls networks/*/*/network.yaml)
@@ -229,10 +254,21 @@ jobs:
           REVISION: ${{ steps.deploy.outputs.revision }}
           NETWORKS: ${{ steps.deploy.outputs.networks }}
           PICKED: ${{ steps.pick.outputs.networks }}
+          LAST: ${{ steps.last.outputs.sha }}
         with:
           script: |
             const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const shas = (context.payload.commits || []).map((c) => c.id);
+            // Every commit since the last deploy, so a pull request whose own
+            // deploy was dropped or failed hears about this one.
+            let shas = (context.payload.commits || []).map((c) => c.id);
+            if (process.env.LAST) {
+              try {
+                const { data } = await github.rest.repos.compareCommitsWithBasehead({ ...context.repo, basehead: `${process.env.LAST}...${context.sha}`, per_page: 100 });
+                shas = data.commits.map((c) => c.sha);
+              } catch (e) {
+                core.warning(`comparing with ${process.env.LAST}: ${e.message}`);
+              }
+            }
             if (!shas.includes(context.sha)) shas.push(context.sha);
             const prs = new Set();
             for (const sha of shas) {
@@ -271,7 +307,7 @@ jobs:
   # Waits until every node of the deployed networks is idle on this revision,
   # or a newer one, and fails when one fails it twice in a row or hasn't got
   # there after 30 minutes. Everything reached the nodes already: a failure
-  # here means fix forward. A newer deploy of the same networks cancels it.
+  # here means fix forward.
   verify:
     needs: deploy
     # Also after a deploy that failed partway: its earlier networks' nodes
@@ -283,9 +319,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    concurrency:
-      group: verify-${{ needs.deploy.outputs.networks }}
-      cancel-in-progress: true
+    # No concurrency group: an older check keeps going, and passes once the
+    # nodes run a newer revision, which holds its change too.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -365,7 +400,7 @@ jobs:
             if (process.env.OUTCOME === 'success') {
               edit = `**Live**: every node runs revision \`${rev}\`${after} ([run](${run})).\n\n` + headers.map((h) => `- ${h}`).join('\n');
             } else if (process.env.OUTCOME === 'cancelled') {
-              edit = `**Check cancelled** for revision \`${rev}\`, usually because a newer deploy of these networks took it over ([run](${run})).`;
+              edit = `**Check cancelled** before it saw revision \`${rev}\` on every node ([run](${run})).`;
             } else if (!lines.some((l) => l.trim())) {
               edit = `**Not checked**: verify couldn't read the nodes for revision \`${rev}\` ([run](${run})).`;
               post = `**Couldn't check whether revision \`${rev}\` is live**: the verify job stopped before reading the nodes. See the [run](${run}).`;
