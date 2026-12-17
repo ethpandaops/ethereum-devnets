@@ -263,8 +263,14 @@ jobs:
             let shas = (context.payload.commits || []).map((c) => c.id);
             if (process.env.LAST) {
               try {
-                const { data } = await github.rest.repos.compareCommitsWithBasehead({ ...context.repo, basehead: `${process.env.LAST}...${context.sha}`, per_page: 100 });
-                shas = data.commits.map((c) => c.sha);
+                // Compare pages its commits oldest first, so read every page.
+                const all = [];
+                for (let page = 1; ; page++) {
+                  const { data } = await github.rest.repos.compareCommitsWithBasehead({ ...context.repo, basehead: `${process.env.LAST}...${context.sha}`, per_page: 100, page });
+                  all.push(...data.commits.map((c) => c.sha));
+                  if (data.commits.length < 100) break;
+                }
+                shas = all;
               } catch (e) {
                 core.warning(`comparing with ${process.env.LAST}: ${e.message}`);
               }
