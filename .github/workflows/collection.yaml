@@ -68,7 +68,7 @@ jobs:
           NEW: ${{ steps.find.outputs.new }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
+          set -euo pipefail
           api() { curl -fsSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
           log=$(api "https://api.github.com/repos/ethpandaops/ansible-collection-general/compare/$OLD...$NEW" |
             jq -r '.commits[] | "- " + .sha[0:7] + " " + (.commit.message | split("\n")[0])')
@@ -86,6 +86,7 @@ jobs:
             pr=$(jq -n --arg title "$title" --arg head "$branch" --arg body "$body" '{title: $title, head: $head, base: "master", body: $body}' |
               api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls" -d @- | jq -r .html_url)
           fi
+          case "$pr" in https://*) ;; *) echo "::error::could not open the pull request for $branch"; exit 1 ;; esac
           api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/check.yaml/dispatches" -d "$(jq -n --arg ref "$branch" '{ref: $ref}')"
           {
             echo "### ethpandaops.general ${OLD::7} → ${NEW::7}"
