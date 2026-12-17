@@ -7,9 +7,9 @@
 # with the lock bump, listing the collection commits it brings in. Merging it
 # deploys.
 #
-# Runs only on the ethereum-devnets runner group, which must allow this file
-# on master (ethpandaops/ethereum-devnets/.github/workflows/collection.yaml@refs/heads/master).
-# It needs no secrets: GITHUB_TOKEN pushes the branch and opens the pull
+# Runs on a GitHub-hosted runner, away from the dedicated runners that cache
+# deploy state, since it installs and reads the collection's new master. It
+# needs no secrets: GITHUB_TOKEN pushes the branch and opens the pull
 # request. A pull request opened with GITHUB_TOKEN starts no workflows, so it
 # dispatches check on the branch, which master's protection requires.
 name: collection
@@ -29,7 +29,7 @@ concurrency:
 jobs:
   bump:
     if: github.ref == 'refs/heads/master'
-    runs-on: [self-hosted, ethereum-devnets]
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,7 +58,7 @@ jobs:
         run: |
           set -eu
           sed -i "s|/ansible-collection-general\.git,$OLD\$|/ansible-collection-general.git,$NEW|" ansible/requirements.lock.yaml
-          ansible-galaxy collection install -r ansible/requirements.lock.yaml -p "$RUNNER_TEMP/collections"
+          pipx run --spec ansible-core ansible-galaxy collection install -r ansible/requirements.lock.yaml -p "$RUNNER_TEMP/collections"
           go run ./cmd/devnetctl check-roles "$RUNNER_TEMP/collections/ansible_collections/ethpandaops/general"
 
       - name: Open a pull request
