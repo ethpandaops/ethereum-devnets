@@ -50,23 +50,23 @@ what it creates, changes and destroys, applies, generates genesis the first
 time (genesis is -delay from then), renders, and commits the network's
 directory. It asks before applying, before genesis and before committing;
 destroying anything needs you to type the network's name. Every step skips
-what is done, so rerun it after a failure. It never pushes: git push is
-what deploys to the nodes.
+what is done, so rerun it after a failure. It never pushes: merging a pull
+request with the commit is what deploys to the nodes.
 
 Examples:
   devnetctl up -network pilot-devnet-1
-  devnetctl up -network pilot-devnet-1 && git push`},
+  devnetctl up -network pilot-devnet-1 && git push -u origin HEAD && gh pr create --fill`},
 		{"down", "down -network <network> [-env-file path]",
 			"Destroy a network's servers and DNS records and archive its directory",
 			`Plans an OpenTofu destroy of everything the network's infra/ created and
 lists it; you type the network's name to go on. Then it moves the network's
 directory to networks-archive/<family>/<name>/, without its *.sops.yaml
-secrets, and commits, after asking. Pushing that commit removes the network's
+secrets, and commits, after asking. Merging that commit removes the network's
 tooling from ArgoCD and stops deploys to it. The network's objects in the R2
 buckets and its emptied OpenTofu state stay. Rerun it after a failure: it skips what is done.
 
 Example:
-  devnetctl down -network <network> && git push`},
+  devnetctl down -network <network> && git push -u origin HEAD && gh pr create --fill`},
 		{"status", "status [-network <network>]... [-node n,...] [-state s] [-all] [-i key] [-json] [-watch [-interval 15s]] [-wait 30m [-revision id]]",
 			"Show what every node's applier is doing, read over SSH",
 			`Reads each node's /var/lib/devnet/status.json over SSH as devops, 64 at a
@@ -109,7 +109,7 @@ add names nodes one past the highest number their client pair has in
 network.yaml or config/infra.json, so a new node never reuses a running
 host's name; -builder adds ePBS builders (buildoor-<cl>-<el>-<n>) with the
 next builder_index. remove refuses nodes that hold validators; move their
-ranges first. Both only edit network.yaml: run up and push afterwards.
+ranges first. Both only edit network.yaml: run up and open a pull request afterwards.
 
 Examples:
   devnetctl nodes add -network pilot-devnet-1 lighthouse-geth
@@ -123,7 +123,7 @@ Markdown, per network: servers OpenTofu adds, removes or replaces, validator
 ranges, images, tooling, shipping and other changed files. A change to the
 shared ansible/, defaults/ or Go code lists every network. It fails when a
 change would break a network: genesis changed after launch, validators moved
-from one node to another in one push, or infrastructure not applied
+from one node to another in one merge, or infrastructure not applied
 (config/infra.json doesn't match network.yaml). CI posts it on every pull
 request. Needs no credentials.
 
@@ -192,10 +192,11 @@ Example:
 const helpFooter = `<network> is a network's name, such as pilot-devnet-1, its directory, or its
 network.yaml. Run devnetctl from the repository root.
 
-A typical change:
+A typical change, on a branch, since master only takes pull requests:
+  git switch -c <branch> origin/master
   devnetctl nodes add -network pilot-devnet-1 lighthouse-geth
   devnetctl up -network pilot-devnet-1
-  git push
+  git push -u origin HEAD && gh pr create --fill   # merging it deploys
 
 Run devnetctl help <command> for details and examples. Guides: docs/admins.md
 (setup) and docs/operating.md (changes and debugging).`

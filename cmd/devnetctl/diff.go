@@ -18,7 +18,7 @@ import (
 )
 
 // sharedPrefixes are the paths whose changes reach every network's nodes or
-// tooling on the next push.
+// tooling on the next merge.
 var sharedPrefixes = []string{"ansible/", "defaults/", "cmd/devnet-applier/"}
 
 // netDiff is what merging a change does to one network: lines to read, and
@@ -80,7 +80,7 @@ func runDiff(base string, d *spec.Defaults, w io.Writer) error {
 
 	fmt.Fprintf(w, "Compared with `%s` (%s).\n\n", base, mb[:7])
 	if len(shared) > 0 {
-		fmt.Fprintf(w, "Shared files changed, which reach every network on the next push: %s\n\n", summarizePaths(shared))
+		fmt.Fprintf(w, "Shared files changed, which reach every network on merge: %s\n\n", summarizePaths(shared))
 	}
 	problems, shown := 0, 0
 	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
@@ -259,7 +259,7 @@ func diffNetwork(base, head *spec.Network, bd, d *spec.Defaults, launched bool) 
 			nd.line("Validators: %s", strings.Join(changes, "; "))
 		}
 		for _, m := range directMoves(bh, hh) {
-			nd.problem("Moves validators %s from %s to %s in one push, so both may sign at once; take them off %s into `unassigned` first (docs/operating.md, Move validators).", m.r, m.from, m.to, m.from)
+			nd.problem("Moves validators %s from %s to %s in one merge, so both may sign at once; take them off %s into `unassigned` first (docs/operating.md, Move validators).", m.r, m.from, m.to, m.from)
 		}
 	}
 

@@ -1,21 +1,25 @@
 # Needs no secrets. Pushes to master run on the dedicated ethereum-devnets
 # runners, whose group allows only reviewed workflows on master (add
 # check.yaml@refs/heads/master next to deploy.yaml there). Pull requests run
-# on the org's shared self-hosted pool: a branch could change this file, and
-# code it runs on the dedicated runners could read the next deploy's secrets.
+# on GitHub-hosted runners: a branch could change this file, and code it runs
+# on the dedicated runners could read the next deploy's secrets. The
+# collection workflow dispatches it on its branch, because a pull request
+# opened with GITHUB_TOKEN starts no workflows; the run still counts as the
+# required check on the branch's head commit.
 name: check
 
 on:
   pull_request:
   push:
     branches: [master]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   check:
-    runs-on: ${{ github.event_name == 'push' && fromJSON('["self-hosted", "ethereum-devnets"]') || fromJSON('["self-hosted-ghr", "size-s-x64"]') }}
+    runs-on: ${{ github.event_name == 'push' && fromJSON('["self-hosted", "ethereum-devnets"]') || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,10 +79,12 @@ jobs:
       # the real one. pr-comment.yaml posts it on the pull request from this
       # artifact: this job runs the branch's code, so it gets no write token.
       - name: What this pull request changes
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        # Also on a dispatch, as for the collection workflow's pull requests,
+        # whose output lands in the run summary only.
+        if: ${{ !cancelled() && github.event_name != 'push' }}
         shell: bash
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ github.base_ref || 'master' }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
