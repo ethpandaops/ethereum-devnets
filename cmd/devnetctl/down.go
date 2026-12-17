@@ -124,7 +124,7 @@ func runDown(path, envFile string, d *spec.Defaults) error {
 		return err
 	}
 	os.Remove(filepath.Dir(netDir)) // the family's directory, if now empty
-	fmt.Println("Committed. Push it to remove the network's tooling from ArgoCD: git push")
+	fmt.Println("Committed. " + pullRequestHint("merging it removes the network's tooling from ArgoCD."))
 	return nil
 }
 

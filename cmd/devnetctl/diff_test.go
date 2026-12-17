@@ -16,7 +16,7 @@ func parseSpec(t *testing.T, src string) *spec.Network {
 	return n
 }
 
-// A range that leaves one node for another in the same push can be signed
+// A range that leaves one node for another in the same merge can be signed
 // on both; going through unassigned can't. A changed region replaces the
 // server, and genesis can't change once launched.
 func TestDiffNetwork(t *testing.T) {

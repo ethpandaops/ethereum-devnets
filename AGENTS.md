@@ -46,14 +46,16 @@ holds the rules.
 - Genesis (`config/network-config/`) is generated once. Regenerating it after
   launch forks the network off its own nodes.
 - A change to the shared `ansible/`, `defaults/` or `cmd/devnet-applier`
-  reaches every network's nodes on the next push. A change inside one
+  reaches every network's nodes on the next merge. A change inside one
   network's directory reaches only that network.
 
-## Pushing deploys
+## Merging deploys
 
-A push to `master` deploys to live nodes, and `devnetctl up` applies cloud
-infrastructure. Don't push, run `up`, or run `infra apply` unless a person
-asked for it in this session. Commit locally and say what is waiting.
+Master only takes pull requests, and merging one deploys to live nodes.
+`devnetctl up` applies cloud infrastructure. Don't merge a pull request, run
+`up`, or run `infra apply` unless a person asked for it in this session.
+Pushing a branch and opening a pull request deploy nothing. Commit on a
+branch and say what is waiting.
 
 ## Checks
 
@@ -67,7 +69,7 @@ go run ./cmd/devnetctl render  # then git status: nothing under networks/ may ch
 ```
 
 `devnetctl diff` shows what the change does to each network and fails on
-unsafe ones, such as validators moved between nodes in one push; CI runs it
+unsafe ones, such as validators moved between nodes in one merge; CI runs it
 on pull requests.
 
 `validate` and `render` need no credentials. `infra plan` needs an admin's

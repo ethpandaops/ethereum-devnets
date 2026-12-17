@@ -12,7 +12,7 @@ glamsterdam-devnet-8, stay where they are.
 2. `devnetctl up` creates the machines with OpenTofu using your own cloud
    tokens, generates genesis once, renders the network's generated files and
    commits them.
-3. `git push` deploys. CI builds one signed, encrypted bundle per node; the
+3. Merging its pull request deploys. CI builds one signed, encrypted bundle per node; the
    `devnet-applier` on each node pulls it within a minute and runs the
    Ansible playbook on itself. ArgoCD deploys the network's tooling (dora,
    spamoor, the faucet, and so on) from `kubernetes/`.
@@ -24,10 +24,11 @@ Nobody runs `ansible-playbook` against hosts, and CI never holds cloud tokens.
 
 ```bash
 go run ./cmd/devnetctl init                                     # once: checks tools and age key, asks for credentials
+git switch -c <branch> origin/master                            # master only takes pull requests
 go run ./cmd/devnetctl new                                      # create a network, such as pilot-devnet-1, from an existing one
 go run ./cmd/devnetctl nodes add -network <your-network> lighthouse-geth
 go run ./cmd/devnetctl up -network <your-network>               # infra, genesis, render, commit
-git push                                                        # deploy
+git push -u origin HEAD && gh pr create --fill                  # merging it deploys
 ```
 
 Every command takes the network it changes. Name a pilot network, such as

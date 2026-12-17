@@ -1,18 +1,17 @@
 # Moves ansible/requirements.lock.yaml to ethpandaops.general's master.
 #
-# Run by hand (gh workflow run collection.yaml), never on a schedule: deploy
-# gives every node the new collection at once, so an admin picks the moment.
-# When the collection's master has moved, this installs the new commit, checks
-# the playbook's roles against it, pushes the lock bump to master with the
-# collection commits it brings in, and starts deploy, which rolls the new
-# bundles out to every node at once. It pushes directly because this private repo
-# can't protect branches or auto-merge, and the commits were already reviewed
-# in the collection repo.
+# Run by hand (gh workflow run collection.yaml), never on a schedule: merging
+# the bump gives every node the new collection at once, so an admin picks the
+# moment. When the collection's master has moved, this installs the new
+# commit, checks the playbook's roles against it, and opens a pull request
+# with the lock bump, listing the collection commits it brings in. Merging it
+# deploys.
 #
 # Runs only on the ethereum-devnets runner group, which must allow this file
 # on master (ethpandaops/ethereum-devnets/.github/workflows/collection.yaml@refs/heads/master).
-# It needs no secrets: GITHUB_TOKEN pushes and starts deploy. A push made with
-# GITHUB_TOKEN triggers no workflows, so deploy is started explicitly.
+# It needs no secrets: GITHUB_TOKEN pushes the branch and opens the pull
+# request. A pull request opened with GITHUB_TOKEN starts no workflows, so it
+# dispatches check on the branch, which master's protection requires.
 name: collection
 
 on:
@@ -20,6 +19,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
   actions: write
 
 concurrency:
@@ -61,7 +61,7 @@ jobs:
           ansible-galaxy collection install -r ansible/requirements.lock.yaml -p "$RUNNER_TEMP/collections"
           go run ./cmd/devnetctl check-roles "$RUNNER_TEMP/collections/ansible_collections/ethpandaops/general"
 
-      - name: Push and deploy
+      - name: Open a pull request
         if: steps.find.outputs.old != steps.find.outputs.new
         env:
           OLD: ${{ steps.find.outputs.old }}
@@ -72,20 +72,24 @@ jobs:
           api() { curl -fsSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
           log=$(api "https://api.github.com/repos/ethpandaops/ansible-collection-general/compare/$OLD...$NEW" |
             jq -r '.commits[] | "- " + .sha[0:7] + " " + (.commit.message | split("\n")[0])')
+          title="ansible: bump ethpandaops.general to ${NEW::7}"
+          compare="https://github.com/ethpandaops/ansible-collection-general/compare/${OLD::7}...${NEW::7}"
+          branch="collection-${NEW::7}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -q -m "ansible: bump ethpandaops.general to ${NEW::7}" \
-            -m "https://github.com/ethpandaops/ansible-collection-general/compare/${OLD::7}...${NEW::7}" \
-            -m "$log" ansible/requirements.lock.yaml
-          for i in 1 2 3 4 5; do
-            git pull -q --rebase origin master && git push -q origin HEAD:master && break
-            [ "$i" = 5 ] && exit 1
-            sleep $((i * 10))
-          done
-          api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yaml/dispatches" -d '{"ref":"master"}'
+          git switch -q -c "$branch"
+          git commit -q -m "$title" -m "$compare" -m "$log" ansible/requirements.lock.yaml
+          git push -q -f origin "$branch"
+          body=$(jq -n --arg compare "$compare" --arg log "$log" -r '"Brings in \($compare):\n\n\($log)\n\nMerging deploys the new collection to every node at once, so pick a quiet moment."')
+          pr=$(api "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls?head=ethpandaops:$branch&state=open" | jq -r '.[0].html_url // empty')
+          if [ -z "$pr" ]; then
+            pr=$(jq -n --arg title "$title" --arg head "$branch" --arg body "$body" '{title: $title, head: $head, base: "master", body: $body}' |
+              api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls" -d @- | jq -r .html_url)
+          fi
+          api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/check.yaml/dispatches" -d "$(jq -n --arg ref "$branch" '{ref: $ref}')"
           {
             echo "### ethpandaops.general ${OLD::7} → ${NEW::7}"
             echo "$log"
             echo
-            echo "Pushed $(git rev-parse --short HEAD) and started deploy."
+            echo "Opened $pr and started check on it. Merging it deploys."
           } >> "$GITHUB_STEP_SUMMARY"
