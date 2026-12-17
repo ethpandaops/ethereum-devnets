@@ -74,7 +74,7 @@ type GasLimitEntry struct {
 type Genesis struct {
 	Validators int            `yaml:"validators"`
 	Forks      map[string]int `yaml:"forks"`
-	// GasLimit is the genesis block's gas limit; 0 keeps the generator's 200M.
+	// GasLimit is the genesis block's gas limit; 0 means 200M.
 	GasLimit int64 `yaml:"gas_limit"`
 	// GasLimitSchedule is the EIP-8261 GAS_LIMIT_SCHEDULE; empty means 200M
 	// from the Gloas epoch.

@@ -79,9 +79,9 @@ func TestGasLimit(t *testing.T) {
 		forks    map[string]int
 		want     string
 	}{
-		{"default at genesis", 0, nil, map[string]int{"gloas": 0}, `unset|[{"epoch":0,"gas_limit":200000000}]`},
+		{"default at genesis", 0, nil, map[string]int{"gloas": 0}, `200000000|[{"epoch":0,"gas_limit":200000000}]`},
 		{"default at a later Gloas", 0, nil, map[string]int{"fulu": 0, "gloas": 5}, `unset|[{"epoch":5,"gas_limit":200000000}]`},
-		{"Gloas implied by a later fork", 0, nil, map[string]int{"fulu": 0, "pq": 0}, `unset|[{"epoch":0,"gas_limit":200000000}]`},
+		{"Gloas implied by a later fork", 0, nil, map[string]int{"fulu": 0, "pq": 0}, `200000000|[{"epoch":0,"gas_limit":200000000}]`},
 		{"genesis limit alone", 60000000, nil, map[string]int{"gloas": 0}, `60000000|[{"epoch":0,"gas_limit":200000000}]`},
 		{"schedule alone", 0, []spec.GasLimitEntry{{Epoch: 1, GasLimit: 100000000}, {Epoch: 9, GasLimit: 150000000}}, map[string]int{"gloas": 1}, `unset|[{"epoch":1,"gas_limit":100000000},{"epoch":9,"gas_limit":150000000}]`},
 		{"no Gloas", 60000000, nil, map[string]int{"fulu": 0}, "60000000|unset"},
