@@ -126,6 +126,8 @@ jobs:
 
       # A change outside networks/ (playbook, defaults, code) can change every
       # network's bundle; a change inside one network's directory only its own.
+      # Docs and repo settings (.github/, git hooks, gitleaks) deploy nothing,
+      # except this workflow, which builds and publishes the bundles.
       - name: Pick networks
         id: pick
         env:
@@ -140,7 +142,8 @@ jobs:
             list=$all
           else
             changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-            if echo "$changed" | grep -vE '^(networks/|networks-archive/|docs/|[^/]*\.md$|\.github/workflows/(check|collection)\.yaml$)' | grep -q .; then
+            if echo "$changed" | grep -vE '^(networks/|networks-archive/|docs/|[^/]*\.md$|\.github/|\.githooks/|\.gitleaks|\.gitignore$)' | grep -q . ||
+              echo "$changed" | grep -qxF .github/workflows/deploy.yaml; then
               list=$all
             else
               list=$(for n in $all; do
