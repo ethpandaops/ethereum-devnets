@@ -138,14 +138,20 @@ overrides of rendered variables. Needs no credentials.
 Examples:
   devnetctl validate
   devnetctl validate -network pilot-devnet-1`},
-		{"render", "render [-network <network>]...",
+		{"render", "render [-check] [-network <network>]...",
 			"Rewrite the generated config/ and kubernetes/ files; every network by default",
 			`Writes config/hosts.yaml, config/inventory.yaml and kubernetes/<tool>/ from
-network.yaml. CI fails when the committed files differ from a fresh render.
-Needs no credentials; up runs it for you.
+network.yaml. Needs no credentials; up runs it for you.
+
+It also fetches the coredevs SSH rosters and their GitHub keys into
+inventory.yaml, so a clean tree can change when someone's access changes.
+-check then compares with HEAD: it fails when anything else differs, as CI
+does, and only lists whose SSH access drifted. The ssh-keys workflow keeps a
+pull request open with that drift.
 
 Examples:
   devnetctl render
+  devnetctl render -check
   devnetctl render -network pilot-devnet-1`},
 	}},
 	{"Single steps (up runs these)", []command{
