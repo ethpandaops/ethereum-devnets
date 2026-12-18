@@ -80,8 +80,8 @@ Render fetches the coredevs SSH rosters and GitHub keys into each
 clean tree when someone's keys change. That is upstream drift, not your
 change. `devnetctl render -check` tells you: it lists key-only drift and
 fails only on other differences. Leave key-only drift out of your commit;
-CI only notices it, and the `ssh-keys` workflow keeps a `render: refresh SSH
-keys` pull request open for it.
+CI only notices it, and the `ssh-keys` workflow keeps a `chore(render):
+refresh SSH keys` pull request open for it.
 
 ## Conventions
 

@@ -329,7 +329,7 @@ key gets there if your GitHub handle is in the `ethpandaops` team of
 `github_all_extra_users` in `ansible/group_vars/all/all.yaml`, and render
 fetches the keys from your GitHub account. You don't need to do anything
 after a change to coredevs or to your keys: every 6 hours the `ssh-keys`
-workflow re-renders and keeps one `render: refresh SSH keys` pull request
+workflow re-renders and keeps one `chore(render): refresh SSH keys` pull request
 open with what changed, and your access arrives once an admin merges it. To
 hurry it, run `gh workflow run ssh-keys.yaml` and ask an admin to merge. A
 change to `github_all_extra_users` is a normal pull request: render and

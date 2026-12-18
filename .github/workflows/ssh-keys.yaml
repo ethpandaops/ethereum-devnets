@@ -65,7 +65,7 @@ jobs:
             fi
             exit 0
           fi
-          title="render: refresh SSH keys"
+          title="chore(render): refresh SSH keys"
           body=$(jq -n --rawfile drift "$RUNNER_TEMP/drift.md" -r '"SSH access that changed upstream, in coredevs or on GitHub, since the committed render:\n\n\($drift)\nThis pull request is kept up to date by the `ssh-keys` workflow every 6 hours: it re-renders from master and replaces this branch. Merging it deploys the new keys to every network'"'"'s nodes."')
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
