@@ -51,10 +51,11 @@ function check(title, files, live, known) {
   // A change to every live network, such as render refreshing SSH keys, is
   // fleet-wide: it may name the networks or the area.
   const everyLive = nets.length > 0 && [...live].every((n) => nets.includes(n));
-  if (everyLive && !shared && nets.length <= 3 && netScopes.length && [...scopes].sort().join(',') !== want) {
-    problems.push(`This changes every network: scope it by the area, such as \`render\`, or \`(${want})\`.`);
-  } else if (everyLive && !shared) {
-    // area scopes are fine
+  if (everyLive && !shared) {
+    if (netScopes.length && (nets.length > 3 || [...scopes].sort().join(',') !== want)) {
+      const or = nets.length <= 3 ? `, or \`(${want})\`` : '';
+      problems.push(`This changes every network: scope it by the area, such as \`render\`${or}.`);
+    }
   } else if (shared || nets.length === 0) {
     if (netScopes.length) {
       const why = shared ? 'it changes files every network shares' : 'it changes no network';
