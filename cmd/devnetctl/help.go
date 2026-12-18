@@ -62,8 +62,9 @@ Examples:
 lists it; you type the network's name to go on. Then it moves the network's
 directory to networks-archive/<family>/<name>/, without its *.sops.yaml
 secrets, and commits, after asking. Merging that commit removes the network's
-tooling from ArgoCD and stops deploys to it. The network's objects in the R2
-buckets and its emptied OpenTofu state stay. Rerun it after a failure: it skips what is done.
+tooling from ArgoCD and stops deploys to it. The deploy workflow deletes its
+prefix in the networks bucket 30 days later; its objects in the public bucket
+and its emptied OpenTofu state stay. Rerun it after a failure: it skips what is done.
 
 Example:
   devnetctl down -network <network> && git push -u origin HEAD && gh pr create --fill`},
@@ -189,6 +190,8 @@ Example:
 		{"keygen", "keygen -network <network> [-out dist]", "Generate the network's validator keystores", ""},
 		{"bundle", "bundle -network <network> [-out dist] [-signing-key path] [-revision id] [-applier-dir dir]", "Build and sign one revision of every node's bundle", ""},
 		{"sync", "sync pull|push -network <network> [-out dist]", "Copy keys and bundles between dist and the networks bucket", ""},
+		{"prune", "prune [-network <network>]... [-applied rev,...] [-keep 5] [-archived [-grace 720h]] [-dry-run]",
+			"Delete old revisions, unused validators files and archived networks from the networks bucket", ""},
 		{"publish", "publish -network <network>", "Upload the public genesis files and validator ranges", ""},
 		{"put", "put <key> <file>", "Upload one file to DEVNET_BUCKET", ""},
 		{"signing-key", "signing-key <path>", "Create the bundle signing key and print its public key", ""},

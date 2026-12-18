@@ -117,6 +117,9 @@ func main() {
 		}
 		exitOn(runPut(context.Background(), args[0], args[1]))
 		return
+	case "prune":
+		exitOn(pruneMain(args))
+		return
 	case "signing-key":
 		if len(args) != 1 {
 			usageExit()

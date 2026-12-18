@@ -1,12 +1,14 @@
 // Package s3 talks to an S3-compatible bucket, such as R2, with AWS
-// Signature Version 4. Nodes only GET; CI also lists and puts.
+// Signature Version 4. Nodes only GET; CI also lists, puts and deletes.
 package s3
 
 import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	"crypto/md5"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/xml"
 	"errors"
@@ -100,9 +102,57 @@ func (c *Client) Put(ctx context.Context, key string, body []byte) error {
 // Object is one entry of a listing. ETag is the hex MD5 of the body for
 // objects written with a single Put.
 type Object struct {
-	Key  string
-	Size int64
-	ETag string
+	Key          string
+	Size         int64
+	ETag         string
+	LastModified time.Time
+}
+
+// Delete removes keys, 1,000 per request. A key already gone counts as
+// removed.
+func (c *Client) Delete(ctx context.Context, keys []string) error {
+	type object struct {
+		Key string
+	}
+	for len(keys) > 0 {
+		n := min(len(keys), 1000)
+		req := struct {
+			XMLName xml.Name `xml:"Delete"`
+			Quiet   bool
+			Object  []object
+		}{Quiet: true}
+		for _, k := range keys[:n] {
+			req.Object = append(req.Object, object{k})
+		}
+		body, err := xml.Marshal(req)
+		if err != nil {
+			return err
+		}
+		// S3 requires a body checksum on a multi-object delete.
+		sum := md5.Sum(body)
+		h := http.Header{"Content-Md5": {base64.StdEncoding.EncodeToString(sum[:])}, "Content-Type": {"application/xml"}}
+		resp, err := c.do(ctx, http.MethodPost, "", url.Values{"delete": {""}}, h, body)
+		if err != nil {
+			return err
+		}
+		var res struct {
+			Error []struct{ Key, Code, Message string }
+		}
+		err = check(resp, "delete")
+		if err == nil {
+			err = xml.NewDecoder(resp.Body).Decode(&res)
+		}
+		resp.Body.Close()
+		if err != nil {
+			return err
+		}
+		if len(res.Error) > 0 {
+			e := res.Error[0]
+			return fmt.Errorf("delete %s: %s: %s (and %d more)", e.Key, e.Code, e.Message, len(res.Error)-1)
+		}
+		keys = keys[n:]
+	}
+	return nil
 }
 
 // List returns every object whose key starts with prefix.
@@ -120,9 +170,10 @@ func (c *Client) List(ctx context.Context, prefix string) ([]Object, error) {
 		}
 		var page struct {
 			Contents []struct {
-				Key  string
-				Size int64
-				ETag string
+				Key          string
+				Size         int64
+				ETag         string
+				LastModified time.Time
 			}
 			IsTruncated           bool
 			NextContinuationToken string
@@ -136,7 +187,7 @@ func (c *Client) List(ctx context.Context, prefix string) ([]Object, error) {
 			return nil, err
 		}
 		for _, o := range page.Contents {
-			out = append(out, Object{Key: o.Key, Size: o.Size, ETag: strings.Trim(o.ETag, `"`)})
+			out = append(out, Object{Key: o.Key, Size: o.Size, ETag: strings.Trim(o.ETag, `"`), LastModified: o.LastModified})
 		}
 		if !page.IsTruncated {
 			return out, nil
