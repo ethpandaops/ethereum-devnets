@@ -40,8 +40,54 @@ func stripSSHKeys(v any) any {
 	return v
 }
 
+// keepSSHKeys is the inverse of stripSSHKeys: only the SSH roster and key
+// variables, where they sit.
+func keepSSHKeys(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for k, val := range x {
+			if sshKeyVar(k) {
+				out[k] = val
+			} else if kept := keepSSHKeys(val); kept != nil {
+				out[k] = kept
+			}
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		return out
+	case []any:
+		var out []any
+		for _, val := range x {
+			if kept := keepSSHKeys(val); kept != nil {
+				out = append(out, kept)
+			}
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		return out
+	}
+	return nil
+}
+
+// sameSSHKeys reports whether two inventories hold the same SSH rosters and
+// keys, whatever else differs.
+func sameSSHKeys(a, b []byte) (bool, error) {
+	var x, y any
+	if err := yaml.Unmarshal(a, &x); err != nil {
+		return false, err
+	}
+	if err := yaml.Unmarshal(b, &y); err != nil {
+		return false, err
+	}
+	return reflect.DeepEqual(keepSSHKeys(x), keepSSHKeys(y)), nil
+}
+
 // keyDrift compares two renders of an inventory. onlyKeys is true when they
 // differ in SSH rosters and keys alone; the lists say whose access changed.
+// A handle counts as changed when its keys or the hosts it reaches do.
 func keyDrift(old, cur []byte) (onlyKeys bool, added, removed, changed []string, err error) {
 	var a, b any
 	if err := yaml.Unmarshal(old, &a); err != nil {
@@ -54,10 +100,13 @@ func keyDrift(old, cur []byte) (onlyKeys bool, added, removed, changed []string,
 		return false, nil, nil, nil, nil
 	}
 	ka, kb := githubKeys(a), githubKeys(b)
+	ha, hb := map[string][]string{}, map[string][]string{}
+	rosterHosts(a, "", ha)
+	rosterHosts(b, "", hb)
 	for h, k := range kb {
 		if prev, ok := ka[h]; !ok {
 			added = append(added, h)
-		} else if !reflect.DeepEqual(prev, k) {
+		} else if !reflect.DeepEqual(prev, k) || !slices.Equal(ha[h], hb[h]) {
 			changed = append(changed, h)
 		}
 	}
@@ -70,6 +119,28 @@ func keyDrift(old, cur []byte) (onlyKeys bool, added, removed, changed []string,
 	slices.Sort(removed)
 	slices.Sort(changed)
 	return true, added, removed, changed, nil
+}
+
+// rosterHosts records, for each handle in a roster variable, the sorted
+// places in the inventory that list it, such as a host or a group.
+func rosterHosts(v any, at string, out map[string][]string) {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return
+	}
+	for k, val := range m {
+		if !sshKeyVar(k) || k == "devnet_github_keys" {
+			rosterHosts(val, at+"/"+k, out)
+			continue
+		}
+		list, _ := val.([]any)
+		for _, h := range list {
+			if s, ok := h.(string); ok && !slices.Contains(out[s], at) {
+				out[s] = append(out[s], at)
+				slices.Sort(out[s])
+			}
+		}
+	}
 }
 
 // githubKeys is the inventory's devnet_github_keys: every handle with SSH
@@ -85,12 +156,20 @@ func githubKeys(inv any) map[string]any {
 // under networks/ differs from HEAD in anything but SSH rosters and keys,
 // and lists whose access changed when only those did. Key drift comes from
 // coredevs and GitHub, not from the change being checked, so it doesn't
-// fail: the ssh-keys workflow keeps a pull request open for it.
+// fail: the ssh-keys workflow keeps a pull request open for it. It is only
+// drift when the change leaves the SSH rosters and keys as master has them:
+// an inventory whose keys differ from both master and a fresh render was
+// edited by hand.
 func checkRendered() error {
 	out, err := exec.Command("git", "status", "--porcelain", "--", "networks").Output()
 	if err != nil {
 		return err
 	}
+	mb, err := exec.Command("git", "merge-base", "HEAD", "origin/master").Output()
+	if err != nil {
+		return fmt.Errorf("finding where HEAD left origin/master, to tell key drift from key edits: %w", err)
+	}
+	base := strings.TrimSpace(string(mb))
 	var stale []string
 	drift := map[string][3][]string{}
 	for _, l := range strings.Split(strings.TrimRight(string(out), "\n"), "\n") {
@@ -118,12 +197,25 @@ func checkRendered() error {
 			stale = append(stale, path)
 			continue
 		}
+		// A network new since master has no keys there to keep: its keys must
+		// match a fresh render.
+		was, err := exec.Command("git", "show", base+":"+path).Output()
+		if err != nil {
+			stale = append(stale, path)
+			continue
+		}
+		if same, err := sameSSHKeys(was, old); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		} else if !same {
+			stale = append(stale, path+" (SSH keys edited by hand: they match neither master nor a fresh render)")
+			continue
+		}
 		drift[path] = [3][]string{added, removed, changed}
 	}
 	for _, path := range slices.Sorted(maps.Keys(drift)) {
 		d := drift[path]
 		var b bytes.Buffer
-		for i, label := range []string{"added", "removed", "keys changed"} {
+		for i, label := range []string{"added", "removed", "keys or hosts changed"} {
 			if len(d[i]) > 0 {
 				fmt.Fprintf(&b, "; %s: %s", label, strings.Join(d[i], ", "))
 			}

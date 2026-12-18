@@ -79,9 +79,10 @@ Render fetches the coredevs SSH rosters and GitHub keys into each
 `inventory.yaml`, so it needs network access, and it can change files on a
 clean tree when someone's keys change. That is upstream drift, not your
 change. `devnetctl render -check` tells you: it lists key-only drift and
-fails only on other differences. Leave key-only drift out of your commit;
-CI only notices it, and the `ssh-keys` workflow keeps a `chore(render):
-refresh SSH keys` pull request open for it.
+fails on other differences, including SSH keys edited by hand. Leave
+key-only drift out of your commit; CI only notices it, and the `ssh-keys`
+workflow keeps a `chore(render): refresh SSH keys` pull request open for
+it.
 
 ## Conventions
 

@@ -82,4 +82,5 @@ jobs:
           fi
           case "$url" in https://*) ;; *) echo "::error::could not open or update the pull request"; exit 1 ;; esac
           api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/check.yaml/dispatches" -d "$(jq -n --arg ref "$branch" '{ref: $ref}')"
-          { echo "### SSH key drift"; cat "$RUNNER_TEMP/drift.md"; echo; echo "Updated $url and started check on it."; } >> "$GITHUB_STEP_SUMMARY"
+          api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/pr-title.yaml/dispatches" -d "$(jq -n --arg ref "$branch" --arg pr "${url##*/}" '{ref: $ref, inputs: {pr: $pr}}')"
+          { echo "### SSH key drift"; cat "$RUNNER_TEMP/drift.md"; echo; echo "Updated $url and started check and pr-title on it."; } >> "$GITHUB_STEP_SUMMARY"
