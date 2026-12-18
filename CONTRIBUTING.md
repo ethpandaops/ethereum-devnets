@@ -22,6 +22,12 @@ you're on it, the nodes pick up your GitHub keys on their next deploy.
 Collaborators: see [docs/operating.md](docs/operating.md) for how to change a
 network, and [AGENTS.md](AGENTS.md) for the rules.
 
+## Branch names
+
+Push branches to this repository as `<github-username>/<work>`, such as
+`qu0b/grandine-pq`, so anyone can tell whose a branch is. The branches the
+`collection` and `ssh-keys` workflows open are the exception.
+
 ## Pull request titles
 
 A pull request is squash-merged, so its title becomes the commit message on
