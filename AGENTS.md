@@ -77,14 +77,22 @@ credentials and is read-only.
 
 Render fetches the coredevs SSH rosters and GitHub keys into each
 `inventory.yaml`, so it needs network access, and it can change files on a
-clean tree when someone's keys change. If render changes only SSH key lists,
-that is upstream drift, not your change: commit it on its own, as
-`render: refresh SSH keys`.
+clean tree when someone's keys change. That is upstream drift, not your
+change. `devnetctl render -check` tells you: it lists key-only drift and
+fails on other differences, including SSH keys edited by hand. Leave
+key-only drift out of your commit; CI only notices it, and the `ssh-keys`
+workflow keeps a `chore(render): refresh SSH keys` pull request open for
+it.
 
 ## Conventions
 
 - `devnetctl` commands name their network with `-network`, such as
   `-network pilot-devnet-1`.
+- Pull request titles are `type(scope): summary`, such as
+  `fix(orb-devnet-0): lodestar proposes local blocks only`. Scope a change
+  to one network's directory by that network, and a shared change by its
+  area, never a network. The `pr-title` check enforces it; CONTRIBUTING.md
+  has the table.
 - Node names are `<cl>-<el>-<n>`, or `buildoor-<cl>-<el>-<n>` for builders.
   Add and remove nodes with `devnetctl nodes`, which never picks the name of
   a host that still runs.

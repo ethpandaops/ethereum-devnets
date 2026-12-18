@@ -1,0 +1,81 @@
+# Checks pull request titles, since a squash merge makes the title the
+# commit message on master: type(scope): summary, where a network name as
+# scope means the change touches that network alone. Rules and examples:
+# CONTRIBUTING.md.
+#
+# It checks out master's script, never the branch's, so a pull request can't
+# change the rules it is checked against, and reads the changed files from
+# the API. Editing the title reruns it. It runs on pull_request, not
+# pull_request_target: GitHub blocks pull_request_target in public
+# repositories by default, and this needs no secrets.
+#
+# GitHub starts no workflow for a pull request that a workflow opened with
+# its GITHUB_TOKEN, so collection.yaml and ssh-keys.yaml dispatch this one on
+# their branch with the pull request's number, as they do check.yaml.
+name: pr-title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number, whose head must be the dispatched branch
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number || github.event.inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/scripts/
+            /networks/*/*/network.yaml
+            /networks-archive/*/*/network.yaml
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            const { check } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/pr-title.js`);
+            let pr = context.payload.pull_request;
+            if (!pr) {
+              // Dispatched: the run's status lands on the branch's head, so
+              // that must be the pull request's head.
+              pr = (await github.rest.pulls.get({ ...context.repo, pull_number: Number(context.payload.inputs.pr) })).data;
+              if (pr.head.sha !== context.sha) {
+                core.setFailed(`#${pr.number}'s head is ${pr.head.sha}, but this run is on ${context.sha}: dispatch it on the pull request's branch.`);
+                return;
+              }
+            }
+            const files = await github.paginate(github.rest.pulls.listFiles, { ...context.repo, pull_number: pr.number, per_page: 100 });
+            const paths = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
+            const names = (root) => fs.existsSync(root)
+              ? fs.readdirSync(root).flatMap((family) => fs.readdirSync(`${root}/${family}`).map((name) => `${family}-${name}`))
+              : [];
+            const live = new Set(names('networks'));
+            const known = new Set([...live, ...names('networks-archive')]);
+            const problems = check(pr.title, paths, live, known);
+            if (!problems.length) {
+              core.info(`ok: ${pr.title}`);
+              return;
+            }
+            await core.summary
+              .addRaw(`### Pull request title\n\n\`${pr.title}\`\n\n`)
+              .addList(problems)
+              .addRaw('\nEdit the title to rerun this check. See CONTRIBUTING.md for the format.\n')
+              .write();
+            core.setFailed(problems.join(' '));
