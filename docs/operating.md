@@ -327,8 +327,13 @@ Nodes are `<node>.<network>.ethpandaops.io`; their IPs are also in
 key gets there if your GitHub handle is in the `ethpandaops` team of
 [ethpandaops/coredevs](https://github.com/ethpandaops/coredevs) or in
 `github_all_extra_users` in `ansible/group_vars/all/all.yaml`, and render
-fetches the keys from your GitHub account. After a change to either, or to
-your keys, run render and merge a pull request with the result.
+fetches the keys from your GitHub account. You don't need to do anything
+after a change to coredevs or to your keys: every 6 hours the `ssh-keys`
+workflow re-renders and keeps one `render: refresh SSH keys` pull request
+open with what changed, and your access arrives once an admin merges it. To
+hurry it, run `gh workflow run ssh-keys.yaml` and ask an admin to merge. A
+change to `github_all_extra_users` is a normal pull request: render and
+commit it with the change.
 
 ```bash
 ssh devops@lighthouse-geth-1.pilot-devnet-1.ethpandaops.io

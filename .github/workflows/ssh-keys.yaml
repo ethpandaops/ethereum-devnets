@@ -1,0 +1,85 @@
+# Keeps one pull request open with the SSH rosters and keys that drifted
+# upstream, in coredevs or on GitHub. check only notices that drift, so it
+# never blocks unrelated pull requests; an admin merges this one when they
+# like, and merging deploys the new keys to the nodes.
+#
+# Each run renders from master's head and force-pushes the ssh-keys branch,
+# so the pull request always holds one commit on an up-to-date branch with
+# the latest keys. When master has no drift, it closes the pull request.
+#
+# Runs on a GitHub-hosted runner and needs no secrets: GITHUB_TOKEN pushes
+# the branch and opens the pull request. A push made with GITHUB_TOKEN starts
+# no workflows, so it dispatches check on the branch, which master requires.
+name: ssh-keys
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: ssh-keys
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # -check fails if master's renders are stale for any other reason;
+      # this pull request must only ever carry key drift.
+      - name: Render
+        id: render
+        run: |
+          set -euo pipefail
+          go run ./cmd/devnetctl render -check | tee "$RUNNER_TEMP/render.txt"
+          grep 'SSH keys drifted upstream' "$RUNNER_TEMP/render.txt" | sed 's/^/- /' > "$RUNNER_TEMP/drift.md" || true
+          if [ -n "$(git status --porcelain -- networks)" ]; then echo "drift=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Open or update the pull request
+        env:
+          DRIFT: ${{ steps.render.outputs.drift }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=ssh-keys
+          api() { curl -fsSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
+          pr=$(api "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls?head=ethpandaops:$branch&state=open" | jq -r '.[0].number // empty')
+          if [ "$DRIFT" != true ]; then
+            echo "No SSH key drift on master."
+            if [ -n "$pr" ]; then
+              api -X PATCH "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/$pr" -d '{"state":"closed"}' >/dev/null
+              git push -q origin --delete "$branch" || true
+              echo "Closed #$pr: master no longer differs." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 0
+          fi
+          title="render: refresh SSH keys"
+          body=$(jq -n --rawfile drift "$RUNNER_TEMP/drift.md" -r '"SSH access that changed upstream, in coredevs or on GitHub, since the committed render:\n\n\($drift)\nThis pull request is kept up to date by the `ssh-keys` workflow every 6 hours: it re-renders from master and replaces this branch. Merging it deploys the new keys to every network'"'"'s nodes."')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -q -c "$branch"
+          git add -- networks
+          git commit -q -m "$title" -m "Written by the ssh-keys workflow."
+          git push -q -f origin "$branch"
+          if [ -z "$pr" ]; then
+            url=$(jq -n --arg title "$title" --arg head "$branch" --arg body "$body" '{title: $title, head: $head, base: "master", body: $body}' |
+              api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls" -d @- | jq -r .html_url)
+          else
+            url=$(jq -n --arg body "$body" '{body: $body}' |
+              api -X PATCH "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/$pr" -d @- | jq -r .html_url)
+          fi
+          case "$url" in https://*) ;; *) echo "::error::could not open or update the pull request"; exit 1 ;; esac
+          api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/check.yaml/dispatches" -d "$(jq -n --arg ref "$branch" '{ref: $ref}')"
+          { echo "### SSH key drift"; cat "$RUNNER_TEMP/drift.md"; echo; echo "Updated $url and started check on it."; } >> "$GITHUB_STEP_SUMMARY"
