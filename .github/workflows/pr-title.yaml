@@ -3,10 +3,11 @@
 # scope means the change touches that network alone. Rules and examples:
 # CONTRIBUTING.md.
 #
-# pull_request_target runs master's copy of this workflow and checks out
-# master, never the branch, so a pull request can't change the rules it is
-# checked against. It reads the changed files from the API. Editing the
-# title reruns it.
+# It checks out master's script, never the branch's, so a pull request can't
+# change the rules it is checked against, and reads the changed files from
+# the API. Editing the title reruns it. It runs on pull_request, not
+# pull_request_target: GitHub blocks pull_request_target in public
+# repositories by default, and this needs no secrets.
 #
 # GitHub starts no workflow for a pull request that a workflow opened with
 # its GITHUB_TOKEN, so collection.yaml and ssh-keys.yaml dispatch this one on
@@ -14,7 +15,7 @@
 name: pr-title
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
   workflow_dispatch:
     inputs:
