@@ -85,6 +85,11 @@ that is upstream drift, not your change: commit it on its own, as
 
 - `devnetctl` commands name their network with `-network`, such as
   `-network pilot-devnet-1`.
+- Pull request titles are `type(scope): summary`, such as
+  `fix(orb-devnet-0): lodestar proposes local blocks only`. Scope a change
+  to one network's directory by that network, and a shared change by its
+  area, never a network. The `pr-title` check enforces it; CONTRIBUTING.md
+  has the table.
 - Node names are `<cl>-<el>-<n>`, or `buildoor-<cl>-<el>-<n>` for builders.
   Add and remove nodes with `devnetctl nodes`, which never picks the name of
   a host that still runs.

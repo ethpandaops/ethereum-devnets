@@ -21,3 +21,27 @@ you're on it, the nodes pick up your GitHub keys on their next deploy.
 
 Collaborators: see [docs/operating.md](docs/operating.md) for how to change a
 network, and [AGENTS.md](AGENTS.md) for the rules.
+
+## Pull request titles
+
+A pull request is squash-merged, so its title becomes the commit message on
+master. The `pr-title` check requires `type(scope): summary`:
+
+- type is `feat`, `fix`, `docs`, `chore`, `ci`, `refactor`, `test` or
+  `revert`.
+- summary starts lowercase and has no final period.
+- scope is the narrowest thing the change covers:
+
+| The pull request changes | Scope | Example |
+| --- | --- | --- |
+| one network, including its clients | the network | `fix(orb-devnet-0): lodestar proposes local blocks only` |
+| two or three networks only | the networks, comma-separated | `feat(orb-devnet-0,pilot-devnet-3): bump geth` |
+| one client on every network | the client | `fix(prysm): give the validator its beacon node's gRPC address` |
+| shared files every network uses | the area | `feat(defaults): add gas_limit_schedule` |
+| repo machinery, docs or CI | the component | `fix(deploy): count changes from the last successful deploy` |
+
+The check compares the scope with the files: a pull request that changes
+only one network's directory must name that network, and one that changes
+`ansible/`, `defaults/`, Go code or anything else every network shares must
+not name a network. A change to every live network, such as an SSH key
+refresh, may name the area instead. Edit the title to rerun the check.

@@ -72,7 +72,7 @@ jobs:
           api() { curl -fsSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
           log=$(api "https://api.github.com/repos/ethpandaops/ansible-collection-general/compare/$OLD...$NEW" |
             jq -r '.commits[] | "- " + .sha[0:7] + " " + (.commit.message | split("\n")[0])')
-          title="ansible: bump ethpandaops.general to ${NEW::7}"
+          title="chore(ansible): bump ethpandaops.general to ${NEW::7}"
           compare="https://github.com/ethpandaops/ansible-collection-general/compare/${OLD::7}...${NEW::7}"
           branch="collection-${NEW::7}"
           git config user.name "github-actions[bot]"
