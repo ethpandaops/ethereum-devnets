@@ -430,6 +430,7 @@ all:
                         - spiral-ladder
                         - twoeths
                         - wemeetagain
+                        - lodekeeper
                     bootstrap_default_user_authorized_keys_github_team_el:
                         - DaniPopes
                         - emmajam
@@ -913,6 +914,7 @@ all:
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDPtZyp7EuhaPE8CehZzscOBK/uEes4Z1VKNA8t4B6Mj
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPTrA676PYY7D0ksgi3KST3DkpjZFhOExu0LP2hu8eHy
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0VNkc/DP6UAKiGL0KMfKnyUyZxQmTiq3CHsotUojeL
+            lodekeeper: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIObxZM7L19XpHXFET81wGMoUIT5RahHwS+nFFetQ/B3h
             lu-pinto: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGCXHpJ2jVzoZ4aX4UJCyRqv0ofx6zOR9DlatoL0496g
             lucassaldanha: !unsafe |-
                 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCyslldMOdlDMpZ/MeXQv4CeyxOMLy1m+MWiTKhDUpDf1rbMV6CIHPj6GttXNgO8DdEI27i1MHdFcInPb2TKchcEkhLGltGeSpdgl2fMC4gEtdckpK167QroOKncqweYRUapjOkIyqHMgreQO0duRTtMpMedsMDTwJBj/yS6EDUT6J8AGiF4kJJSggbHpb2K+ZIAaSR9nP27U0qSardpn3//ztavsSBm8SO0le7tkm28gDWgf805aPUxeTTMO7MUd0FRJ7sED4UQdWHw/F0lcPo72u44Byqjf1vAuZyBCV5sibL1jkUsZp/8gvkWOpRu2cM5BOvDqGb2ZOlgeoEKZHV
