@@ -72,7 +72,7 @@ jobs:
           api() { curl -fsSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
           log=$(api "https://api.github.com/repos/ethpandaops/ansible-collection-general/compare/$OLD...$NEW" |
             jq -r '.commits[] | "- " + .sha[0:7] + " " + (.commit.message | split("\n")[0])')
-          title="ansible: bump ethpandaops.general to ${NEW::7}"
+          title="chore(ansible): bump ethpandaops.general to ${NEW::7}"
           compare="https://github.com/ethpandaops/ansible-collection-general/compare/${OLD::7}...${NEW::7}"
           branch="collection-${NEW::7}"
           git config user.name "github-actions[bot]"
@@ -88,9 +88,10 @@ jobs:
           fi
           case "$pr" in https://*) ;; *) echo "::error::could not open the pull request for $branch"; exit 1 ;; esac
           api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/check.yaml/dispatches" -d "$(jq -n --arg ref "$branch" '{ref: $ref}')"
+          api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/pr-title.yaml/dispatches" -d "$(jq -n --arg ref "$branch" --arg pr "${pr##*/}" '{ref: $ref, inputs: {pr: $pr}}')"
           {
             echo "### ethpandaops.general ${OLD::7} → ${NEW::7}"
             echo "$log"
             echo
-            echo "Opened $pr and started check on it. Merging it deploys."
+            echo "Opened $pr and started check and pr-title on it. Merging it deploys."
           } >> "$GITHUB_STEP_SUMMARY"
