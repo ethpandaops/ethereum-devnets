@@ -50,4 +50,16 @@ grandine_container_command_extra_simple_args:
   - --graffiti={{ inventory_hostname }}
   - --features=LogHttpRequests
 
+# Grandine signs in the beacon node, so its post-quantum validator flags go on
+# grandine_container_validator_args and the cache mount on
+# grandine_container_validator_volumes, which the role adds to the beacon
+# container only when it runs validators. ERC-8519 keystores don't record the
+# ranges their keys cover, so Grandine needs them as flags too.
+grandine_container_validator_volumes: "{{ [grandine_validator_datadir ~ ':/validator-data'] + devnet_pq_keys_volumes }}"
+grandine_container_validator_args: >-
+  {{ ['--keystore-dir=/validator-data/keys', '--keystore-password-file=/validator-data/secrets',
+      '--suggested-fee-recipient=' ~ grandine_validator_fee_recipient]
+     + (['--xmss-leaves=' ~ pq_xmss_leaves, '--vrf-slots=' ~ pq_vrf_slots,
+         '--xmss-cache-url=' ~ devnet_pq_xmss_cache_path, '--vrf-state-url=' ~ devnet_pq_vrf_state_path]
+        if devnet_pq_keys_enabled | bool else []) }}
 grandine_validator_datadir: /data/grandine-validator
