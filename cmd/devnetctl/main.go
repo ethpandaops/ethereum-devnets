@@ -233,6 +233,10 @@ func main() {
 	if base == "bundle" || base == "keygen" || base == "sync" {
 		fs.StringVar(&bo.out, "out", bo.out, "directory laid out like the networks bucket")
 	}
+	check := new(bool)
+	if base == "render" {
+		fs.BoolVar(check, "check", false, "then fail if a rendered file differs from HEAD in more than SSH rosters and keys")
+	}
 	if base == "bundle" {
 		fs.StringVar(&bo.signingKey, "signing-key", bo.signingKey, "ML-DSA signing key file (default $DEVNET_SIGNING_KEY_FILE)")
 		fs.StringVar(&bo.revision, "revision", "", "revision id (default: UTC time)")
@@ -248,6 +252,12 @@ func main() {
 	failed := false
 	for _, path := range paths {
 		if err := run(cmd, path, d, *delay, *envFile, bo); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			failed = true
+		}
+	}
+	if !failed && *check {
+		if err := checkRendered(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			failed = true
 		}

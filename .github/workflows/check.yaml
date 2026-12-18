@@ -60,17 +60,17 @@ jobs:
       # network.yaml change without its render would silently deploy the old
       # hosts and tools. Render needs no secrets.
       # Restores the checkout afterwards, so later steps see the commit.
+      # SSH rosters and keys that drifted upstream only print a notice: they
+      # don't come from this change, and ssh-keys.yaml keeps a pull request
+      # open for them.
       - name: Rendered files are current
         run: |
-          go run ./cmd/devnetctl render >/dev/null
-          if [ -n "$(git status --porcelain -- networks)" ]; then
-            echo "::error::Rendered files are out of date; run devnetctl render and commit the result"
-            git status --short -- networks
-            git diff --stat -- networks
-            git checkout -q -- networks
-            git clean -qfd -- networks
-            exit 1
-          fi
+          rc=0
+          go run ./cmd/devnetctl render -check > "$RUNNER_TEMP/render.txt" || rc=$?
+          sed -n 's/^\(.*SSH keys drifted upstream.*\)$/::notice::\1/p' "$RUNNER_TEMP/render.txt"
+          git checkout -q -- networks
+          git clean -qfd -- networks
+          exit "$rc"
       # What merging does to each network, for review: servers added,
       # replaced or removed, validators, images, tooling. It fails on
       # changes that break a network, such as infra not applied before
