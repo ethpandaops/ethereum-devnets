@@ -146,9 +146,9 @@ network.yaml. Needs no credentials; up runs it for you.
 It also fetches the coredevs SSH rosters and their GitHub keys into
 inventory.yaml, so a clean tree can change when someone's access changes.
 -check then compares with HEAD: it fails when anything else differs, as CI
-does, and only lists whose SSH access drifted. Keys count as drift only while
-they are as origin/master has them; keys edited by hand fail. The ssh-keys
-workflow keeps a pull request open with that drift.
+does, and only lists whose SSH access drifted. A key that matches neither a
+fresh render nor origin/master for that handle was edited by hand, and fails.
+The ssh-keys workflow keeps a pull request open with that drift.
 
 Examples:
   devnetctl render
