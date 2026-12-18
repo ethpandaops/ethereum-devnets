@@ -123,7 +123,7 @@ nodes:
 		{"no chain", strings.Replace(valid, "  chain_id: 708091751\n", "", 1), "set genesis.chain_id: 708091751"},
 		{"pq later", strings.Replace(valid, "pq: 0", "pq: 1", 1), "pq fork must be at genesis"},
 		{"no pq fork", strings.Replace(valid, ", pq: 0", "", 1), "pq fork must be at genesis"},
-		{"client without pq", strings.Replace(valid, "prysm-geth-1", "grandine-geth-1", 1), "nodes.grandine-geth-1: grandine isn't set up"},
+		{"grandine", strings.Replace(valid, "prysm-geth-1", "grandine-geth-1", 1), ""},
 		{"builder", withBuilder(valid, "buildoor-lighthouse-geth-1: { builder_index: 0 }"), "builders have no post-quantum keys"},
 		{"bad name", strings.Replace(valid, "-708091751-validator", "-708091751-builder", 1), "does not match schema"},
 	} {
@@ -136,5 +136,13 @@ nodes:
 				t.Fatalf("error %v, want one containing %q", err, tc.wantErr)
 			}
 		})
+	}
+
+	// Every consensus client loads them now, so drop one to check that a
+	// client added later is refused until its group_vars wire them up.
+	defer func(c []string) { PQClients = c }(PQClients)
+	PQClients = []string{"lighthouse"}
+	if _, err := Load("networks/pilot/devnet-0/network.yaml", []byte(valid), d); err == nil || !strings.Contains(err.Error(), "nodes.prysm-geth-1: prysm isn't set up") {
+		t.Fatalf("error %v, want prysm refused", err)
 	}
 }
