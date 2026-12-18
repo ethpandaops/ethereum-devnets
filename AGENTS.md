@@ -79,7 +79,7 @@ Render fetches the coredevs SSH rosters and GitHub keys into each
 `inventory.yaml`, so it needs network access, and it can change files on a
 clean tree when someone's keys change. If render changes only SSH key lists,
 that is upstream drift, not your change: commit it on its own, as
-`render: refresh SSH keys`.
+`chore(render): refresh SSH keys`.
 
 ## Conventions
 

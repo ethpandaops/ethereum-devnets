@@ -88,9 +88,10 @@ jobs:
           fi
           case "$pr" in https://*) ;; *) echo "::error::could not open the pull request for $branch"; exit 1 ;; esac
           api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/check.yaml/dispatches" -d "$(jq -n --arg ref "$branch" '{ref: $ref}')"
+          api -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/pr-title.yaml/dispatches" -d "$(jq -n --arg ref "$branch" --arg pr "${pr##*/}" '{ref: $ref, inputs: {pr: $pr}}')"
           {
             echo "### ethpandaops.general ${OLD::7} → ${NEW::7}"
             echo "$log"
             echo
-            echo "Opened $pr and started check on it. Merging it deploys."
+            echo "Opened $pr and started check and pr-title on it. Merging it deploys."
           } >> "$GITHUB_STEP_SUMMARY"
