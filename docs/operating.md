@@ -120,8 +120,8 @@ Then:
 CI reads the set with the networks token it already has. Nothing writes
 under `pq-keys/` but an admin adding a set, once, with the deploy token.
 
-Only lighthouse, prysm, teku, lodestar, silver, ethlambda and nimbus are set
-up for it, from the `devnet_pq_*` variables in `ansible/group_vars/all/all.yaml`; a network
+Only lighthouse, prysm, teku, lodestar, silver, ethlambda, nimbus and grandine
+are set up for it, from the `devnet_pq_*` variables in `ansible/group_vars/all/all.yaml`; a network
 override of a client's validator flags replaces those too. Builders aren't
 supported yet. Networks that share a key set share its chain ID, so only one
 of them may run at a time.
