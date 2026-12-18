@@ -168,11 +168,11 @@ func runInit(envFile string) error {
 func checkAgeKey() bool {
 	keyFile := os.Getenv("SOPS_AGE_KEY_FILE")
 	if keyFile == "" {
-		fmt.Println("  missing  SOPS_AGE_KEY_FILE is not set; see docs/admins.md, Secrets access")
+		fmt.Println("  missing  SOPS_AGE_KEY_FILE is not set; see docs/admins.md, step 4: Get access to the secrets")
 		return false
 	}
 	if !exists(keyFile) {
-		fmt.Printf("  missing  %s doesn't exist; see docs/admins.md, Secrets access\n", keyFile)
+		fmt.Printf("  missing  %s doesn't exist; see docs/admins.md, step 4: Get access to the secrets\n", keyFile)
 		return false
 	}
 	fmt.Printf("  ok       %s\n", keyFile)
