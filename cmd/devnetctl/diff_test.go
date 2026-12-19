@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -64,5 +67,45 @@ unassigned:
 	// Before launch, genesis may still change.
 	if nd := diffNetwork(base, head, d, d, false); strings.Contains(strings.Join(nd.problems, "\n"), "genesis") {
 		t.Errorf("genesis change before launch reported: %v", nd.problems)
+	}
+}
+
+// A launched network may change only its blob retention in config.yaml;
+// anything else in network-config still counts as regenerating genesis.
+func TestRetentionOnly(t *testing.T) {
+	t.Chdir(t.TempDir())
+	git := func(args ...string) {
+		if out, err := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	const dir, cfg = "networks/x/devnet-0", "networks/x/devnet-0/config/network-config/config.yaml"
+	base := "FULU_FORK_EPOCH: 0\nMIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS: 4096\nMIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 4096\n"
+	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfg, []byte(base), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-qm", "base")
+	files := []string{"config/network-config/config.yaml"}
+	for _, tc := range []struct {
+		name, cfg string
+		files     []string
+		ok        bool
+	}{
+		{"retention only", strings.ReplaceAll(base, "4096", "256"), files, true},
+		{"fork epoch too", strings.ReplaceAll(strings.Replace(base, "EPOCH: 0", "EPOCH: 1", 1), "4096", "256"), files, false},
+		{"another file", strings.ReplaceAll(base, "4096", "256"), append(files, "config/network-config/genesis.ssz"), false},
+		{"nothing changed", base, files, false},
+	} {
+		if err := os.WriteFile(cfg, []byte(tc.cfg), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if changes, ok := retentionOnly(dir, "HEAD", tc.files); ok != tc.ok {
+			t.Errorf("%s: ok=%v changes=%v, want ok=%v", tc.name, ok, changes, tc.ok)
+		}
 	}
 }
