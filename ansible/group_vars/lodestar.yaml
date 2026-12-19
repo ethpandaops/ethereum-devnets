@@ -43,6 +43,10 @@ lodestar_container_command_extra_simple_args:
   - --rest.namespace="*"
   - --network.connectToDiscv5Bootnodes
   - --nat=true
+  # Lodestar also writes a debug-level log file into its data dir by default,
+  # up to 2.6 GB a day, which filled 50 GB nodes. Docker and Vector already
+  # keep its stdout.
+  - --logFile=none
 lodestar_validator_container_volumes: >-
   {{ [lodestar_validator_datadir ~ ':/validator-data', eth_testnet_config_dir ~ ':/network-config:ro']
      + devnet_pq_keys_volumes }}
