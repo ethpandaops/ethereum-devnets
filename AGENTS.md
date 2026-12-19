@@ -46,8 +46,9 @@ holds the rules.
 - Genesis (`config/network-config/`) is generated once. Regenerating it after
   launch forks the network off its own nodes. The one hand edit allowed after
   launch is blob retention, `MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS` and
-  `MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS` in `config.yaml`; clients
-  read it at start, so restart their beacon nodes after the deploy.
+  `MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS` in `config.yaml`. Beacon
+  containers carry the file's hash, so the deploy recreates every one at
+  once, outside upgradoor's gated roll.
 - A change to the shared `ansible/`, `defaults/` or `cmd/devnet-applier`
   reaches every network's nodes on the next merge. A change inside one
   network's directory reaches only that network.

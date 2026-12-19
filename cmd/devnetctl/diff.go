@@ -144,7 +144,7 @@ func diffDir(dir, mb string, files []string, bd, d *spec.Defaults) netDiff {
 	nd = diffNetwork(base, head, bd, d, launched)
 	if launched && slices.ContainsFunc(files, func(f string) bool { return strings.HasPrefix(f, "config/network-config/") }) {
 		if changes, ok := retentionOnly(dir, mb, files); ok {
-			nd.line("Network config: %s. Clients read it at start, so restart their beacon nodes after the deploy.", strings.Join(changes, ", "))
+			nd.line("Network config: %s. Beacon containers carry its hash, so the deploy recreates them to read it.", strings.Join(changes, ", "))
 		} else {
 			nd.problem("Regenerates genesis after launch, which forks the network off its own nodes.")
 		}
