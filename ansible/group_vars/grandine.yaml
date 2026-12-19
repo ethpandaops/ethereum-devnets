@@ -35,6 +35,7 @@ grandine_container_env:
   VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
   VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
   LETSENCRYPT_HOST: "{{ ethereum_node_beacon_hostname }}"
+  DEVNET_CONFIG_HASH: "{{ devnet_config_hash }}"
   GRANDINE_LOG: "fork_choice_control=debug,p2p=debug"
 grandine_container_volumes:
   - "{{ grandine_datadir }}:/data"

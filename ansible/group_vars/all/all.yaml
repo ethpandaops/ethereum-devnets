@@ -14,6 +14,11 @@ ethereum_network_id: >-
   {{ (lookup('file', eth_testnet_config_local_dir_src + '/genesis.json') | from_json).config.chainId }}
 ethereum_network_deposit_contract_block: >-
   {{ lookup('file', eth_testnet_config_local_dir_src + '/deposit_contract_block.txt') }}
+# Set on every beacon container, so a change to config.yaml, such as blob
+# retention, recreates them: clients read it only at start, and syncing the
+# file alone restarts nothing.
+devnet_config_hash: >-
+  {{ lookup('file', eth_testnet_config_local_dir_src + '/config.yaml') | hash('sha256') }}
 
 ethereum_node_rpc_prefix: "rpc-" # prefix for rpc URLs
 ethereum_node_beacon_prefix: "bn-" # prefix for beacon URLs
