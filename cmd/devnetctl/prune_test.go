@@ -22,6 +22,7 @@ import (
 	"github.com/ethpandaops/ethereum-devnets/internal/bundle"
 	"github.com/ethpandaops/ethereum-devnets/internal/s3"
 	"github.com/ethpandaops/ethereum-devnets/internal/sign"
+	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
 
 // fakeBucket is an S3 bucket in memory that lists, gets, puts and deletes,
@@ -30,6 +31,9 @@ type fakeBucket struct {
 	mu   sync.Mutex
 	objs map[string][]byte
 	mod  map[string]time.Time
+	// onPut, when set, runs before a put stores its object, with the lock
+	// held, to stand in for another writer.
+	onPut func(key string)
 }
 
 func newFakeBucket(t *testing.T) (*s3.Client, *fakeBucket) {
@@ -59,6 +63,12 @@ func newFakeBucket(t *testing.T) (*s3.Client, *fakeBucket) {
 			} else {
 				w.WriteHeader(http.StatusNotFound)
 			}
+		case r.Method == http.MethodPut:
+			if b.onPut != nil {
+				b.onPut(key)
+			}
+			b.objs[key], _ = io.ReadAll(r.Body)
+			b.mod[key] = time.Now()
 		case r.Method == http.MethodPost && r.URL.Query().Has("delete"):
 			var req struct{ Object []struct{ Key string } }
 			raw, _ := io.ReadAll(r.Body)
@@ -170,6 +180,54 @@ func TestPruneKeepsWhatNodesNeed(t *testing.T) {
 	}
 	if got := b.keys(); !slices.Contains(got, net+"/validators/maybe-new.age") || !slices.Contains(got, bundle.Prefix(net, rev(9))+"config.tar.gz") {
 		t.Fatalf("pruned what an in-flight deploy may use:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// A push whose revision lost a file to a prune running beside it fails
+// after publishing, instead of leaving nodes a pointer they can't follow.
+func TestSyncPushFailsWhenAPruneDeletedItsFile(t *testing.T) {
+	c, b := newFakeBucket(t)
+	key, _ := mldsa.GenerateKey(mldsa.MLDSA65())
+	const net, rev = "test-devnet-0", "20260101T000001Z-abc1234"
+	out := t.TempDir()
+	p := bundle.Prefix(net, rev)
+	validators := net + "/validators/reused.age"
+	m := bundle.Manifest{
+		Network: net, Revision: rev,
+		Playbook:   bundle.File{Key: p + "playbook.tar.gz"},
+		Config:     bundle.File{Key: p + "config.tar.gz"},
+		Validators: map[string]bundle.File{"n1": {Key: validators}},
+	}
+	sealedM, _ := sign.Seal(key, "manifest", m)
+	sealedP, _ := sign.Seal(key, "pointer", bundle.Pointer{Network: net, Serial: 1, Revision: rev})
+	files := map[string][]byte{
+		m.Playbook.Key: []byte("pb"), m.Config.Key: []byte("cfg"), validators: []byte("v"),
+		bundle.ManifestKey(net, rev): sealedM, bundle.PointerKey(net): sealedP,
+	}
+	for k, body := range files {
+		f := filepath.Join(out, filepath.FromSlash(k))
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, body, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n := &spec.Network{Name: net}
+
+	if err := runSyncPush(context.Background(), c, n, out); err != nil {
+		t.Fatalf("a clean push failed: %v", err)
+	}
+	// The next push reuses the validators file, and a prune deletes it
+	// before the pointer goes up.
+	b.onPut = func(k string) {
+		if k == bundle.PointerKey(net) {
+			delete(b.objs, validators)
+		}
+	}
+	err := runSyncPush(context.Background(), c, n, out)
+	if err == nil || !strings.Contains(err.Error(), validators) {
+		t.Fatalf("push after a concurrent delete: got %v, want an error naming %s", err, validators)
 	}
 }
 

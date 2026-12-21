@@ -268,7 +268,14 @@ func runSyncPush(ctx context.Context, c *s3.Client, n *spec.Network, out string)
 		pushed++
 	}
 	fmt.Printf("%s: pushed %d objects\n", root, pushed)
-	return nil
+	if pointer == "" {
+		return nil
+	}
+	// A prune running beside this push may have deleted a file it found
+	// unused just before this push reused or rewrote it. Prune checks the
+	// pointer after it deletes and this push checks after it publishes, so
+	// whichever finishes last sees the gap.
+	return checkPublished(ctx, c, n.Name)
 }
 
 // localMD5 is the hex MD5 of the file at p, or "" when there is none. R2

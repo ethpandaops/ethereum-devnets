@@ -183,9 +183,11 @@ func manifestFiles(ctx context.Context, c *s3.Client, network, rev string) ([]st
 }
 
 // checkPublished fails unless the bucket holds every file the network's
-// current pointer reaches. A deploy that ran during the prune and reused a
-// file the prune had just found unused could leave one missing; deploying
-// the network again uploads it.
+// current pointer reaches. A deploy that ran during the prune and reused or
+// rewrote a file the prune had just found unused could leave one missing.
+// Prune runs it after deleting and sync push after publishing the pointer,
+// so whichever of the two finishes last fails; deploying the network again
+// uploads the file.
 func checkPublished(ctx context.Context, c *s3.Client, network string) error {
 	raw, err := c.Get(ctx, bundle.PointerKey(network), 1<<20)
 	if err != nil {

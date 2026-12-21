@@ -454,8 +454,9 @@ jobs:
 
   # Prune runs beside later deploys, not in their concurrency group, where a
   # queued prune would cancel a queued deploy. A deploy's new revision sorts
-  # after the pointer's and the files it uploads are new, so prune keeps both,
-  # and it then checks every file the current pointer reaches is still there.
+  # after the pointer's and the files it uploads are new, so prune keeps both.
+  # Prune after deleting and sync push after publishing both check every file
+  # the current pointer reaches is still there, so a race fails one of them.
   prune:
     needs: [deploy, verify]
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
