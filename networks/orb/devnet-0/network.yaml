@@ -48,28 +48,28 @@ nodes:
   silver-geth-3: {size: c-8-intel, supernode: false, validators: [25468-26684]}
   silver-geth-4: {size: c-8-intel, supernode: false, validators: [26684-27900]}
   silver-geth-5: {size: c-8-intel, supernode: false, validators: [27900-29116]}
-  # C: staking operators, 32 ETH. 15,000 validators on 15 nodes, c-4-intel.
+  # C: staking operators, 32 ETH. 15,000 validators on 15 nodes, c-4-intel; teku on c2-4vcpu-8gb-intel, whose 100 GB disk fits its ~31 GB database.
   lighthouse-geth-6: {size: c-4-intel, supernode: false, validators: [29116-30116]}
   lighthouse-geth-7: {size: c-4-intel, supernode: false, validators: [30116-31116]}
   lighthouse-geth-8: {size: c-4-intel, supernode: false, validators: [31116-32116]}
   prysm-geth-6: {size: c-4-intel, supernode: false, validators: [32116-33116]}
   prysm-geth-7: {size: c-4-intel, supernode: false, validators: [33116-34116]}
   prysm-geth-8: {size: c-4-intel, supernode: false, validators: [34116-35116]}
-  teku-geth-6: {size: c-4-intel, supernode: false, validators: [35116-36116]}
-  teku-geth-7: {size: c-4-intel, supernode: false, validators: [36116-37116]}
-  teku-geth-8: {size: c-4-intel, supernode: false, validators: [37116-38116]}
+  teku-geth-6: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [35116-36116]}
+  teku-geth-7: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [36116-37116]}
+  teku-geth-8: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [37116-38116]}
   lodestar-geth-6: {size: c-4-intel, supernode: false, validators: [38116-39116]}
   lodestar-geth-7: {size: c-4-intel, supernode: false, validators: [39116-40116]}
   lodestar-geth-8: {size: c-4-intel, supernode: false, validators: [40116-41116]}
   silver-geth-6: {size: c-4-intel, supernode: false, validators: [41116-42116]}
   silver-geth-7: {size: c-4-intel, supernode: false, validators: [42116-43116]}
   silver-geth-8: {size: c-4-intel, supernode: false, validators: [43116-44116]}
-  # D: home stakers, 32 ETH. 1,000 validators on 10 nodes, c-4-intel.
+  # D: home stakers, 32 ETH. 1,000 validators on 10 nodes, c-4-intel; teku as in C.
   lighthouse-geth-9: {size: c-4-intel, validators: [44116-44216]}
   lighthouse-geth-10: {size: c-4-intel, validators: [44216-44316]}
   prysm-geth-9: {size: c-4-intel, validators: [44316-44416]}
   prysm-geth-10: {size: c-4-intel, validators: [44416-44516]}
-  teku-geth-9: {size: c-4-intel, validators: [44516-44616]}
+  teku-geth-9: {size: c2-4vcpu-8gb-intel, validators: [44516-44616]}
   lodestar-geth-9: {size: c-4-intel, validators: [44716-44816]}
   silver-geth-9: {size: c-4-intel, validators: [44916-45016]}
   silver-geth-10: {size: c-4-intel, validators: [45016-45116]}
