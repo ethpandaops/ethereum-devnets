@@ -16,6 +16,12 @@
 # on these runners, with one secret from the "verify" environment (master
 # only): STATUS_SSH_KEY, the key of each node's devnet-status user, which may
 # only run the status read.
+#
+# Last, the prune job deletes from the networks bucket what no node needs:
+# the deployed networks' old revisions and unused validators files, keeping
+# every revision verify saw applied on a node, and the prefixes of networks
+# archived more than 30 days ago. Running the workflow by hand with an empty
+# network prunes the archived ones after deploying.
 name: deploy
 
 on:
@@ -328,6 +334,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    outputs:
+      applied: ${{ steps.applied.outputs.revisions }}
     # No concurrency group: an older check keeps going, and passes once the
     # nodes run a newer revision, which holds its change too.
     steps:
@@ -380,6 +388,20 @@ jobs:
             echo '```'
             exit $rc
           } | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/verify.txt"
+      # What prune keeps besides the newest revisions. Empty when no node
+      # could be read, and then prune leaves these networks' revisions alone.
+      - name: Read applied revisions
+        id: applied
+        if: always()
+        env:
+          NETWORKS: ${{ needs.deploy.outputs.networks }}
+        run: |
+          args=""
+          for n in $NETWORKS; do args="$args -network $n"; done
+          revs=$( (go run ./cmd/devnetctl status $args -user devnet-status -i "$RUNNER_TEMP/ssh/key" -json || true) |
+            jq -r '[.[].nodes[].applied // empty] | unique | join(" ")' || true)
+          echo "applied: ${revs:-none}"
+          echo "revisions=$revs" >> "$GITHUB_OUTPUT"
       - name: Remove SSH key
         if: always()
         run: rm -rf "$RUNNER_TEMP/ssh"
@@ -429,3 +451,44 @@ jobs:
                 await github.rest.issues.createComment({ ...context.repo, issue_number: number, body: '<!-- devnet-deploy -->\n' + post });
               }
             }
+
+  # Prune runs beside later deploys, not in their concurrency group, where a
+  # queued prune would cancel a queued deploy. A deploy's new revision sorts
+  # after the pointer's and the files it uploads are new, so prune keeps both.
+  # Prune after deleting and sync push after publishing both check every file
+  # the current pointer reaches is still there, so a race fails one of them.
+  prune:
+    needs: [deploy, verify]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: [self-hosted, ethereum-devnets]
+    environment: deploy
+    timeout-minutes: 30
+    concurrency:
+      group: prune
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # prune dates an archived network by the commit that archived it.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Prune the networks bucket
+        env:
+          NETWORKS: ${{ needs.deploy.outputs.networks }}
+          APPLIED: ${{ needs.verify.outputs.applied }}
+          DEVNET_BUCKET: ethereum-devnets-networks
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_NETWORKS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_NETWORKS_SECRET_ACCESS_KEY }}
+        run: |
+          set -eu
+          args="-archived"
+          if [ -n "$APPLIED" ]; then
+            for n in $NETWORKS; do args="$args -network $n"; done
+          fi
+          go run ./cmd/devnetctl prune $args -applied "$APPLIED"

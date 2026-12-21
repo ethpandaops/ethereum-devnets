@@ -57,7 +57,8 @@ func bucketFromEnv() (*s3.Client, error) {
 //
 // The legacy per-keystore objects are fetched only while the batches don't
 // cover them, so keygen can convert them. Once they do, the local copies go
-// too, which frees the runner's disk.
+// too, which frees the runner's disk. So do local validators files the
+// bucket no longer has.
 func runSyncPull(ctx context.Context, c *s3.Client, n *spec.Network, out string) error {
 	keysPrefix := n.Name + "/keys/"
 	objs, err := c.List(ctx, keysPrefix)
@@ -87,6 +88,20 @@ func runSyncPull(ctx context.Context, c *s3.Client, n *spec.Network, out string)
 	vals, err := c.List(ctx, n.Name+"/validators/")
 	if err != nil {
 		return err
+	}
+	// A validators file prune removed goes here too, or push would upload
+	// it again.
+	inBucket := map[string]bool{}
+	for _, o := range vals {
+		inBucket[o.Key] = true
+	}
+	local, _ := filepath.Glob(filepath.Join(out, n.Name, "validators", "*"))
+	for _, p := range local {
+		if !inBucket[n.Name+"/validators/"+filepath.Base(p)] {
+			if err := os.Remove(p); err != nil {
+				return err
+			}
+		}
 	}
 	var todo []s3.Object
 	for _, o := range append(objs, vals...) {
@@ -141,13 +156,8 @@ func pullPublished(ctx context.Context, c *s3.Client, network, out string) (int,
 	if err := write(bundle.PointerKey(network), raw); err != nil {
 		return 0, err
 	}
-	var e sign.Envelope
-	if json.Unmarshal(raw, &e) != nil {
-		return 1, nil
-	}
 	var p bundle.Pointer
-	payload, _ := base64.StdEncoding.DecodeString(e.Payload)
-	if json.Unmarshal(payload, &p) != nil {
+	if unsealUnverified(raw, &p) != nil {
 		return 1, nil
 	}
 	revs := map[string]bool{p.Revision: true}
@@ -174,6 +184,20 @@ func pullPublished(ctx context.Context, c *s3.Client, network, out string) (int,
 		pulled++
 	}
 	return pulled, nil
+}
+
+// unsealUnverified decodes a signed document's payload into v without
+// checking its signature, for reading which objects it names.
+func unsealUnverified(raw []byte, v any) error {
+	var e sign.Envelope
+	if err := json.Unmarshal(raw, &e); err != nil {
+		return err
+	}
+	payload, err := base64.StdEncoding.DecodeString(e.Payload)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(payload, v)
 }
 
 // runSyncPush uploads everything under out/<network> the bucket doesn't
@@ -244,7 +268,14 @@ func runSyncPush(ctx context.Context, c *s3.Client, n *spec.Network, out string)
 		pushed++
 	}
 	fmt.Printf("%s: pushed %d objects\n", root, pushed)
-	return nil
+	if pointer == "" {
+		return nil
+	}
+	// A prune running beside this push may have deleted a file it found
+	// unused just before this push reused or rewrote it. Prune checks the
+	// pointer after it deletes and this push checks after it publishes, so
+	// whichever finishes last sees the gap.
+	return checkPublished(ctx, c, n.Name)
 }
 
 // localMD5 is the hex MD5 of the file at p, or "" when there is none. R2

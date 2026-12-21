@@ -139,7 +139,10 @@ tooling out of ArgoCD. The archive keeps everything but the `*.sops.yaml`
 secrets, so you can look up how a past network was set up: its
 `network.yaml`, overrides, genesis and rendered configs. Nothing deploys,
 renders or validates it, and `new` never reuses an archived network's name.
-The network's bucket objects and its empty OpenTofu state stay behind.
+Its empty OpenTofu state and its files in the public bucket stay behind. The
+deploy workflow deletes its prefix in the networks bucket 30 days after the
+archiving commit; preview what pruning removes with `devnetctl prune -archived
+-dry-run` and the networks bucket's credentials.
 
 ## Add or remove nodes
 
