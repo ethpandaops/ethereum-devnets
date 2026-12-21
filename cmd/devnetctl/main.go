@@ -15,6 +15,7 @@
 //	devnetctl render   [-network <network>]...
 //	devnetctl genesis  -network <network> [-delay 45m]
 //	devnetctl infra    <plan|apply> -network <network> [-env-file path]
+//	devnetctl keys     publish -network <network> [-out dist] [-env-file path]
 //
 // Every command names its network with -network: its name, such as
 // pilot-devnet-0, its directory, or its network.yaml. validate and render
@@ -209,8 +210,8 @@ func main() {
 		}
 		exitOn(runSecretsInit(path, shared, *from))
 		return
-	case "infra", "sync":
-		subs := map[string][]string{"infra": {"plan", "apply"}, "sync": {"pull", "push"}}[cmd]
+	case "infra", "sync", "keys":
+		subs := map[string][]string{"infra": {"plan", "apply"}, "sync": {"pull", "push"}, "keys": {"publish"}}[cmd]
 		if len(args) == 0 || !slices.Contains(subs, args[0]) {
 			usageExit()
 		}
@@ -230,10 +231,10 @@ func main() {
 	if base == "genesis" || base == "up" {
 		fs.DurationVar(delay, "delay", *delay, "time from now until genesis")
 	}
-	if base == "infra" || base == "up" || base == "down" {
+	if base == "infra" || base == "up" || base == "down" || base == "keys" {
 		fs.StringVar(envFile, "env-file", *envFile, "credentials file, mode 0600")
 	}
-	if base == "bundle" || base == "keygen" || base == "sync" {
+	if base == "bundle" || base == "keygen" || base == "sync" || base == "keys" {
 		fs.StringVar(&bo.out, "out", bo.out, "directory laid out like the networks bucket")
 	}
 	check := new(bool)
@@ -298,6 +299,12 @@ func run(cmd, path string, d *spec.Defaults, delay time.Duration, envFile string
 		return runDown(path, envFile, d)
 	case "keygen":
 		return runKeygen(n, path, bo.out)
+	case "keys-publish":
+		c, err := adminBucket(envFile)
+		if err != nil {
+			return err
+		}
+		return runKeysPublish(context.Background(), c, n, path, bo.out)
 	case "sync-pull", "sync-push":
 		c, err := bucketFromEnv()
 		if err != nil {

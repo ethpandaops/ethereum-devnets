@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -55,9 +56,11 @@ func (p *prompter) confirm(q string) (bool, error) {
 }
 
 // runUp brings a network up to date from its network.yaml: missing secrets,
-// infrastructure, genesis the first time, rendered files, and a commit. Each
-// step skips what is already done, so it is safe to rerun after a failure.
-// It never pushes; the push is what deploys.
+// published validator keys, infrastructure, genesis the first time, rendered
+// files, and a commit. Keys come before infrastructure, so a keygen or upload
+// failure never leaves new machines billed and waiting. Each step skips what
+// is already done, so it is safe to rerun after a failure. It never pushes;
+// the push is what deploys.
 func runUp(path, envFile string, d *spec.Defaults, delay time.Duration) error {
 	p, err := newPrompter()
 	if err != nil {
@@ -101,10 +104,22 @@ func runUp(path, envFile string, d *spec.Defaults, delay time.Duration) error {
 	if _, err := secrets.LoadNetwork(netDir); err != nil {
 		return fmt.Errorf("your age key (SOPS_AGE_KEY_FILE) can't open this network's secrets: %w", err)
 	}
+	if err := loadCredentials(envFile); err != nil {
+		return err
+	}
+	bucket, err := adminBucket(envFile)
+	if err != nil {
+		return err
+	}
 	step := func(s string) { fmt.Printf("\n== %s\n", s) }
 
 	step("Secrets")
 	if err := runSecretsInit(path, nil, ""); err != nil {
+		return err
+	}
+
+	step("Keys")
+	if err := runKeysPublish(context.Background(), bucket, n, path, filepath.Join(repoRoot(path), "dist")); err != nil {
 		return err
 	}
 

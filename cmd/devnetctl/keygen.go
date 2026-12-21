@@ -81,6 +81,10 @@ func runKeygen(n *spec.Network, path, out string) error {
 			}
 		}
 	}
+	// The set gets the keys too, which only keys publish does.
+	if n.Genesis.BLSKeys != "" && len(have) < n.Genesis.Validators {
+		return fmt.Errorf("%s: %d of %d keys published; run devnetctl keys publish -network %s", dir, len(have), n.Genesis.Validators, n.Name)
+	}
 	start := time.Now()
 	if len(have) < n.Genesis.Validators {
 		added, err := keys.Generate(seed, len(have), n.Genesis.Validators)

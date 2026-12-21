@@ -146,3 +146,38 @@ nodes:
 		t.Fatalf("error %v, want prysm refused", err)
 	}
 }
+
+// A BLS key set is named by its mnemonic's fingerprint, and a network on PQ
+// keys has no BLS keys to take from one.
+func TestBLSKeys(t *testing.T) {
+	d, err := LoadDefaults()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const valid = `
+name: pilot-devnet-0
+genesis:
+  validators: 100
+  forks: { electra: 0 }
+  bls_keys: glamsterdam/a7e8b3b74ee07fec
+bootnodes: { count: 1, regions: [ams3] }
+node_defaults: { cloud: hetzner }
+nodes:
+  lighthouse-geth-1: { validators: [0-100] }
+`
+	for _, tc := range []struct{ name, yaml, wantErr string }{
+		{"valid", valid, ""},
+		{"no fingerprint", strings.Replace(valid, "/a7e8b3b74ee07fec", "/main", 1), "does not match schema"},
+		{"with pq_keys", strings.Replace(valid, "  bls_keys:", "  pq_keys: orb-708091751/a7e8b3b74ee07fec-708091751-validator\n  bls_keys:", 1), "a network on pq_keys has no BLS keys"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Load("networks/pilot/devnet-0/network.yaml", []byte(tc.yaml), d)
+			switch {
+			case tc.wantErr == "" && err != nil:
+				t.Fatalf("unexpected error: %v", err)
+			case tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)):
+				t.Fatalf("error %v, want one containing %q", err, tc.wantErr)
+			}
+		})
+	}
+}
