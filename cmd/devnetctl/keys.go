@@ -212,19 +212,29 @@ func pullBatches(ctx context.Context, c *s3.Client, prefix, out string) ([]s3.Ob
 }
 
 // pushBatches uploads the batches under out/<prefix>/batches the bucket
-// lacks. It never replaces one: a batch whose content differs means someone
-// else wrote it meanwhile.
+// lacks. It never replaces a batch in the bucket's chain from validator 0:
+// one whose content differs means someone else wrote it meanwhile. It does
+// replace a batch past a gap in that chain, which nothing reads: an upload
+// that stopped halfway leaves one, since batches upload in parallel, and the
+// rerun regenerates those validators.
 func pushBatches(ctx context.Context, c *s3.Client, prefix string, remote []s3.Object, out string) error {
 	etags := map[string]string{}
+	var names []string
 	for _, o := range remote {
 		etags[o.Key] = o.ETag
+		names = append(names, filepath.Base(o.Key))
+	}
+	chain, _ := keys.Chain(names)
+	inChain := map[string]bool{}
+	for _, b := range chain {
+		inChain[prefix+"/batches/"+b.Name] = true
 	}
 	local, _ := filepath.Glob(filepath.Join(out, filepath.FromSlash(prefix), "batches", "*.age"))
 	var todo []string
 	for _, p := range local {
 		key := prefix + "/batches/" + filepath.Base(p)
 		switch etag, ok := etags[key]; {
-		case !ok:
+		case !ok || etag != localMD5(p) && !inChain[key]:
 			todo = append(todo, key)
 		case etag != localMD5(p):
 			return fmt.Errorf("%s changed in the bucket while publishing; rerun", key)
@@ -244,21 +254,24 @@ func pushBatches(ctx context.Context, c *s3.Client, prefix string, remote []s3.O
 }
 
 // adminBucket is the networks bucket with the admins' read-write token,
-// from the environment or the admin's env file.
+// from the environment or envFile. It also takes the nodes' read token from
+// envFile, which a PQ key set is read with.
 func adminBucket(envFile string) (*s3.Client, error) {
 	const idEnv, secretEnv = "NETWORKS_R2_ACCESS_KEY_ID", "NETWORKS_R2_SECRET_ACCESS_KEY"
-	id, secret := strings.TrimSpace(os.Getenv(idEnv)), strings.TrimSpace(os.Getenv(secretEnv))
-	if id == "" || secret == "" {
-		var names []string
-		for _, c := range credentials {
-			names = append(names, c.Env)
-		}
-		file, err := readEnvFile(envFile, names)
-		if err != nil {
-			return nil, err
-		}
-		id, secret = file[idEnv], file[secretEnv]
+	var names []string
+	for _, c := range credentials {
+		names = append(names, c.Env)
 	}
+	file, err := readEnvFile(envFile, names)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range []string{idEnv, secretEnv, "TF_VAR_nodes_r2_access_key_id", "TF_VAR_nodes_r2_secret_access_key"} {
+		if strings.TrimSpace(os.Getenv(k)) == "" && file[k] != "" {
+			os.Setenv(k, file[k])
+		}
+	}
+	id, secret := strings.TrimSpace(os.Getenv(idEnv)), strings.TrimSpace(os.Getenv(secretEnv))
 	if id == "" || secret == "" {
 		return nil, fmt.Errorf("publishing keys needs %s and %s; devnetctl init asks for them", idEnv, secretEnv)
 	}

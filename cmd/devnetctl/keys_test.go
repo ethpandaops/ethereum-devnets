@@ -110,3 +110,47 @@ func TestKeysPublishReusesAndExtendsKeySet(t *testing.T) {
 		}
 	}
 }
+
+// Batches upload in parallel, so an interrupted publish can leave a batch
+// past a gap. The rerun fills the gap and replaces that batch, which nothing
+// read, instead of refusing it as changed.
+func TestKeysPublishRecoversFromPartialUpload(t *testing.T) {
+	const mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+	c, b := newFakeBucket(t)
+	id, _ := age.GenerateX25519Identity()
+	recipients, ids := []age.Recipient{id.Recipient()}, []age.Identity{id}
+	seed, _ := keys.Seed(mnemonic)
+	ks, _ := keys.Generate(seed, 0, 3000)
+	tmp := t.TempDir()
+	if err := keys.Save(tmp, ks, 0, keys.BatchSize, recipients); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"0-1000.age", "2000-3000.age"} {
+		raw, _ := os.ReadFile(filepath.Join(tmp, "batches", name))
+		b.put("pilot-devnet-9/keys/batches/"+name, raw, 0)
+	}
+	kept := b.objs["pilot-devnet-9/keys/batches/0-1000.age"]
+
+	n := &spec.Network{Name: "pilot-devnet-9", Genesis: spec.Genesis{Validators: 3000}}
+	if err := publishKeys(context.Background(), c, n, mnemonic, recipients, ids, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(b.objs["pilot-devnet-9/keys/batches/0-1000.age"], kept) {
+		t.Error("replaced a batch in the chain")
+	}
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "batches"), 0o755)
+	for _, k := range b.keys() {
+		os.WriteFile(filepath.Join(dir, "batches", filepath.Base(k)), b.objs[k], 0o644)
+	}
+	got, err := keys.Load(dir, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3000 {
+		t.Fatalf("bucket chain covers %d validators, want 3000", len(got))
+	}
+	if err := keys.Verify(seed, 0, got); err != nil {
+		t.Fatal(err)
+	}
+}
