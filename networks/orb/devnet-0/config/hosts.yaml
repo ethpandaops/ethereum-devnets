@@ -478,7 +478,7 @@ hosts:
       cloud: digitalocean
       region: nyc1
       arch: amd64
-      size: c-4-intel
+      size: c2-4vcpu-8gb-intel
       cl: teku
       el: geth
       supernode: false
@@ -488,7 +488,7 @@ hosts:
       cloud: digitalocean
       region: nyc1
       arch: amd64
-      size: c-4-intel
+      size: c2-4vcpu-8gb-intel
       cl: teku
       el: geth
       supernode: false
@@ -498,7 +498,7 @@ hosts:
       cloud: digitalocean
       region: sgp1
       arch: amd64
-      size: c-4-intel
+      size: c2-4vcpu-8gb-intel
       cl: teku
       el: geth
       supernode: false
@@ -508,7 +508,7 @@ hosts:
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c-4-intel
+      size: c2-4vcpu-8gb-intel
       cl: teku
       el: geth
       supernode: false
