@@ -15,6 +15,7 @@ import (
 	devnets "github.com/ethpandaops/ethereum-devnets"
 	"github.com/ethpandaops/ethereum-devnets/internal/render"
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
+	"gopkg.in/yaml.v3"
 )
 
 // sharedPrefixes are the paths whose changes reach every network's nodes or
@@ -142,7 +143,11 @@ func diffDir(dir, mb string, files []string, bd, d *spec.Defaults) netDiff {
 	launched := base != nil && gitShowExists(mb, filepath.Join(dir, "config", "network-config"))
 	nd = diffNetwork(base, head, bd, d, launched)
 	if launched && slices.ContainsFunc(files, func(f string) bool { return strings.HasPrefix(f, "config/network-config/") }) {
-		nd.problem("Regenerates genesis after launch, which forks the network off its own nodes.")
+		if changes, ok := retentionOnly(dir, mb, files); ok {
+			nd.line("Network config: %s. Beacon containers carry its hash, so the deploy recreates them to read it.", strings.Join(changes, ", "))
+		} else {
+			nd.problem("Regenerates genesis after launch, which forks the network off its own nodes.")
+		}
 	}
 
 	// Infrastructure must be applied before merge, or the deploy ships an
@@ -415,6 +420,43 @@ func gitShowOr(rev, path string, fallback []byte) []byte {
 		return raw
 	}
 	return fallback
+}
+
+// retentionKeys are network config values clients read only to decide how
+// long to keep blobs and data columns. They are in neither the genesis state
+// nor the fork digest, so a launched network may change them.
+var retentionKeys = []string{"MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS", "MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS"}
+
+// retentionOnly reports whether the network config changes in files, which
+// are relative to dir, touch nothing but retentionKeys in config.yaml, and
+// lists what changed.
+func retentionOnly(dir, mb string, files []string) (changes []string, ok bool) {
+	const cfg = "config/network-config/config.yaml"
+	for _, f := range files {
+		if strings.HasPrefix(f, "config/network-config/") && f != cfg {
+			return nil, false
+		}
+	}
+	old, err := gitShow(mb, filepath.Join(dir, cfg))
+	if err != nil {
+		return nil, false
+	}
+	cur, err := os.ReadFile(filepath.Join(dir, cfg))
+	if err != nil {
+		return nil, false
+	}
+	var a, b map[string]any
+	if yaml.Unmarshal(old, &a) != nil || yaml.Unmarshal(cur, &b) != nil {
+		return nil, false
+	}
+	for _, k := range retentionKeys {
+		if !reflect.DeepEqual(a[k], b[k]) {
+			changes = append(changes, fmt.Sprintf("`%s` %v → %v", k, a[k], b[k]))
+		}
+		delete(a, k)
+		delete(b, k)
+	}
+	return changes, len(changes) > 0 && reflect.DeepEqual(a, b)
 }
 
 func gitShowExists(rev, path string) bool {
