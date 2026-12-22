@@ -50,8 +50,8 @@ variable "dns_zone" {
 
 variable "tunnel_cname" {
   type        = string
-  default     = "68eb8c26-dcfb-4f80-aab1-3263154e76f2.cfargotunnel.com"
-  description = "Cloudflare tunnel to the services cluster that serves <network> and *.<network>."
+  default     = "8961040b-7d4d-448d-8bae-67a2db47065a.cfargotunnel.com"
+  description = "Cloudflare tunnel to the general-ams3-production cluster that serves <network> and *.<network>."
 }
 
 variable "digitalocean_project" {
