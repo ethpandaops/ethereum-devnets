@@ -134,9 +134,9 @@ devnetctl down -network <network>   # then open a pull request and merge it
 
 `down` lists every server and DNS record the destroy removes and asks you to
 type the network's name. It then moves the network's directory to
-`networks-archive/<family>/<name>/` in a commit, and merging it takes its
-tooling out of ArgoCD. The archive keeps everything but the `*.sops.yaml`
-secrets, so you can look up how a past network was set up: its
+`networks-archive/<family>/<name>/` in a commit, and merging it deletes its
+tooling from ArgoCD, disks included. The archive keeps everything but the
+`*.sops.yaml` secrets, so you can look up how a past network was set up: its
 `network.yaml`, overrides, genesis and rendered configs. Nothing deploys,
 renders or validates it, and `new` never reuses an archived network's name.
 Its empty OpenTofu state and its files in the public bucket stay behind. The
@@ -223,8 +223,9 @@ Networks that test double signing on purpose set
 ## Turn tooling and shipping on or off
 
 `tooling:` in `network.yaml` lists the Kubernetes tools to deploy, such as
-dora, spamoor or the faucet; removing one removes its ArgoCD app. Tools that
-need a funded account use the ones listed in [genesis.md](genesis.md).
+dora, spamoor or the faucet; removing one deletes its ArgoCD app and its disk.
+Tools that need a funded account use the ones listed in
+[genesis.md](genesis.md).
 
 To change a tool's Helm values on one network, add
 `kubernetes/<chart>.yaml` next to its `network.yaml`, then render, commit and
