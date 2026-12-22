@@ -35,7 +35,7 @@ resource "cloudflare_record" "srv_ns" {
   ttl      = 120
 }
 
-# <network> and *.<network>, proxied to the services cluster.
+# <network> and *.<network>, proxied to general-ams3-production.
 resource "cloudflare_record" "public" {
   for_each = toset([var.network, "*.${var.network}"])
   zone_id  = data.cloudflare_zone.main.id

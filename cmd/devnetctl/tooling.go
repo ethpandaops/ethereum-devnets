@@ -18,7 +18,7 @@ import (
 )
 
 // renderTooling writes the network's Kubernetes charts to kubernetes/<tool>/
-// next to network.yaml, which core ArgoCD deploys, and removes the charts of
+// next to network.yaml, which mgmt's ArgoCD deploys, and removes the charts of
 // tools no longer listed. kubernetes/<tool>.yaml files are the network's own
 // overrides of a tool's values; render reads them and never writes them.
 func renderTooling(n *spec.Network, hosts []render.Host, path, dir string) error {

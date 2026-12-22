@@ -408,11 +408,11 @@ func (n *Network) check(path string, d *Defaults) []string {
 	}
 	n.checkValidators(add)
 	n.checkPQ(add)
-	// Core ArgoCD names each tool's app services-<family>-<name>-<tool>
-	// (ethPandaOps core-cluster/terraform/argocd.tf) and renders it as the
+	// mgmt's ArgoCD names each tool's app general-<family>-<name>-<tool>
+	// (platform's devnets-discovery ApplicationSet) and renders it as the
 	// Helm release of that name, which Helm caps at 53 characters.
 	for _, t := range n.Charts() {
-		if app := "services-" + n.Name + "-" + t; len(app) > 53 {
+		if app := "general-" + n.Name + "-" + t; len(app) > 53 {
 			add("tooling: ArgoCD app %s is %d characters, over Helm's 53; shorten the network name", app, len(app))
 		}
 	}

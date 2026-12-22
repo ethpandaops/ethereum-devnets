@@ -71,8 +71,8 @@ func withBuilder(valid, line string) string {
 	return strings.Replace(valid, "nodes:\n", "nodes:\n  "+line+"\n", 1)
 }
 
-// services-<name>-<tool> is the tool's ArgoCD app and Helm release name, so it
-// must fit Helm's 53 characters: 9 + 29 + 15 fits, one more doesn't.
+// general-<name>-<tool> is the tool's ArgoCD app and Helm release name, so it
+// must fit Helm's 53 characters: 8 + 30 + 15 fits, one more doesn't.
 func TestArgoAppName(t *testing.T) {
 	d, err := LoadDefaults()
 	if err != nil {
@@ -86,8 +86,8 @@ nodes:
 tooling: [authenticatoor]
 `
 	for name, wantErr := range map[string]bool{
-		"abcdefghijklmnopqrs-devnet-01":  false,
-		"abcdefghijklmnopqrst-devnet-01": true,
+		"abcdefghijklmnopqrst-devnet-01":  false,
+		"abcdefghijklmnopqrstu-devnet-01": true,
 	} {
 		_, err := Load("x/network.yaml", []byte("name: "+name+network), d)
 		if got := err != nil && strings.Contains(err.Error(), "over Helm's 53"); got != wantErr {

@@ -2,7 +2,7 @@
 # devnetctl render adds the ingress host, the store path <network>/tracoor,
 # where the network's genesis config sits in this repo (shown in the UI's
 # setup commands), the latest fork for zcli, and an agent per node. The
-# Postgres and R2 credentials are shared ones from core ArgoCD's
+# Postgres and R2 credentials are shared ones from mgmt ArgoCD's
 # devnets.enc.yaml.
 tracoor-single:
   fullnameOverride: tracoor

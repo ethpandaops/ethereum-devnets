@@ -2,7 +2,7 @@
 # devnetctl render adds the ingress host, the store prefix <network>/forky,
 # the network's genesis time and slot timing from its genesis config, and
 # every node's beacon endpoint as a source. The Postgres and R2 credentials
-# are shared ones from core ArgoCD's devnets.enc.yaml.
+# are shared ones from mgmt ArgoCD's devnets.enc.yaml.
 forky:
   fullnameOverride: forky
   replicas: 1
