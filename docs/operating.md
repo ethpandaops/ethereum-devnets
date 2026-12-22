@@ -393,6 +393,6 @@ first.
   [admins.md](admins.md#secrets-access).
 - **A tool is missing in ArgoCD.** Check it is in `tooling:` and that
   `kubernetes/<tool>/` was rendered and merged. App names are
-  `services-<network>-<tool>`.
+  `general-<network>-<tool>`.
 - **A node was never created.** `up` creates only what `network.yaml` lists
   after render; check `config/hosts.yaml`.

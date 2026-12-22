@@ -52,7 +52,7 @@ type ToolingInput struct {
 // Tooling renders the network's Kubernetes charts: config, always, and each
 // tool network.yaml lists. It returns files keyed by <tool>/<path>. Secret
 // values appear only as argocd-vault-plugin <path:...> references, which
-// core ArgoCD fills in from the network's kubernetes.sops.yaml or its own
+// mgmt's ArgoCD fills in from the network's kubernetes.sops.yaml or its own
 // devnets.enc.yaml; nothing here reads a secret.
 func Tooling(defaults fs.FS, n *spec.Network, in ToolingInput) (map[string][]byte, error) {
 	sub := n.Name + "." + Domain

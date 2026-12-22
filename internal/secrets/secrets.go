@@ -53,7 +53,7 @@ var sharedFiles = []struct {
 	keys         []string
 }{
 	{"ingress.sops.yaml", "platform", IngressSecrets},
-	{"kubernetes.sops.yaml", "core ArgoCD", KubernetesSecrets},
+	{"kubernetes.sops.yaml", "mgmt ArgoCD", KubernetesSecrets},
 }
 
 // LoadNetwork decrypts the network's secrets.sops.yaml in dir and, when they

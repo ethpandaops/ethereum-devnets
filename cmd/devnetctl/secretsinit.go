@@ -35,7 +35,7 @@ import (
 // which platform also reads to create the network's ingress users.
 // kubernetes.sops.yaml gets the nodes' shared nginx login and the private
 // keys of the premined accounts spamoor and assertoor spend, derived from the
-// genesis mnemonic; core ArgoCD's devnet plugin reads it for the tooling.
+// genesis mnemonic; mgmt ArgoCD's devnet plugin reads it for the tooling.
 //
 // shared holds the credentials to copy, such as another network's
 // decrypted SOPS files, and from names where they came from; both are empty

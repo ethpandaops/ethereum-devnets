@@ -1,7 +1,7 @@
 # Shared values for every network's dora, from glamsterdam-devnet-8's. devnetctl
 # render adds what depends on the network: its name, hosts, URLs and the beacon
-# and RPC endpoints of every node. <path:...> values are filled in by core
-# ArgoCD's devnet plugin from services-cluster/secrets/devnets.enc.yaml.
+# and RPC endpoints of every node. <path:...> values are filled in by mgmt
+# ArgoCD's devnet plugin from ethPandaOps general-cluster/secrets/devnets.enc.yaml.
 dora:
   fullnameOverride: dora
   image:
