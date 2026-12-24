@@ -80,15 +80,29 @@ type Genesis struct {
 	// from the Gloas epoch.
 	GasLimitSchedule []GasLimitEntry `yaml:"gas_limit_schedule"`
 	BalanceTiers     string          `yaml:"balance_tiers"`
-	ChainID          uint64          `yaml:"chain_id"`
-	PQ               *PQ             `yaml:"pq"`
+	// AttesterSlashingsDisabledEpoch is EIP-8560's
+	// ATTESTER_SLASHINGS_DISABLED_EPOCH; nil means the generator's default.
+	AttesterSlashingsDisabledEpoch *int   `yaml:"attester_slashings_disabled_epoch"`
+	ChainID                        uint64 `yaml:"chain_id"`
+	PQ                             *PQ    `yaml:"pq"`
 	// PQKeys names a precomputed leanXMSS key set in the PQ keys bucket by
 	// its path without extension, <prefix>/<fingerprint>-<chain_id>-validator.
 	// Validators then use its keys instead of BLS keys from the mnemonic.
 	PQKeys string `yaml:"pq_keys"`
 }
 
-// PQ holds the ranges a pq network's leanXMSS and VRF keys are built over.
+// PQFork is the fork that gives validators leanXMSS keys: izar, or pq on
+// networks from before Izar. ok is false on a network without either.
+func (g Genesis) PQFork() (name string, epoch int, ok bool) {
+	for _, name := range []string{"izar", "pq"} {
+		if e, ok := g.Forks[name]; ok {
+			return name, e, true
+		}
+	}
+	return "", 0, false
+}
+
+// PQ holds the ranges a network's leanXMSS and VRF keys are built over.
 type PQ struct {
 	XMSSLeaves string `yaml:"xmss_leaves"`
 	VRFSlots   string `yaml:"vrf_slots"`
@@ -314,8 +328,8 @@ func (n *Network) checkPQ(add func(string, ...any)) {
 	case n.Genesis.ChainID != chain:
 		add("genesis.pq_keys: the key set is for chain %d; set genesis.chain_id: %d", chain, chain)
 	}
-	if e, ok := n.Genesis.Forks["pq"]; !ok || e != 0 {
-		add("genesis.pq_keys: validators have only post-quantum keys, so the pq fork must be at genesis (forks.pq: 0)")
+	if _, e, ok := n.Genesis.PQFork(); !ok || e != 0 {
+		add("genesis.pq_keys: validators have only post-quantum keys, so the izar fork must be at genesis (forks.izar: 0)")
 	}
 	for _, nn := range n.NodeList() {
 		switch {
@@ -365,11 +379,15 @@ func (n *Network) check(path string, d *Defaults) []string {
 	if (n.NodeDefaults.Regions != nil || n.NodeDefaults.Size != "") && n.NodeDefaults.Cloud == "" {
 		add("node_defaults: regions and size are per cloud; set node_defaults.cloud")
 	}
-	if _, ok := n.Genesis.Forks["pq"]; ok && n.Genesis.PQ == nil {
-		add("genesis.pq: a network with the pq fork needs xmss_leaves and vrf_slots")
+	pqFork, _, hasPQ := n.Genesis.PQFork()
+	if _, ok := n.Genesis.Forks["pq"]; ok && pqFork == "izar" {
+		add("genesis.forks: izar replaces pq; set only one of them")
 	}
-	if _, ok := n.Genesis.Forks["pq"]; !ok && n.Genesis.PQ != nil {
-		add("genesis.pq: set only with the pq fork in genesis.forks")
+	if hasPQ && n.Genesis.PQ == nil {
+		add("genesis.pq: a network with the %s fork needs xmss_leaves and vrf_slots", pqFork)
+	}
+	if !hasPQ && n.Genesis.PQ != nil {
+		add("genesis.pq: set only with the izar or pq fork in genesis.forks")
 	}
 	checkRegions("node_defaults", n.NodeDefaults.Cloud, n.NodeDefaults.Regions)
 	checkRegions("bootnodes", n.Bootnodes.Cloud, n.Bootnodes.Regions)

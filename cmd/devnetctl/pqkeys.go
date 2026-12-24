@@ -31,7 +31,7 @@ func openPQKeys(ctx context.Context, n *spec.Network, mnemonic string) (*pqkeys.
 	if err != nil {
 		return nil, err
 	}
-	set, err := pqkeys.Open(ctx, c, n.Genesis.PQKeys)
+	set, err := pqkeys.Open(ctx, c, n.Genesis.PQKeys, leanVM(n, ""))
 	if err != nil {
 		return nil, err
 	}
@@ -41,6 +41,20 @@ func openPQKeys(ctx context.Context, n *spec.Network, mnemonic string) (*pqkeys.
 		return nil, fmt.Errorf("genesis.pq must be {xmss_leaves: %q, vrf_slots: %q}, the ranges of %s", set.XMSSLeaves, set.VRFSlots, n.Genesis.PQKeys)
 	}
 	return set, nil
+}
+
+// leanVM is the leanVM release whose keys the client cl loads on n, or with
+// no client the genesis generator. Izar's clients load 0.25 or 0.26 keys,
+// which are the same, but ethlambda takes only sets named 0.26 and
+// Lighthouse and the generator only 0.25.
+func leanVM(n *spec.Network, cl string) string {
+	switch fork, _, _ := n.Genesis.PQFork(); {
+	case fork != "izar":
+		return pqkeys.LeanVM024
+	case cl == "ethlambda":
+		return pqkeys.LeanVM026
+	}
+	return pqkeys.LeanVM025
 }
 
 func pqBucket() (*s3.Client, error) {
