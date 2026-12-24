@@ -379,12 +379,16 @@ func (n *Network) check(path string, d *Defaults) []string {
 	if (n.NodeDefaults.Regions != nil || n.NodeDefaults.Size != "") && n.NodeDefaults.Cloud == "" {
 		add("node_defaults: regions and size are per cloud; set node_defaults.cloud")
 	}
-	pqFork, _, hasPQ := n.Genesis.PQFork()
+	pqFork, pqEpoch, hasPQ := n.Genesis.PQFork()
 	if _, ok := n.Genesis.Forks["pq"]; ok && pqFork == "izar" {
 		add("genesis.forks: izar replaces pq; set only one of them")
 	}
 	if hasPQ && n.Genesis.PQ == nil {
 		add("genesis.pq: a network with the %s fork needs xmss_leaves and vrf_slots", pqFork)
+	}
+	// Genesis gives validators leanXMSS keys then, and keygen makes only BLS ones.
+	if hasPQ && pqEpoch == 0 && n.Genesis.PQKeys == "" {
+		add("genesis.pq_keys: a network with the %s fork at genesis needs a key set", pqFork)
 	}
 	if !hasPQ && n.Genesis.PQ != nil {
 		add("genesis.pq: set only with the izar or pq fork in genesis.forks")

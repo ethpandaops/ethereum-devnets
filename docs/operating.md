@@ -97,11 +97,11 @@ genesis:
   pq_keys: orb-708091751/a7e8b3b74ee07fec-708091751-validator
   pq: {xmss_leaves: "0:1048575", vrf_slots: "0:1048575"}
 images:
-  ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:spec-v1.7.3
+  ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:master
 ```
 
-Izar needs a generator image that knows it, as above; older ones build a
-genesis without it and with BLS keys, and report no error. A network from
+Izar needs a generator newer than 6.2.15, as above until there is a release;
+older ones build a genesis without it and with BLS keys, and report no error. A network from
 before Izar has `pq: 0` instead, with a generator of its time.
 
 Izar's clients load leanVM 0.25 or 0.26 keys, and a pq network's 0.24 ones.
