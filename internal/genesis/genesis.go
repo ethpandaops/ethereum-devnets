@@ -56,7 +56,7 @@ func Derive(n *spec.Network) Params {
 // Forks in activation order, with their fork version prefixes.
 var Forks = []struct{ Name, Prefix string }{
 	{"altair", "20"}, {"bellatrix", "30"}, {"capella", "40"}, {"deneb", "50"},
-	{"electra", "60"}, {"fulu", "70"}, {"gloas", "80"}, {"heze", "90"}, {"pq", "ef"},
+	{"electra", "60"}, {"fulu", "70"}, {"gloas", "80"}, {"heze", "90"}, {"pq", "ef"}, {"izar", "a0"},
 }
 
 const farFuture = "18446744073709551615"
@@ -65,6 +65,11 @@ const farFuture = "18446744073709551615"
 // when Gloas is at genesis, and of the schedule from the Gloas epoch. Without
 // a schedule, clients vote for their own 60M default.
 const gloasGasLimit = 200000000
+
+// blobRetentionEpochs is how long beacon nodes keep blobs and data columns,
+// about 27 hours. The generator's default of 4096 epochs, 18 days, fills the
+// disks of small nodes within days.
+const blobRetentionEpochs = "256"
 
 // gasLimitSchedule is the EIP-8261 GAS_LIMIT_SCHEDULE as the generator's
 // JSON, empty for a network without Gloas.
@@ -93,7 +98,8 @@ func gasLimitSchedule(set []spec.GasLimitEntry, gloas string) (string, error) {
 
 // ForkEpochs fills in the epochs network.yaml leaves out: forks before the
 // last scheduled one activate at genesis, forks after it stay far in the
-// future. Epochs must not decrease.
+// future. Epochs must not decrease. A later fork never implies pq, the fork
+// that Izar replaced.
 func ForkEpochs(set map[string]int) ([]string, error) {
 	last := -1
 	for i, f := range Forks {
@@ -112,7 +118,7 @@ func ForkEpochs(set map[string]int) ([]string, error) {
 			}
 			prev = e
 			out[i] = strconv.Itoa(e)
-		case i < last:
+		case i < last && f.Name != "pq":
 			out[i] = strconv.Itoa(prev)
 		default:
 			out[i] = farFuture
@@ -160,6 +166,11 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 	if schedule != "" {
 		w("GAS_LIMIT_SCHEDULE", schedule)
 	}
+	if e := n.Genesis.AttesterSlashingsDisabledEpoch; e != nil {
+		w("ATTESTER_SLASHINGS_DISABLED_EPOCH", strconv.Itoa(*e))
+	}
+	w("MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS", blobRetentionEpochs)
+	w("MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS", blobRetentionEpochs)
 	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
 	w("GENESIS_DELAY", "60")
 	w("WITHDRAWAL_TYPE", "0x02")

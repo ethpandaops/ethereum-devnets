@@ -31,7 +31,7 @@ func openPQKeys(ctx context.Context, n *spec.Network, mnemonic string) (*pqkeys.
 	if err != nil {
 		return nil, err
 	}
-	set, err := pqkeys.Open(ctx, c, n.Genesis.PQKeys)
+	set, err := pqkeys.Open(ctx, c, n.Genesis.PQKeys, leanVM(n))
 	if err != nil {
 		return nil, err
 	}
@@ -41,6 +41,16 @@ func openPQKeys(ctx context.Context, n *spec.Network, mnemonic string) (*pqkeys.
 		return nil, fmt.Errorf("genesis.pq must be {xmss_leaves: %q, vrf_slots: %q}, the ranges of %s", set.XMSSLeaves, set.VRFSlots, n.Genesis.PQKeys)
 	}
 	return set, nil
+}
+
+// leanVM is the release whose keys n's clients and genesis generator load.
+// 0.25 swapped the two halves of a public key, so a set of the other
+// release gives validators keys their clients can't sign for.
+func leanVM(n *spec.Network) string {
+	if fork, _, _ := n.Genesis.PQFork(); fork == "izar" {
+		return "0.25"
+	}
+	return "0.24"
 }
 
 func pqBucket() (*s3.Client, error) {

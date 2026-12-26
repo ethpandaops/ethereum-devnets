@@ -18,10 +18,15 @@ func TestForkEpochs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// altair bellatrix capella deneb electra fulu gloas heze pq
-	want := []string{"0", "0", "0", "0", "5", "5", "10", farFuture, farFuture}
+	// altair bellatrix capella deneb electra fulu gloas heze pq izar
+	want := []string{"0", "0", "0", "0", "5", "5", "10", farFuture, farFuture, farFuture}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+	// Izar implies every fork before it but pq, which it replaced.
+	want = []string{"0", "0", "0", "0", "0", "0", "0", "0", farFuture, "3"}
+	if got, err = ForkEpochs(map[string]int{"heze": 0, "izar": 3}); err != nil || !slices.Equal(got, want) {
+		t.Errorf("got %v, %v, want %v", got, err, want)
 	}
 	if _, err := ForkEpochs(map[string]int{"electra": 5, "fulu": 2}); err == nil {
 		t.Error("fulu before electra: want an error")

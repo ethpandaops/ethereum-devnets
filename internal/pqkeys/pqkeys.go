@@ -43,9 +43,6 @@ import (
 // all contain -devnet- or a similar part, so no network can take it.
 const Prefix = "pq-keys/"
 
-// LeanVM is the release whose keys the clients and genesis generator load.
-const LeanVM = "0.24"
-
 const (
 	binRecord   = 80 // leanXMSS public key, then VRF root
 	pubkeySize  = 40
@@ -78,8 +75,8 @@ type Set struct {
 }
 
 // Open checks that the key set name, under Prefix in c's bucket, is complete
-// and of LeanVM, and reads its sizes.
-func Open(ctx context.Context, c *s3.Client, name string) (*Set, error) {
+// and of the release leanVM, and reads its sizes.
+func Open(ctx context.Context, c *s3.Client, name, leanVM string) (*Set, error) {
 	base := Prefix + name
 	objs, err := c.List(ctx, base)
 	if err != nil {
@@ -106,8 +103,8 @@ func Open(ctx context.Context, c *s3.Client, name string) (*Set, error) {
 	if err := json.Unmarshal(s.Params, &p); err != nil {
 		return nil, fmt.Errorf("%s.json: %w", base, err)
 	}
-	if p.LeanVM != LeanVM {
-		return nil, fmt.Errorf("%s.json: keys of leanVM %q, clients load %s", base, p.LeanVM, LeanVM)
+	if p.LeanVM != leanVM {
+		return nil, fmt.Errorf("%s.json: keys of leanVM %q, the network's clients load %s", base, p.LeanVM, leanVM)
 	}
 	first, last, ok := strings.Cut(p.XMSSLeaves, ":")
 	f, err1 := strconv.ParseUint(first, 10, 32)

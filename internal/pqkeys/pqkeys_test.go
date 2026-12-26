@@ -61,7 +61,7 @@ func bucket(t *testing.T, objects map[string][]byte) *Set {
 	}))
 	t.Cleanup(srv.Close)
 	c := &s3.Client{Endpoint: srv.URL, Bucket: "networks", Region: "auto", AccessKey: "a", SecretKey: "s"}
-	s, err := Open(context.Background(), c, name)
+	s, err := Open(context.Background(), c, name, "0.24")
 	if err != nil {
 		t.Fatal(err)
 	}

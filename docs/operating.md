@@ -89,6 +89,8 @@ its own mnemonic, seeds and passwords. Validator ranges are copied from the
 source when the validator count is the same, and split evenly over its nodes
 when it differs; edit them freely before genesis.
 
+Beacon nodes keep blobs for 256 epochs, about 27 hours, on every new network.
+
 ## Run a network on a post-quantum key set
 
 A post-quantum network's validators sign with leanXMSS keys that
@@ -97,15 +99,27 @@ ID. A set lives in the networks bucket under `pq-keys/<name>`: its `.json`,
 `.bin`, `.xmss` and `.vrf` as `pq-keys` wrote them, which hold no secret,
 and its keystore archive only as `-keystores.tar.gz.age`, encrypted to every
 `age1pq1` recipient in `.sops.yaml`, because every node can read that
-bucket. Name the set in `network.yaml` with its chain ID and the pq fork at
+bucket. Name the set in `network.yaml` with its chain ID and the izar fork at
 genesis:
 
 ```yaml
 genesis:
-  forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, pq: 0}
+  forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, izar: 0}
   chain_id: 708091751
-  pq_keys: orb-708091751/a7e8b3b74ee07fec-708091751-validator
+  pq_keys: orb-708091751-leanvm-0.25/a7e8b3b74ee07fec-708091751-validator
+  pq: {xmss_leaves: "0:1048575", vrf_slots: "0:1048575"}
+images:
+  ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:master
 ```
+
+Izar needs a generator newer than 6.2.15, as above until there is a release;
+older ones build a genesis without it and with BLS keys, and report no error. A network from
+before Izar has `pq: 0` instead, with a generator of its time.
+
+An izar network needs a leanVM 0.25 set and a pq network a 0.24 one;
+`devnetctl` refuses the other. `orb-708091751-leanvm-0.25/` holds the keys of
+the 0.24 set `orb-708091751/`, converted to 0.25: the same mnemonic and
+leaves, with the two halves of each public key swapped.
 
 Before `up`, set `secret_genesis_mnemonic` to the set's mnemonic, whose
 fingerprint is the set's first 16 hex characters, and check it:
@@ -135,6 +149,12 @@ are set up for it, from the `devnet_pq_*` variables in `ansible/group_vars/all/a
 override of a client's validator flags replaces those too. Builders aren't
 supported yet. Networks that share a key set share its chain ID, so only one
 of them may run at a time.
+
+A leanXMSS leaf must sign only once. Validators that signed on an earlier
+network with the set, or with the one it was converted from, start again at
+its first leaf, unless their clients are told a later one, such as with
+ethlambda's `--pq-first-unused-leaf` or Lighthouse's
+`--xmss-leaf-counter-start`.
 
 ## Take a network down
 
