@@ -69,8 +69,11 @@ jobs:
           rc=0
           go run ./cmd/devnetctl render -check > "$RUNNER_TEMP/render.txt" || rc=$?
           sed -n 's/^\(.*SSH keys drifted upstream.*\)$/::notice::\1/p' "$RUNNER_TEMP/render.txt"
-          git checkout -q -- networks
-          git clean -qfd -- networks
+          # No network is left after the last one is taken down.
+          if [ -d networks ]; then
+            git checkout -q -- networks
+            git clean -qfd -- networks
+          fi
           exit "$rc"
       # What merging does to each network, for review: servers added,
       # replaced or removed, validators, images, tooling. It fails on
@@ -123,7 +126,7 @@ jobs:
           curl -fsSL --retry 5 -o "$d/sums" "$base/tofu_${TOFU_VERSION}_SHA256SUMS"
           (cd "$d" && grep " $tgz\$" sums | sha256sum -c -)
           tar -xzf "$d/$tgz" -C "$d" tofu
-          "$d/tofu" fmt -check -recursive -diff infra networks
+          "$d/tofu" fmt -check -recursive -diff infra $(ls -d networks 2>/dev/null)
           export TF_PLUGIN_CACHE_DIR="$d/plugins"
           for dir in networks/*/*/infra; do
             ls "$dir"/*.tf >/dev/null 2>&1 || continue

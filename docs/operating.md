@@ -79,6 +79,16 @@ its own mnemonic, seeds and passwords. Validator ranges are copied from the
 source when the validator count is the same, and split evenly over its nodes
 when it differs; edit them freely before genesis.
 
+The archive has no secrets, so `new` can't copy an archived network. When
+`networks/` is empty, bring the last one back from git for `new` to read, and
+delete it before you commit:
+
+```bash
+git restore --source <commit before its archive> -- networks/<family>/<name>
+devnetctl new                         # answer n to "Run devnetctl up now?"
+rm -r networks/<family>/<name>
+```
+
 ## Run a network on a post-quantum key set
 
 A post-quantum network's validators sign with leanXMSS keys that
