@@ -42,7 +42,9 @@ func parseNetworkArgs(fs *flag.FlagSet, args []string, many bool) (paths, rest [
 	switch {
 	case len(networks) == 0 && many:
 		paths, err = filepath.Glob(filepath.Join("networks", "*", "*", "network.yaml"))
-		if err == nil && len(paths) == 0 {
+		// networks/ is empty between taking the last network down and creating
+		// the next one.
+		if err == nil && len(paths) == 0 && !exists(".sops.yaml") {
 			err = errors.New("no networks/*/*/network.yaml; run devnetctl from the repository root")
 		}
 		return paths, rest, err
