@@ -79,6 +79,8 @@ its own mnemonic, seeds and passwords. Validator ranges are copied from the
 source when the validator count is the same, and split evenly over its nodes
 when it differs; edit them freely before genesis.
 
+Beacon nodes keep blobs for 256 epochs, about 27 hours, on every new network.
+
 ## Run a network on a post-quantum key set
 
 A post-quantum network's validators sign with leanXMSS keys that

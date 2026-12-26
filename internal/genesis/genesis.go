@@ -66,6 +66,11 @@ const farFuture = "18446744073709551615"
 // a schedule, clients vote for their own 60M default.
 const gloasGasLimit = 200000000
 
+// blobRetentionEpochs is how long beacon nodes keep blobs and data columns,
+// about 27 hours. The generator's default of 4096 epochs, 18 days, fills the
+// disks of small nodes within days.
+const blobRetentionEpochs = "256"
+
 // gasLimitSchedule is the EIP-8261 GAS_LIMIT_SCHEDULE as the generator's
 // JSON, empty for a network without Gloas.
 func gasLimitSchedule(set []spec.GasLimitEntry, gloas string) (string, error) {
@@ -164,6 +169,8 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 	if e := n.Genesis.AttesterSlashingsDisabledEpoch; e != nil {
 		w("ATTESTER_SLASHINGS_DISABLED_EPOCH", strconv.Itoa(*e))
 	}
+	w("MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS", blobRetentionEpochs)
+	w("MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS", blobRetentionEpochs)
 	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
 	w("GENESIS_DELAY", "60")
 	w("WITHDRAWAL_TYPE", "0x02")
