@@ -40,7 +40,7 @@ var team, _ = age.GenerateHybridIdentity()
 
 // bucket serves a key set of 4 accounts with record sizes no real set has,
 // so the sizes must come from the files, and offsets that differ per file.
-func bucket(t *testing.T, objects map[string][]byte, leanVM string) *Set {
+func bucket(t *testing.T, objects map[string][]byte) *Set {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("list-type") == "2" {
 			fmt.Fprint(w, "<ListBucketResult>")
@@ -61,7 +61,7 @@ func bucket(t *testing.T, objects map[string][]byte, leanVM string) *Set {
 	}))
 	t.Cleanup(srv.Close)
 	c := &s3.Client{Endpoint: srv.URL, Bucket: "networks", Region: "auto", AccessKey: "a", SecretKey: "s"}
-	s, err := Open(context.Background(), c, name, leanVM)
+	s, err := Open(context.Background(), c, name, "0.24")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func keySet(t *testing.T) map[string][]byte {
 		tw.Write([]byte(body))
 	}
 	for i := range 4 {
-		pub := append(bytes.Repeat([]byte{byte(0x10 + i)}, 20), bytes.Repeat([]byte{byte(0x40 + i)}, 20)...)
+		pub := bytes.Repeat([]byte{byte(0x10 + i)}, 40)
 		root := bytes.Repeat([]byte{byte(0x80 + i)}, 40)
 		bin = append(append(bin, pub...), root...)
 		x := make([]byte, xmssRec)
@@ -111,11 +111,11 @@ func keySet(t *testing.T) map[string][]byte {
 
 func TestCaches(t *testing.T) {
 	objs := keySet(t)
-	s := bucket(t, objs, LeanVM024)
+	s := bucket(t, objs)
 	if s.Accounts != 4 || s.XMSSRecord != xmssRec || s.VRFRecord != vrfRec {
 		t.Fatalf("Open: %d accounts, records %d and %d", s.Accounts, s.XMSSRecord, s.VRFRecord)
 	}
-	got, err := s.Caches(context.Background(), []spec.Range{{Start: 1, End: 3}}, LeanVM024)
+	got, err := s.Caches(context.Background(), []spec.Range{{Start: 1, End: 3}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,27 +127,27 @@ func TestCaches(t *testing.T) {
 	if !bytes.Equal(got[name+".json@0"], objs[base+".json"]) || !bytes.Equal(got[name+".bin@80"], objs[base+".bin"][80:240]) {
 		t.Error("Caches(1-3) lacks the parameters, or validators 1 and 2's public keys at their offset")
 	}
-	if _, err := s.Caches(context.Background(), []spec.Range{{Start: 3, End: 5}}, LeanVM024); err == nil {
+	if _, err := s.Caches(context.Background(), []spec.Range{{Start: 3, End: 5}}); err == nil {
 		t.Error("cut records past the key set")
 	}
 	// A VRF record that doesn't start with the validator's root is another
 	// key's: the client would fail to load it, or sign with the wrong key.
 	objs[base+".vrf"][2*vrfRec] ^= 1
-	if _, err := s.Caches(context.Background(), []spec.Range{{Start: 1, End: 3}}, LeanVM024); err == nil || !strings.Contains(err.Error(), "validator 2") {
+	if _, err := s.Caches(context.Background(), []spec.Range{{Start: 1, End: 3}}); err == nil || !strings.Contains(err.Error(), "validator 2") {
 		t.Errorf("Caches with a wrong VRF record: %v", err)
 	}
 }
 
 func TestKeystores(t *testing.T) {
 	objs := keySet(t)
-	s := bucket(t, objs, LeanVM024)
+	s := bucket(t, objs)
 	ids := []age.Identity{team}
 	ks, err := s.Keystores(context.Background(), 3, 7, ids)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i, k := range ks {
-		if k.Pubkey != "0x"+strings.Repeat(fmt.Sprintf("%02x", 0x10+i), 20)+strings.Repeat(fmt.Sprintf("%02x", 0x40+i), 20) || k.Password != fmt.Sprintf("password-%d", i) {
+		if k.Pubkey != "0x"+strings.Repeat(fmt.Sprintf("%02x", 0x10+i), 40) || k.Password != fmt.Sprintf("password-%d", i) {
 			t.Errorf("validator %d: %s with password %q", i, k.Pubkey, k.Password)
 		}
 	}
@@ -165,42 +165,5 @@ func TestKeystores(t *testing.T) {
 	objs[base+".bin"][80] ^= 1
 	if _, err := s.Keystores(context.Background(), 3, 7, ids); err == nil || !strings.Contains(err.Error(), "validator 1") {
 		t.Errorf("Keystores with a wrong public key: %v", err)
-	}
-}
-
-// A 0.24 set opened as 0.25 has the halves of its public keys swapped
-// everywhere they appear, and nothing else changed: a missed place would
-// give a validator a key that genesis doesn't have.
-func TestOpenAsNewerLeanVM(t *testing.T) {
-	objs := keySet(t)
-	s := bucket(t, objs, LeanVM025)
-	got, err := s.Caches(context.Background(), []spec.Range{{Start: 1, End: 3}}, LeanVM026)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const file = "0011223344556677-7-validator"
-	bin := got[file+".bin@80"]
-	old := objs[base+".bin"][80:240]
-	for i := range 2 {
-		rec, was := bin[i*80:][:80], old[i*80:][:80]
-		if !bytes.Equal(rec[:20], was[20:40]) || !bytes.Equal(rec[20:40], was[:20]) || !bytes.Equal(rec[40:], was[40:]) {
-			t.Errorf("validator %d's record is %x, was %x", i+1, rec, was)
-		}
-	}
-	if want := `{"leanvm":"0.26","vrf_slots":"0:4095","xmss_leaves":"0:1023"}`; string(got[file+".json@0"]) != want {
-		t.Errorf("parameters are %s, want %s", got[file+".json@0"], want)
-	}
-	if want := `{"leanvm":"0.25","vrf_slots":"0:4095","xmss_leaves":"0:1023"}`; string(s.Params) != want {
-		t.Errorf("the generator's parameters are %s, want %s", s.Params, want)
-	}
-	ks, err := s.Keystores(context.Background(), 3, 7, []age.Identity{team})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i, k := range ks {
-		pk := strings.Repeat(fmt.Sprintf("%02x", 0x40+i), 20) + strings.Repeat(fmt.Sprintf("%02x", 0x10+i), 20)
-		if k.Pubkey != "0x"+pk || !strings.Contains(string(k.Keystore), `"pubkey":"`+pk+`"`) || k.Password != fmt.Sprintf("password-%d", i) {
-			t.Errorf("validator %d: %s with password %q and keystore %s", i, k.Pubkey, k.Password, k.Keystore)
-		}
 	}
 }

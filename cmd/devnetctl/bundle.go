@@ -118,11 +118,9 @@ func runBundle(n *spec.Network, d *spec.Defaults, path, dir string, o bundleOpts
 		if err != nil {
 			return err
 		}
-		pq = &pqCaches{
-			base:   n.Genesis.PQKeys,
-			leanVM: func(cl string) string { return leanVM(n, cl) },
-			open:   func() (*pqkeys.Set, error) { return openPQKeys(context.Background(), n, m[0]) },
-		}
+		pq = &pqCaches{base: n.Genesis.PQKeys, open: func() (*pqkeys.Set, error) {
+			return openPQKeys(context.Background(), n, m[0])
+		}}
 	}
 	published := publishedValidators(o.out, n.Name, sign.PublicKey(key))
 	nodeSecrets := map[string][]byte{}
@@ -280,13 +278,12 @@ func publishedValidators(out, network, publicKey string) map[string]string {
 // only when a validators file has to be built, so a deploy that reuses every
 // node's file needs no PQ keys token.
 type pqCaches struct {
-	base   string
-	leanVM func(cl string) string // the release a client's records are named for
-	open   func() (*pqkeys.Set, error)
-	set    *pqkeys.Set
+	base string
+	open func() (*pqkeys.Set, error)
+	set  *pqkeys.Set
 }
 
-func (p *pqCaches) get(ranges []spec.Range, cl string) (map[string][]byte, error) {
+func (p *pqCaches) get(ranges []spec.Range) (map[string][]byte, error) {
 	if p.set == nil {
 		set, err := p.open()
 		if err != nil {
@@ -294,7 +291,7 @@ func (p *pqCaches) get(ranges []spec.Range, cl string) (map[string][]byte, error
 		}
 		p.set = set
 	}
-	return p.set.Caches(context.Background(), ranges, p.leanVM(cl))
+	return p.set.Caches(context.Background(), ranges)
 }
 
 // validatorsFile writes the node's validator keys, laid out for its client
@@ -317,10 +314,6 @@ func validatorsFile(out, network string, h render.Host, agePub string, all []key
 	fmt.Fprintf(id, "validators-v1\n%s\n%s\n%s\n", agePub, h.CL, h.Keyrange)
 	if pq != nil {
 		fmt.Fprintf(id, "pq %s\n", pq.base)
-		// Files of 0.24 networks were named before there were others.
-		if v := pq.leanVM(h.CL); v != pqkeys.LeanVM024 {
-			fmt.Fprintf(id, "leanvm %s\n", v)
-		}
 	}
 	for _, k := range sel {
 		fmt.Fprintln(id, k.Pubkey)
@@ -335,7 +328,7 @@ func validatorsFile(out, network string, h render.Host, agePub string, all []key
 		return bundle.File{}, err
 	}
 	if pq != nil {
-		caches, err := pq.get(h.Validators, h.CL)
+		caches, err := pq.get(h.Validators)
 		if err != nil {
 			return bundle.File{}, err
 		}

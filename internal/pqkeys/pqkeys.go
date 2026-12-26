@@ -29,7 +29,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -43,15 +42,6 @@ import (
 // Prefix is where key sets live in the networks bucket. Network prefixes
 // all contain -devnet- or a similar part, so no network can take it.
 const Prefix = "pq-keys/"
-
-// leanVM releases by their name in a set's .json. 0.25 swapped the two halves
-// of a leanXMSS public key, and 0.26 kept that; everything else of a key,
-// its tree cache and VRF records included, is the same in all three.
-const (
-	LeanVM024 = "0.24"
-	LeanVM025 = "0.25"
-	LeanVM026 = "0.26"
-)
 
 const (
 	binRecord   = 80 // leanXMSS public key, then VRF root
@@ -72,12 +62,9 @@ func Fingerprint(seed []byte) string {
 type Set struct {
 	c    *s3.Client
 	Base string
-	// Params is <base>.json, naming the release Open was asked for. The
-	// genesis generator also reads it next to the .bin.
+	// Params is <base>.json as it is in the bucket, which the genesis
+	// generator also reads next to the .bin.
 	Params []byte
-	// swap is whether the bucket's public keys have their halves the other
-	// way around than the release Open was asked for.
-	swap bool
 	// XMSSLeaves and VRFSlots are the ranges from Params, as genesis.pq
 	// must name them.
 	XMSSLeaves, VRFSlots string
@@ -87,10 +74,8 @@ type Set struct {
 	XMSSRecord, VRFRecord int64
 }
 
-// Open checks that the key set name, under Prefix in c's bucket, is complete,
-// and reads its sizes. Its keys come out in the format of the release leanVM:
-// a 0.24 set also serves as a 0.25 one, so a network on Izar can reuse the
-// keys of one from before it.
+// Open checks that the key set name, under Prefix in c's bucket, is complete
+// and of the release leanVM, and reads its sizes.
 func Open(ctx context.Context, c *s3.Client, name, leanVM string) (*Set, error) {
 	base := Prefix + name
 	objs, err := c.List(ctx, base)
@@ -118,14 +103,7 @@ func Open(ctx context.Context, c *s3.Client, name, leanVM string) (*Set, error) 
 	if err := json.Unmarshal(s.Params, &p); err != nil {
 		return nil, fmt.Errorf("%s.json: %w", base, err)
 	}
-	switch {
-	case p.LeanVM == leanVM:
-	case leanVM == LeanVM025 && (p.LeanVM == LeanVM024 || p.LeanVM == LeanVM026):
-		s.swap = p.LeanVM == LeanVM024
-		if s.Params, err = relabel(s.Params, leanVM); err != nil {
-			return nil, fmt.Errorf("%s.json: %w", base, err)
-		}
-	default:
+	if p.LeanVM != leanVM {
 		return nil, fmt.Errorf("%s.json: keys of leanVM %q, the network's clients load %s", base, p.LeanVM, leanVM)
 	}
 	first, last, ok := strings.Cut(p.XMSSLeaves, ":")
@@ -151,26 +129,6 @@ func Open(ctx context.Context, c *s3.Client, name, leanVM string) (*Set, error) 
 	return s, nil
 }
 
-// relabel names the release leanVM in a set's .json, which it leaves as it
-// is when it already does.
-func relabel(params []byte, leanVM string) ([]byte, error) {
-	var m map[string]json.RawMessage
-	if err := json.Unmarshal(params, &m); err != nil {
-		return nil, err
-	}
-	name, _ := json.Marshal(leanVM)
-	if bytes.Equal(m["leanvm"], name) {
-		return params, nil
-	}
-	m["leanvm"] = name
-	return json.Marshal(m)
-}
-
-// swapHalves turns a 0.24 public key into a 0.25 one, and back.
-func swapHalves(pub []byte) []byte {
-	return slices.Concat(pub[pubkeySize/2:pubkeySize], pub[:pubkeySize/2])
-}
-
 func (s *Set) check(r spec.Range) error {
 	if r.Start < 0 || r.Start >= r.End || int64(r.End) > s.Accounts {
 		return fmt.Errorf("validators %s: the key set has %d accounts", r, s.Accounts)
@@ -184,16 +142,7 @@ func (s *Set) Records(ctx context.Context, r spec.Range) ([]byte, error) {
 	if err := s.check(r); err != nil {
 		return nil, err
 	}
-	bin, err := s.c.GetRange(ctx, s.Base+".bin", int64(r.Start)*binRecord, int64(r.Len())*binRecord)
-	if err != nil {
-		return nil, err
-	}
-	if s.swap {
-		for b := range slices.Chunk(bin, binRecord) {
-			copy(b, swapHalves(b))
-		}
-	}
-	return bin, nil
+	return s.c.GetRange(ctx, s.Base+".bin", int64(r.Start)*binRecord, int64(r.Len())*binRecord)
 }
 
 // Caches returns the .json, and the .bin, .xmss and .vrf records of
@@ -201,18 +150,13 @@ func (s *Set) Records(ctx context.Context, r spec.Range) ([]byte, error) {
 // of records sits at in the whole file. Clients index the files by validator, so a node writes them at
 // those offsets into sparse files of the same names. Each record is checked
 // against the key set: a tree cache starts with the range of leaves, and a
-// VRF record with the VRF root in the .bin. The .json names the release
-// leanVM: 0.25 and 0.26 keys are the same, but some clients load only one name.
-func (s *Set) Caches(ctx context.Context, ranges []spec.Range, leanVM string) (map[string][]byte, error) {
+// VRF record with the VRF root in the .bin.
+func (s *Set) Caches(ctx context.Context, ranges []spec.Range) (map[string][]byte, error) {
 	name := s.Base[strings.LastIndex(s.Base, "/")+1:]
-	params, err := relabel(s.Params, leanVM)
-	if err != nil {
-		return nil, err
-	}
 	var head [8]byte
 	binary.LittleEndian.PutUint32(head[:4], s.Leaves[0])
 	binary.LittleEndian.PutUint32(head[4:], s.Leaves[1])
-	out := map[string][]byte{name + ".json@0": params}
+	out := map[string][]byte{name + ".json@0": s.Params}
 	for _, r := range ranges {
 		bin, err := s.Records(ctx, r)
 		if err != nil {
@@ -248,8 +192,7 @@ func (s *Set) Caches(ctx context.Context, ranges []spec.Range, leanVM string) (m
 // passwords, in validator order, from the keystore archive, decrypted with
 // one of ids. Each is checked to be an ERC-8519 leanXMSS keystore at
 // validator i's path on chainID, holding validator i's public key from the
-// .bin. Only a keystore's names for the key, not its encrypted seed, depend
-// on the leanVM release. The archive stays in memory, and errors name validators, never
+// .bin. The archive stays in memory, and errors name validators, never
 // contents.
 func (s *Set) Keystores(ctx context.Context, n int, chainID uint64, ids []age.Identity) ([]keys.Key, error) {
 	if err := s.check(spec.Range{Start: 0, End: n}); err != nil {
@@ -274,7 +217,6 @@ func (s *Set) Keystores(ctx context.Context, n int, chainID uint64, ids []age.Id
 	}
 	root := fmt.Sprintf(keyPathRoot, chainID)
 	out := make([]keys.Key, n)
-	names := make([]string, n) // each key's name in the archive
 	passwords := map[string]string{}
 	tr := tar.NewReader(gz)
 	for {
@@ -318,26 +260,21 @@ func (s *Set) Keystores(ctx context.Context, n int, chainID uint64, ids []age.Id
 			if i >= n {
 				continue
 			}
-			pub := bin[i*binRecord : i*binRecord+pubkeySize]
-			want, stored := hex.EncodeToString(pub), hex.EncodeToString(pub)
-			if s.swap {
-				stored = hex.EncodeToString(swapHalves(pub))
-			}
-			if parts[1] != "0x"+ks.Pubkey || ks.Pubkey != stored {
+			want := hex.EncodeToString(bin[i*binRecord : i*binRecord+pubkeySize])
+			if parts[1] != "0x"+ks.Pubkey || ks.Pubkey != want {
 				return nil, fmt.Errorf("%s: validator %d's keystore isn't for its public key in %s.bin", archive, i, s.Base)
 			}
 			if out[i].Keystore != nil {
 				return nil, fmt.Errorf("%s: validator %d has two keystores", archive, i)
 			}
-			names[i] = parts[1]
-			out[i] = keys.Key{Pubkey: "0x" + want, Keystore: bytes.ReplaceAll(b, []byte(stored), []byte(want))}
+			out[i] = keys.Key{Pubkey: parts[1], Keystore: b}
 		}
 	}
 	for i := range out {
 		if out[i].Keystore == nil {
 			return nil, fmt.Errorf("%s: no keystore for validator %d", archive, i)
 		}
-		pw, ok := passwords[names[i]]
+		pw, ok := passwords[out[i].Pubkey]
 		if !ok || pw == "" {
 			return nil, fmt.Errorf("%s: no password for validator %d", archive, i)
 		}
