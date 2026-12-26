@@ -257,14 +257,14 @@ func TestPruneArchivedWaitsOutGrace(t *testing.T) {
 	add("networks/pilot/devnet-2", longAgo)
 	add("networks-archive/pilot/devnet-3", time.Now().Format(time.RFC3339))
 	for _, k := range []string{"pilot-devnet-1/pointer.json", "pilot-devnet-1/keys/batches/0-1000.age",
-		"pilot-devnet-10/pointer.json", "pilot-devnet-2/pointer.json", "pilot-devnet-3/pointer.json", "pq-keys/set/x"} {
+		"pilot-devnet-10/pointer.json", "pilot-devnet-2/pointer.json", "pilot-devnet-3/pointer.json", "pq-keys/set/x", "bls-keys/g/a7e8b3b74ee07fec/batches/0-1000.age"} {
 		b.put(k, nil, 0)
 	}
 
 	if err := runPruneArchived(context.Background(), c, pruneOpts{grace: 30 * 24 * time.Hour}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"pilot-devnet-10/pointer.json", "pilot-devnet-2/pointer.json", "pilot-devnet-3/pointer.json", "pq-keys/set/x"}
+	want := []string{"bls-keys/g/a7e8b3b74ee07fec/batches/0-1000.age", "pilot-devnet-10/pointer.json", "pilot-devnet-2/pointer.json", "pilot-devnet-3/pointer.json", "pq-keys/set/x"}
 	if got := b.keys(); !slices.Equal(got, want) {
 		t.Fatalf("after prune: %v, want %v", got, want)
 	}

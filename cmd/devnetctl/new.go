@@ -232,6 +232,9 @@ func newSpec(raw []byte, name, from string, validators int, forks map[string]int
 		}
 	}
 	mapSet(g, "forks", fm)
+	// The new network gets a new mnemonic, so the source's key set isn't
+	// its own; name one of the new mnemonic to reuse keys.
+	mapDelete(g, "bls_keys")
 	if dropRanges {
 		mapDelete(root, "unassigned")
 		if nodes := mapValue(root, "nodes"); nodes != nil {

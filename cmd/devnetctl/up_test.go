@@ -30,6 +30,7 @@ name: pilot-devnet-0
 genesis:
   validators: 1000
   forks: { electra: 0, fulu: 0, gloas: 1 }
+  bls_keys: glamsterdam/a7e8b3b74ee07fec
 nodes:
   lighthouse-geth-1: { cloud: hetzner, validators: [0-1000] }
   lighthouse-geth-2: { cloud: hetzner }
@@ -56,6 +57,9 @@ unassigned: []
 		}
 		if (got.Nodes["lighthouse-geth-1"].Validators == nil) != drop {
 			t.Errorf("drop=%v: lighthouse-geth-1 validators %v", drop, got.Nodes["lighthouse-geth-1"].Validators)
+		}
+		if strings.Contains(string(raw), "bls_keys") {
+			t.Errorf("drop=%v: kept the source's key set, which the new mnemonic can't use", drop)
 		}
 		if strings.Contains(string(raw), "The pilot") {
 			t.Errorf("drop=%v: kept the source's opening comment", drop)

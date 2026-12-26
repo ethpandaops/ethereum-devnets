@@ -9,9 +9,9 @@ glamsterdam-devnet-8, stay where they are.
 1. You describe a network in `networks/<family>/<name>/network.yaml`: its
    genesis, its nodes by name with their validator ranges, client images and
    Kubernetes tooling.
-2. `devnetctl up` creates the machines with OpenTofu using your own cloud
-   tokens, generates genesis once, renders the network's generated files and
-   commits them.
+2. `devnetctl up` publishes the validator keys to the networks bucket,
+   creates the machines with OpenTofu using your own cloud tokens, generates
+   genesis once, renders the network's generated files and commits them.
 3. Merging its pull request deploys. CI builds one signed, encrypted bundle per node; the
    `devnet-applier` on each node pulls it within a minute and runs the
    Ansible playbook on itself. ArgoCD deploys the network's tooling (dora,

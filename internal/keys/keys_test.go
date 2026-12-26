@@ -223,3 +223,25 @@ func rs(ranges ...string) []spec.Range {
 	}
 	return out
 }
+
+// Verify takes a key only at its own index, and only when its keystore holds
+// that index's secret, whatever public key the batch claims.
+func TestVerify(t *testing.T) {
+	seed, _ := Seed(mnemonic)
+	keys, _ := Generate(seed, 3, 6)
+	if err := Verify(seed, 3, keys); err != nil {
+		t.Fatalf("generated keys: %v", err)
+	}
+	if err := Verify(seed, 4, keys); err == nil {
+		t.Error("accepted keys at the wrong index")
+	}
+	swapped := slices.Clone(keys)
+	swapped[1].Keystore, swapped[1].Password = keys[2].Keystore, keys[2].Password
+	if err := Verify(seed, 3, swapped); err == nil || !strings.Contains(err.Error(), "validator 4 ") {
+		t.Errorf("another validator's keystore under validator 4's public key: %v", err)
+	}
+	other, _ := Seed("legal winner thank year wave sausage worth useful legal winner thank yellow")
+	if err := Verify(other, 3, keys); err == nil {
+		t.Error("accepted keys from another mnemonic")
+	}
+}

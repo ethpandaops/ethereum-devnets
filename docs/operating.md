@@ -89,6 +89,39 @@ its own mnemonic, seeds and passwords. Validator ranges are copied from the
 source when the validator count is the same, and split evenly over its nodes
 when it differs; edit them freely before genesis.
 
+`up` publishes the validator keys before it creates any machine: it
+generates them from the mnemonic on your machine and uploads them, in
+encrypted batches, to the network's `keys/` in the networks bucket, so the
+first deploy finds them and generates nothing. A failure there stops `up`
+before OpenTofu runs, so no node is billed while it waits. `devnetctl keys
+publish -network <name>` does the same step alone. It needs the
+`r2-networks-admin` token, which `devnetctl init` asks for.
+
+## Reuse validator keys from a key set
+
+A network generates its own validator keys unless its `network.yaml` names a
+key set. A BLS key set holds one mnemonic's keys by validator index under
+`bls-keys/<group>/<fingerprint>/` in the networks bucket, outside every
+network's prefix, so it outlives the networks that use it and prune never
+deletes it. Networks on the same mnemonic share it, whatever their node
+layout:
+
+```yaml
+genesis:
+  validators: 200000
+  bls_keys: glamsterdam/a7e8b3b74ee07fec
+```
+
+The fingerprint is the mnemonic's, the same 16 hex characters post-quantum
+key sets use; the second command in the next section prints it. Set
+`secret_genesis_mnemonic` to that mnemonic, then run `up` or `keys publish`.
+It copies the validators the network needs from the set. When the network
+has more validators than the set, it generates only the missing indices and
+adds them to the set. It checks every key it reuses against the network's
+mnemonic at its index, and it refuses a set of another fingerprint. The
+first network that names a new set creates it, and naming a set on a
+network that already has keys adds them to the set.
+
 ## Run a network on a post-quantum key set
 
 A post-quantum network's validators sign with leanXMSS keys that
@@ -120,8 +153,9 @@ Then:
 - `devnetctl genesis` reads the set's public keys for the genesis
   validators with the nodes' read token from `admin.env`. It refuses a
   mnemonic of another fingerprint.
-- CI's `keygen` imports the genesis validators' keystores from the set into
-  the network's encrypted key batches once, instead of deriving BLS keys.
+- `up`, through `keys publish`, imports the genesis validators' keystores
+  from the set into the network's encrypted key batches once, on your
+  machine, instead of deriving BLS keys.
 - `bundle` adds the set's parameters (`.json`) and each node's validators'
   records (`.bin`, `.xmss`, `.vrf`) to its validators file whenever its validators change. The applier writes
   them as sparse files to `/var/lib/devnet/pq_keys`, which the validator

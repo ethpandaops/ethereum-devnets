@@ -86,6 +86,21 @@ type Genesis struct {
 	// its path without extension, <prefix>/<fingerprint>-<chain_id>-validator.
 	// Validators then use its keys instead of BLS keys from the mnemonic.
 	PQKeys string `yaml:"pq_keys"`
+	// BLSKeys names a BLS key set in the networks bucket by its path under
+	// bls-keys/, <group>/<fingerprint>, which networks on the same mnemonic
+	// share. Left out, the network's keys are its own.
+	BLSKeys string `yaml:"bls_keys"`
+}
+
+var blsKeySet = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*/([0-9a-f]{16})$`)
+
+// BLSKeySet returns the fingerprint of the mnemonic a bls_keys name is for.
+func BLSKeySet(name string) (fingerprint string, ok bool) {
+	m := blsKeySet.FindStringSubmatch(name)
+	if m == nil {
+		return "", false
+	}
+	return m[1], true
 }
 
 // PQ holds the ranges a pq network's leanXMSS and VRF keys are built over.
@@ -353,6 +368,14 @@ func (n *Network) check(path string, d *Defaults) []string {
 	dir := filepath.Dir(path)
 	if want := filepath.Base(filepath.Dir(dir)) + "-" + filepath.Base(dir); filepath.Base(filepath.Dir(filepath.Dir(dir))) == "networks" && n.Name != want {
 		add("name %q does not match its directory; want %q", n.Name, want)
+	}
+	if n.Genesis.BLSKeys != "" {
+		if _, ok := BLSKeySet(n.Genesis.BLSKeys); !ok {
+			add("genesis.bls_keys: %q is not <group>/<mnemonic fingerprint>", n.Genesis.BLSKeys)
+		}
+		if n.Genesis.PQKeys != "" {
+			add("genesis.bls_keys: a network on pq_keys has no BLS keys")
+		}
 	}
 
 	checkRegions := func(where, cloud string, regions []string) {

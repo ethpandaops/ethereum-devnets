@@ -72,6 +72,11 @@
           "type": "string",
           "pattern": "^([a-z0-9][a-z0-9._-]*/)*[0-9a-f]{16}-[0-9]+-validator$"
         },
+        "bls_keys": {
+          "description": "A BLS key set in the networks bucket under bls-keys/, shared by networks on the same mnemonic: <group>/<mnemonic fingerprint>, the 16 hex characters eth2-val-tools names key sets by. devnetctl keys publish copies the validators the network needs from the set, generates any the set lacks and adds them to it, and refuses keys that don't derive from secret_genesis_mnemonic. Left out, the network's keys are its own. Not with pq_keys.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*/[0-9a-f]{16}$"
+        },
         "balance_tiers": {
           "description": "Genesis balances by tier, the generator's VALIDATOR_BALANCE_TIERS: <min>-<max>[:<weight>],... in ETH. Validators are dealt to the tiers in chunks of 25 in mnemonic order. Needs a generator image that supports it, such as ethpandaops/ethereum-genesis-generator:pq-orb. Left out, every validator gets 32 ETH.",
           "type": "string",
