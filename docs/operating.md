@@ -74,6 +74,16 @@ run `up`. Say no if the nodes should differ: edit the new `network.yaml`, then
 run `devnetctl up -network <name>`. Genesis time is 45 minutes after the
 genesis step by default; pass `-delay 2h` to `new` or `up` for more.
 
+The archive has no secrets, so `new` can't copy an archived network. When
+`networks/` is empty, bring the last one back from git for `new` to read, and
+delete it before you commit:
+
+```bash
+git restore --source <commit before its archive> -- networks/<family>/<name>
+devnetctl new                         # answer n to "Run devnetctl up now?"
+rm -r networks/<family>/<name>
+```
+
 The new network gets the source's nodes, images, tooling and overrides, but
 its own mnemonic, seeds and passwords. Validator ranges are copied from the
 source when the validator count is the same, and split evenly over its nodes
@@ -168,9 +178,9 @@ devnetctl down -network <network>   # then open a pull request and merge it
 
 `down` lists every server and DNS record the destroy removes and asks you to
 type the network's name. It then moves the network's directory to
-`networks-archive/<family>/<name>/` in a commit, and merging it takes its
-tooling out of ArgoCD. The archive keeps everything but the `*.sops.yaml`
-secrets, so you can look up how a past network was set up: its
+`networks-archive/<family>/<name>/` in a commit, and merging it deletes its
+tooling from ArgoCD, disks included. The archive keeps everything but the
+`*.sops.yaml` secrets, so you can look up how a past network was set up: its
 `network.yaml`, overrides, genesis and rendered configs. Nothing deploys,
 renders or validates it, and `new` never reuses an archived network's name.
 Its empty OpenTofu state and its files in the public bucket stay behind. The
@@ -257,8 +267,9 @@ Networks that test double signing on purpose set
 ## Turn tooling and shipping on or off
 
 `tooling:` in `network.yaml` lists the Kubernetes tools to deploy, such as
-dora, spamoor or the faucet; removing one removes its ArgoCD app. Tools that
-need a funded account use the ones listed in [genesis.md](genesis.md).
+dora, spamoor or the faucet; removing one deletes its ArgoCD app and its disk.
+Tools that need a funded account use the ones listed in
+[genesis.md](genesis.md).
 
 To change a tool's Helm values on one network, add
 `kubernetes/<chart>.yaml` next to its `network.yaml`, then render, commit and

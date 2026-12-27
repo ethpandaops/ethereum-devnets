@@ -5,6 +5,9 @@
 # title, RPC endpoints, explorer link and the funded keys: premined mnemonic
 # accounts 13 (faucet) and 14 (REST wallet), from the network's
 # kubernetes.sops.yaml (docs/genesis.md).
+# A claim's class can't be changed once the claim exists.
+faucetData:
+  storageClassName: do-block-storage
 powfaucet:
   fullnameOverride: powfaucet-agents
   image:

@@ -26,7 +26,7 @@ import (
 // always new. It
 // then offers to run devnetctl up. On any error it removes what it wrote.
 func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
-	if !exists(".sops.yaml") || !exists("networks") {
+	if !exists(".sops.yaml") {
 		return errors.New("run devnetctl new from the repository root")
 	}
 	p, err := newPrompter()
@@ -35,7 +35,7 @@ func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
 	}
 	srcs, _ := filepath.Glob(filepath.Join("networks", "*", "*", "network.yaml"))
 	if len(srcs) == 0 {
-		return errors.New("no network to start from in networks/")
+		return errors.New("no network to start from in networks/; restore a past one first, see docs/operating.md, Create a network")
 	}
 	sort.Slice(srcs, func(i, j int) bool {
 		a, an := networkKey(srcs[i])

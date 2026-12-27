@@ -140,7 +140,8 @@ jobs:
           BEFORE: ${{ steps.last.outputs.sha }}
           INPUT: ${{ inputs.network }}
         run: |
-          all=$(ls networks/*/*/network.yaml)
+          # Empty after the last network is taken down.
+          all=$(compgen -G 'networks/*/*/network.yaml' || true)
           if [ -n "$INPUT" ]; then
             echo "$all" | grep -qxF -- "$INPUT" || { echo "::error::$INPUT is not a network.yaml"; exit 1; }
             list=$INPUT

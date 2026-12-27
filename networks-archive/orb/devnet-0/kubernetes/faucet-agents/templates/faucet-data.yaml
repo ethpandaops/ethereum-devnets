@@ -1,5 +1,5 @@
-# Recurring payout limits live in the faucet's database, so keep it when the
-# app is deleted.
+# Recurring payout limits live in the faucet's database, so a sync never prunes
+# this claim. Deleting the app, as archiving the network does, deletes it.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -10,7 +10,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: do-block-storage-retain
+  storageClassName: {{ .Values.faucetData.storageClassName }}
   resources:
     requests:
       storage: 5Gi
