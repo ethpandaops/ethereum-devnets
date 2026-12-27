@@ -74,6 +74,8 @@ run `up`. Say no if the nodes should differ: edit the new `network.yaml`, then
 run `devnetctl up -network <name>`. Genesis time is 45 minutes after the
 genesis step by default; pass `-delay 2h` to `new` or `up` for more.
 
+Beacon nodes keep blobs for 256 epochs, about 27 hours, on every new network.
+
 The archive has no secrets, so `new` can't copy an archived network. When
 `networks/` is empty, bring the last one back from git for `new` to read, and
 delete it before you commit:
@@ -88,8 +90,6 @@ The new network gets the source's nodes, images, tooling and overrides, but
 its own mnemonic, seeds and passwords. Validator ranges are copied from the
 source when the validator count is the same, and split evenly over its nodes
 when it differs; edit them freely before genesis.
-
-Beacon nodes keep blobs for 256 epochs, about 27 hours, on every new network.
 
 ## Run a network on a post-quantum key set
 
