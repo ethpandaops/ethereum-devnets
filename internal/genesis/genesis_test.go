@@ -18,10 +18,15 @@ func TestForkEpochs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// altair bellatrix capella deneb electra fulu gloas heze pq
-	want := []string{"0", "0", "0", "0", "5", "5", "10", farFuture, farFuture}
+	// altair bellatrix capella deneb electra fulu gloas heze pq izar
+	want := []string{"0", "0", "0", "0", "5", "5", "10", farFuture, farFuture, farFuture}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+	// Izar implies every fork before it but pq, which it replaced.
+	want = []string{"0", "0", "0", "0", "0", "0", "0", "0", farFuture, "3"}
+	if got, err = ForkEpochs(map[string]int{"heze": 0, "izar": 3}); err != nil || !slices.Equal(got, want) {
+		t.Errorf("got %v, %v, want %v", got, err, want)
 	}
 	if _, err := ForkEpochs(map[string]int{"electra": 5, "fulu": 2}); err == nil {
 		t.Error("fulu before electra: want an error")
@@ -108,6 +113,100 @@ func TestGasLimit(t *testing.T) {
 		if _, err := Env(n, Derive(n), mnemonic, 1, nil); err == nil {
 			t.Errorf("a schedule %s was accepted", name)
 		}
+	}
+}
+
+// A generator ignores settings it doesn't know, so genesis must stop when
+// config.yaml lacks one that network.yaml has.
+func TestCheckConfig(t *testing.T) {
+	const retention = "MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS: 256\nMIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 256\n"
+	const forks = "ALTAIR_FORK_EPOCH: 0\nBELLATRIX_FORK_EPOCH: 0\nCAPELLA_FORK_EPOCH: 0\nDENEB_FORK_EPOCH: 0\nELECTRA_FORK_EPOCH: 0\nFULU_FORK_EPOCH: 0\nGLOAS_FORK_EPOCH: 0\nHEZE_FORK_EPOCH: 0\n"
+	zero := 0
+	heze := map[string]int{"heze": 0}
+	for _, tc := range []struct {
+		name, config string
+		g            spec.Genesis
+		wantErr      string
+	}{
+		{"all there", retention + forks, spec.Genesis{Forks: heze}, ""},
+		{"unscheduled fork unknown to the generator", retention + "ALTAIR_FORK_EPOCH: 0\nBELLATRIX_FORK_EPOCH: 0\n", spec.Genesis{Forks: map[string]int{"bellatrix": 0}}, ""},
+		{"pq isn't in config.yaml", retention + forks, spec.Genesis{Forks: map[string]int{"heze": 0, "pq": 0}}, ""},
+		{"no izar", retention + forks, spec.Genesis{Forks: map[string]int{"heze": 0, "izar": 0}}, "has no IZAR_FORK_EPOCH"},
+		{"removed heze", retention + forks, spec.Genesis{Forks: map[string]int{"gloas": 0}}, "has HEZE_FORK_EPOCH: 0"},
+		{"disabled heze", retention + strings.Replace(forks, "HEZE_FORK_EPOCH: 0", "HEZE_FORK_EPOCH: "+farFuture, 1), spec.Genesis{Forks: map[string]int{"gloas": 0}}, ""},
+		{"fork at another epoch", retention + forks, spec.Genesis{Forks: map[string]int{"gloas": 0, "heze": 20}}, "has HEZE_FORK_EPOCH: 0, but network.yaml needs 20"},
+		{"no slashings epoch", retention + forks, spec.Genesis{Forks: heze, AttesterSlashingsDisabledEpoch: &zero}, "has no ATTESTER_SLASHINGS_DISABLED_EPOCH"},
+		{"slashings epoch", retention + forks + "ATTESTER_SLASHINGS_DISABLED_EPOCH: 0\n", spec.Genesis{Forks: heze, AttesterSlashingsDisabledEpoch: &zero}, ""},
+		{"retention ignored", retention + forks, spec.Genesis{Forks: heze, BlobRetentionEpochs: 4096}, "but network.yaml needs 4096"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tc.config), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			err := CheckConfig(dir, tc.g, false)
+			switch {
+			case tc.wantErr == "" && err != nil:
+				t.Fatalf("unexpected error: %v", err)
+			case tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)):
+				t.Fatalf("error %v, want one containing %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestLiveRetentionOverride(t *testing.T) {
+	dir := t.TempDir()
+	const config = "ALTAIR_FORK_EPOCH: 0\nMIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS: 512\nMIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 512\n"
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g := spec.Genesis{Forks: map[string]int{"altair": 0}}
+	if err := CheckConfig(dir, g, true); err != nil {
+		t.Fatalf("live retention override: %v", err)
+	}
+	g.Forks["altair"] = 1
+	if err := CheckConfig(dir, g, true); err == nil || !strings.Contains(err.Error(), "ALTAIR_FORK_EPOCH") {
+		t.Fatalf("expected fork mismatch even after launch, got %v", err)
+	}
+}
+
+func TestBlobRetention(t *testing.T) {
+	for set, want := range map[int]string{0: "256", 4096: "4096"} {
+		n := &spec.Network{Name: "pilot-devnet-1", Genesis: spec.Genesis{Validators: 64, BlobRetentionEpochs: set}}
+		env, err := Env(n, Derive(n), "test test test test test test test test test test test junk", 1, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, k := range []string{"MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS", "MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS"} {
+			if line := "export " + k + `="` + want + `"`; !strings.Contains(env, line) {
+				t.Errorf("blob_retention_epochs %d: no %s", set, line)
+			}
+		}
+	}
+}
+
+// A generator that doesn't know the network's post-quantum fork writes a
+// state with BLS keys.
+func TestCheckPQKeys(t *testing.T) {
+	bin := []byte(strings.Repeat("k", 40) + strings.Repeat("v", 40))
+	cache := map[string][]byte{"set.json": []byte("{}"), "set.bin": bin}
+	dir := t.TempDir()
+	state := func(b string) {
+		if err := os.WriteFile(filepath.Join(dir, "genesis.ssz"), []byte(b), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state("xx" + string(bin[:40]) + "yy")
+	if err := checkPQKeys(dir, cache); err != nil {
+		t.Errorf("a state with the key: %v", err)
+	}
+	state("a state with other keys")
+	if err := checkPQKeys(dir, cache); err == nil {
+		t.Error("a state without the key set's keys was accepted")
+	}
+	if err := checkPQKeys(dir, nil); err != nil {
+		t.Errorf("a network without a key set: %v", err)
 	}
 }
 
