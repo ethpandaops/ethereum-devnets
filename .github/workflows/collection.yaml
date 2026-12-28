@@ -58,7 +58,7 @@ jobs:
         run: |
           set -eu
           sed -i "s|/ansible-collection-general\.git,$OLD\$|/ansible-collection-general.git,$NEW|" ansible/requirements.lock.yaml
-          pipx run --spec ansible-core ansible-galaxy collection install -r ansible/requirements.lock.yaml -p "$RUNNER_TEMP/collections"
+          pipx run --spec ansible-core ansible-galaxy collection install --no-deps -r ansible/requirements.lock.yaml -p "$RUNNER_TEMP/collections"
           go run ./cmd/devnetctl check-roles "$RUNNER_TEMP/collections/ansible_collections/ethpandaops/general"
 
       - name: Open a pull request

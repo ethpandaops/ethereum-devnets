@@ -389,8 +389,9 @@ func playbookFiles(ansibleDir string) (map[string][]byte, error) {
 	}
 	defer os.RemoveAll(work)
 	lock := filepath.Join(ansibleDir, "requirements.lock.yaml")
+	// The lock lists every dependency, and looking them up asks Galaxy.
 	for _, args := range [][]string{
-		{"collection", "install", "-r", lock, "-p", filepath.Join(work, "collections")},
+		{"collection", "install", "--no-deps", "-r", lock, "-p", filepath.Join(work, "collections")},
 		{"role", "install", "-r", lock, "-p", filepath.Join(work, "roles")},
 	} {
 		cmd := exec.Command("ansible-galaxy", args...)
