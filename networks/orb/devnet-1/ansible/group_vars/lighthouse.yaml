@@ -1,0 +1,48 @@
+validator_bls_sync_files: []
+lighthouse_container_env:
+  VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
+  VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
+  LETSENCRYPT_HOST: "{{ ethereum_node_beacon_hostname }}"
+  DEVNET_CONFIG_HASH: "{{ devnet_config_hash }}"
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://xatu-sentry:4317
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: grpc
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://xatu-sentry:4317
+  OTEL_EXPORTER_OTLP_METRICS_PROTOCOL: grpc
+  OTEL_METRIC_EXPORT_INTERVAL: "100"
+  OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
+lighthouse_container_command_extra_args: >-
+  {{ lighthouse_container_command_extra_simple_args
+     + ['--telemetry-events=cl,orbit,cl-attestation,cl-ptc,bandwidth', '--telemetry-attestation-slots=4,8,16,24', '--telemetry-ptc-slots=6,10,18,26'] }}
+lighthouse_validator_container_env:
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://xatu-sentry:4317
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: grpc
+  OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
+# --izar-key-package names the key set's .json and reads its .bin, .xmss and
+# .vrf, and the keystores' keys/ and secrets/, from the same directory.
+lighthouse_validator_container_volumes:
+  - "{{ lighthouse_validator_datadir }}:/validator-data"
+  - "{{ eth_testnet_config_dir }}:/network-config:ro"
+  - "{{ devnet_pq_keys_dir }}/{{ devnet_pq_keys_name }}.json:/validator-data/{{ devnet_pq_keys_name }}.json:ro"
+  - "{{ devnet_pq_keys_dir }}/{{ devnet_pq_keys_name }}.bin:/validator-data/{{ devnet_pq_keys_name }}.bin:ro"
+  - "{{ devnet_pq_keys_dir }}/{{ devnet_pq_keys_name }}.xmss:/validator-data/{{ devnet_pq_keys_name }}.xmss:ro"
+  - "{{ devnet_pq_keys_dir }}/{{ devnet_pq_keys_name }}.vrf:/validator-data/{{ devnet_pq_keys_name }}.vrf:ro"
+# The role's default without --validators-dir and --secrets-dir, which
+# --izar-key-package replaces.
+lighthouse_validator_container_command:
+  - lighthouse
+  - validator_client
+  - --datadir=/validator-data/lighthouse-vc
+  - --izar-key-package=/validator-data/{{ devnet_pq_keys_name }}.json
+  - --beacon-nodes={{ lighthouse_beacon_endpoint }}
+  - --init-slashing-protection
+  # Past every leaf these keys signed at on orb-devnet-0; the highest was 102,224.
+  - --xmss-leaf-counter-start=200000
+  - --suggested-fee-recipient={{ lighthouse_validator_fee_recipient }}
+  - --metrics
+  - --metrics-address=0.0.0.0
+  - --metrics-allow-origin=*
+  - --metrics-port={{ lighthouse_ports_metrics }}
+lighthouse_validator_container_command_extra_args:
+  - --testnet-dir=/network-config
+  - --graffiti={{ inventory_hostname }}
+  - --telemetry-events=orbit
