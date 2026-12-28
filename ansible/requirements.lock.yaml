@@ -1,25 +1,38 @@
 # Generated from requirements.yaml with ethpandaops.general pinned to one commit.
+# Every entry comes from GitHub, never from galaxy.ansible.com, which was
+# down during a launch; the versions are the Galaxy ones.
 roles:
   - name: gantsign.oh-my-zsh
+    src: https://github.com/gantsign/ansible-role-oh-my-zsh.git
+    scm: git
     version: "2.7.0"
   - name: geerlingguy.docker
+    src: https://github.com/geerlingguy/ansible-role-docker.git
+    scm: git
     version: "8.0.1"
   # generate_basic_auth_nginx includes it to install passlib, which the
   # playbook already installs from Debian, so pip finds it and skips PyPI.
   - name: geerlingguy.pip
+    src: https://github.com/geerlingguy/ansible-role-pip.git
+    scm: git
     version: "3.1.2"
 
 collections:
   - name: ansible.posix
-    version: 2.2.2
+    source: https://github.com/ansible-collections/ansible.posix.git,2.2.2
+    type: git
   - name: ansible.utils
-    version: 6.1.1
+    source: https://github.com/ansible-collections/ansible.utils.git,v6.1.1
+    type: git
   - name: community.docker
-    version: 5.4.1
+    source: https://github.com/ansible-collections/community.docker.git,5.4.1
+    type: git
   - name: community.general
-    version: 12.6.7
+    source: https://github.com/ansible-collections/community.general.git,12.6.7
+    type: git
   - name: community.library_inventory_filtering_v1
-    version: 1.1.5
+    source: https://github.com/ansible-collections/community.library_inventory_filtering.git,1.1.5
+    type: git
   - name: ethpandaops.general
     source: https://github.com/ethpandaops/ansible-collection-general.git,8d94082e782efc2a846acb2469469c877bdeb48f
     type: git
