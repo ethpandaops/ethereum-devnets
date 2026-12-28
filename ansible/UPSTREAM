@@ -28,3 +28,4 @@ generate_kubernetes_config, which devnetctl's chart rendering replaces;
 fail2ban; eth_inventory_web), blobber.yaml (no node is in a blobber group),
 and grandine_validator_container_volumes and nimbus_container_validator_volumes,
 misspelled names of role vars whose defaults already mount the same paths.
+geth.yaml empties the role's IPv6 --nat flag, which would replace the IPv4 one.
