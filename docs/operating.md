@@ -74,7 +74,12 @@ run `up`. Say no if the nodes should differ: edit the new `network.yaml`, then
 run `devnetctl up -network <name>`. Genesis time is 45 minutes after the
 genesis step by default; pass `-delay 2h` to `new` or `up` for more.
 
-Beacon nodes keep blobs for 256 epochs, about 27 hours, on every new network.
+Beacon nodes keep blobs for 256 epochs, unless `network.yaml` sets
+`genesis.blob_retention_epochs` before genesis is generated.
+
+`genesis` stops if the generator's `config.yaml` lacks a fork or setting that
+`network.yaml` has, because a generator image too old for one ignores it. Set
+`images.ethereum_genesis_generator` to one that supports it.
 
 The archive has no secrets, so `new` can't copy an archived network. When
 `networks/` is empty, bring the last one back from git for `new` to read, and
@@ -107,19 +112,21 @@ genesis:
   forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, izar: 0}
   chain_id: 708091751
   pq_keys: orb-708091751-leanvm-0.25/a7e8b3b74ee07fec-708091751-validator
-  pq: {xmss_leaves: "0:1048575", vrf_slots: "0:1048575"}
+  pq: {leanvm: "0.25", xmss_leaves: "0:1048575", vrf_slots: "0:1048575"}
 images:
   ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:master
 ```
 
-Izar needs a generator newer than 6.2.15, as above until there is a release;
-older ones build a genesis without it and with BLS keys, and report no error. A network from
-before Izar has `pq: 0` instead, with a generator of its time.
+Izar needs a generator newer than 6.2.15, as above until there is a release.
+A network from before Izar has `pq: 0` instead, with a generator of its time.
+`genesis` stops if the genesis state doesn't hold the set's public keys.
 
-An izar network needs a leanVM 0.25 set and a pq network a 0.24 one;
-`devnetctl` refuses the other. `orb-708091751-leanvm-0.25/` holds the keys of
-the 0.24 set `orb-708091751/`, converted to 0.25: the same mnemonic and
-leaves, with the two halves of each public key swapped.
+`genesis.pq` says what the set was built with, and `devnetctl` refuses a set
+that differs. `leanvm` is the leanVM release whose keys the network's
+clients and generator load, so it follows their images: the first Izar images
+load 0.25, and those of pq networks 0.24. `orb-708091751-leanvm-0.25/` holds
+the keys of the 0.24 set `orb-708091751/`, converted to 0.25: the same
+mnemonic and leaves, with the two halves of each public key swapped.
 
 Before `up`, set `secret_genesis_mnemonic` to the set's mnemonic, whose
 fingerprint is the set's first 16 hex characters, and check it:

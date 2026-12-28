@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,6 +25,7 @@ import (
 
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"golang.org/x/crypto/sha3"
+	"gopkg.in/yaml.v3"
 
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
@@ -66,10 +68,28 @@ const farFuture = "18446744073709551615"
 // a schedule, clients vote for their own 60M default.
 const gloasGasLimit = 200000000
 
-// blobRetentionEpochs is how long beacon nodes keep blobs and data columns,
-// about 27 hours. The generator's default of 4096 epochs, 18 days, fills the
-// disks of small nodes within days.
-const blobRetentionEpochs = "256"
+// blobRetentionEpochs is how long beacon nodes keep blobs and data columns by
+// default. The generator's 4096 epochs fill the disks of small nodes within
+// days.
+const blobRetentionEpochs = 256
+
+// configValues are the consensus config values that network.yaml sets apart
+// from the forks, by their name in both the generator's environment and
+// config.yaml.
+func configValues(g spec.Genesis) [][2]string {
+	retention := g.BlobRetentionEpochs
+	if retention == 0 {
+		retention = blobRetentionEpochs
+	}
+	out := [][2]string{
+		{"MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS", strconv.Itoa(retention)},
+		{"MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS", strconv.Itoa(retention)},
+	}
+	if e := g.AttesterSlashingsDisabledEpoch; e != nil {
+		out = append(out, [2]string{"ATTESTER_SLASHINGS_DISABLED_EPOCH", strconv.Itoa(*e)})
+	}
+	return out
+}
 
 // gasLimitSchedule is the EIP-8261 GAS_LIMIT_SCHEDULE as the generator's
 // JSON, empty for a network without Gloas.
@@ -166,11 +186,9 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 	if schedule != "" {
 		w("GAS_LIMIT_SCHEDULE", schedule)
 	}
-	if e := n.Genesis.AttesterSlashingsDisabledEpoch; e != nil {
-		w("ATTESTER_SLASHINGS_DISABLED_EPOCH", strconv.Itoa(*e))
+	for _, v := range configValues(n.Genesis) {
+		w(v[0], v[1])
 	}
-	w("MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS", blobRetentionEpochs)
-	w("MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS", blobRetentionEpochs)
 	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
 	w("GENESIS_DELAY", "60")
 	w("WITHDRAWAL_TYPE", "0x02")
@@ -227,11 +245,12 @@ var Outputs = []string{
 // PQCacheDir is where the generator finds a key set's public keys.
 const PQCacheDir = "/xmss-keys"
 
-// Generate runs the generator image and writes Outputs to dest. secrets are
+// Generate runs the generator image and writes Outputs to dest, after
+// checking that they are the genesis n asks for. secrets are
 // values that must not appear in its output or in any error it returns.
 // pqCache, when set, holds a key set's files by name, which the generator
 // reads from PQCacheDir.
-func Generate(image, env, dest string, secrets []string, pqCache map[string][]byte) error {
+func Generate(n *spec.Network, image, env, dest string, secrets []string, pqCache map[string][]byte) error {
 	_, tag, ok := strings.Cut(image, ":")
 	if !ok || !regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`).MatchString(tag) {
 		return fmt.Errorf("genesis generator image %s needs a tag, such as a release like 6.2.1", image)
@@ -293,14 +312,21 @@ func Generate(image, env, dest string, secrets []string, pqCache map[string][]by
 	}
 
 	// Checked before anything reaches dest, which up keeps once it exists.
-	if err := checkHashes(filepath.Join(out, "metadata")); err != nil {
+	metadata := filepath.Join(out, "metadata")
+	if err := checkConfig(metadata, n.Genesis); err != nil {
+		return fmt.Errorf("%w; does %s support it?", err, image)
+	}
+	if err := checkPQKeys(metadata, pqCache); err != nil {
+		return fmt.Errorf("%w; does %s support this network's forks and genesis.pq?", err, image)
+	}
+	if err := checkHashes(metadata); err != nil {
 		return fmt.Errorf("%w; %s may not support this network's genesis fork", err, image)
 	}
 	if err := os.MkdirAll(dest, 0o755); err != nil {
 		return err
 	}
 	for _, f := range Outputs {
-		body, err := os.ReadFile(filepath.Join(out, "metadata", f))
+		body, err := os.ReadFile(filepath.Join(metadata, f))
 		if err != nil {
 			return fmt.Errorf("genesis generator wrote no %s", f)
 		}
@@ -311,6 +337,65 @@ func Generate(image, env, dest string, secrets []string, pqCache map[string][]by
 	if err := CheckLeaks(dest, secrets); err != nil {
 		os.RemoveAll(dest)
 		return err
+	}
+	return nil
+}
+
+// checkConfig fails unless config.yaml in dir has the epoch of every
+// scheduled fork and the other values g sets. A generator ignores the
+// variables it doesn't know, so one too old for a setting reports no error.
+// pq is left out: its generators never wrote it to config.yaml.
+func checkConfig(dir string, g spec.Genesis) error {
+	raw, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	if err != nil {
+		return errors.New("genesis generator wrote no config.yaml")
+	}
+	var config map[string]yaml.Node
+	if err := yaml.Unmarshal(raw, &config); err != nil {
+		return fmt.Errorf("genesis generator's config.yaml: %w", err)
+	}
+	epochs, err := ForkEpochs(g.Forks)
+	if err != nil {
+		return err
+	}
+	want := configValues(g)
+	for i, f := range Forks {
+		if f.Name != "pq" && epochs[i] != farFuture {
+			want = append(want, [2]string{strings.ToUpper(f.Name) + "_FORK_EPOCH", epochs[i]})
+		}
+	}
+	for _, v := range want {
+		got, ok := config[v[0]]
+		if !ok {
+			return fmt.Errorf("genesis generator's config.yaml has no %s, which network.yaml needs at %s", v[0], v[1])
+		}
+		if got.Value != v[1] {
+			return fmt.Errorf("genesis generator's config.yaml has %s: %s, but network.yaml needs %s", v[0], got.Value, v[1])
+		}
+	}
+	return nil
+}
+
+// pqPubkeySize is the size of a leanXMSS public key, which starts each
+// record of a key set's .bin.
+const pqPubkeySize = 40
+
+// checkPQKeys fails unless genesis.ssz in dir holds the first public key of
+// the key set in pqCache. A generator without the network's post-quantum
+// fork, or for keys of another leanVM release, gives validators other keys
+// and may report no error.
+func checkPQKeys(dir string, pqCache map[string][]byte) error {
+	for name, bin := range pqCache {
+		if !strings.HasSuffix(name, ".bin") {
+			continue
+		}
+		state, err := os.ReadFile(filepath.Join(dir, "genesis.ssz"))
+		if err != nil {
+			return errors.New("genesis generator wrote no genesis.ssz")
+		}
+		if len(bin) < pqPubkeySize || !bytes.Contains(state, bin[:pqPubkeySize]) {
+			return errors.New("genesis state doesn't hold the public keys of genesis.pq_keys")
+		}
 	}
 	return nil
 }

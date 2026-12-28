@@ -523,7 +523,7 @@ func runGenesis(n *spec.Network, d *spec.Defaults, path, dir string, delay time.
 				return err
 			}
 		}
-		if err := genesis.Generate(image, env, configDir, []string{mnemonic, seed}, pqCache); err != nil {
+		if err := genesis.Generate(n, image, env, configDir, []string{mnemonic, seed}, pqCache); err != nil {
 			return err
 		}
 		fmt.Printf("%s: chain %d, genesis in %s\n", configDir, p.ChainID, delay)

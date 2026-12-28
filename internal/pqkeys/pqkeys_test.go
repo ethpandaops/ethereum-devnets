@@ -61,7 +61,7 @@ func bucket(t *testing.T, objects map[string][]byte) *Set {
 	}))
 	t.Cleanup(srv.Close)
 	c := &s3.Client{Endpoint: srv.URL, Bucket: "networks", Region: "auto", AccessKey: "a", SecretKey: "s"}
-	s, err := Open(context.Background(), c, name, "0.24")
+	s, err := Open(context.Background(), c, name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,6 +112,9 @@ func keySet(t *testing.T) map[string][]byte {
 func TestCaches(t *testing.T) {
 	objs := keySet(t)
 	s := bucket(t, objs)
+	if s.LeanVM != "0.24" || s.XMSSLeaves != "0:1023" || s.VRFSlots != "0:4095" {
+		t.Fatalf("Open: leanVM %q, ranges %q and %q", s.LeanVM, s.XMSSLeaves, s.VRFSlots)
+	}
 	if s.Accounts != 4 || s.XMSSRecord != xmssRec || s.VRFRecord != vrfRec {
 		t.Fatalf("Open: %d accounts, records %d and %d", s.Accounts, s.XMSSRecord, s.VRFRecord)
 	}

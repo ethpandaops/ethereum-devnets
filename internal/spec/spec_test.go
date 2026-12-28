@@ -110,7 +110,7 @@ genesis:
   forks: { electra: 0, pq: 0 }
   chain_id: 708091751
   pq_keys: orb-708091751/a7e8b3b74ee07fec-708091751-validator
-  pq: { xmss_leaves: "0:1048575", vrf_slots: "0:1048575" }
+  pq: { leanvm: "0.24", xmss_leaves: "0:1048575", vrf_slots: "0:1048575" }
 bootnodes: { count: 1, regions: [ams3] }
 node_defaults: { cloud: hetzner }
 nodes:
@@ -128,6 +128,10 @@ nodes:
 		{"later izar without a key set", strings.Replace(strings.Replace(valid, "pq: 0", "izar: 1", 1), "  pq_keys: orb-708091751/a7e8b3b74ee07fec-708091751-validator\n", "", 1), "forks.izar: 0"},
 		{"izar without a key set", strings.Replace(strings.Replace(valid, "pq: 0", "izar: 0", 1), "  pq_keys: orb-708091751/a7e8b3b74ee07fec-708091751-validator\n", "", 1), "needs a key set"},
 		{"izar and pq", strings.Replace(valid, "pq: 0", "pq: 0, izar: 0", 1), "set only one of them"},
+		{"no leanVM release", strings.Replace(valid, `leanvm: "0.24", `, "", 1), "does not match schema"},
+		{"leanVM release as a number", strings.Replace(valid, `"0.24"`, "0.24", 1), "does not match schema"},
+		{"blob retention", strings.Replace(valid, "  validators: 100\n", "  validators: 100\n  blob_retention_epochs: 4096\n", 1), ""},
+		{"no blob retention", strings.Replace(valid, "  validators: 100\n", "  validators: 100\n  blob_retention_epochs: 0\n", 1), "does not match schema"},
 		{"grandine", strings.Replace(valid, "prysm-geth-1", "grandine-geth-1", 1), ""},
 		{"builder", withBuilder(valid, "buildoor-lighthouse-geth-1: { builder_index: 0 }"), "builders have no post-quantum keys"},
 		{"bad name", strings.Replace(valid, "-708091751-validator", "-708091751-builder", 1), "does not match schema"},

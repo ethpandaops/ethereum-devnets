@@ -82,9 +82,12 @@ type Genesis struct {
 	BalanceTiers     string          `yaml:"balance_tiers"`
 	// AttesterSlashingsDisabledEpoch is EIP-8560's
 	// ATTESTER_SLASHINGS_DISABLED_EPOCH; nil means the generator's default.
-	AttesterSlashingsDisabledEpoch *int   `yaml:"attester_slashings_disabled_epoch"`
-	ChainID                        uint64 `yaml:"chain_id"`
-	PQ                             *PQ    `yaml:"pq"`
+	AttesterSlashingsDisabledEpoch *int `yaml:"attester_slashings_disabled_epoch"`
+	// BlobRetentionEpochs is how long beacon nodes keep blobs and data
+	// columns; 0 means 256 epochs.
+	BlobRetentionEpochs int    `yaml:"blob_retention_epochs"`
+	ChainID             uint64 `yaml:"chain_id"`
+	PQ                  *PQ    `yaml:"pq"`
 	// PQKeys names a precomputed leanXMSS key set in the PQ keys bucket by
 	// its path without extension, <prefix>/<fingerprint>-<chain_id>-validator.
 	// Validators then use its keys instead of BLS keys from the mnemonic.
@@ -102,8 +105,10 @@ func (g Genesis) PQFork() (name string, epoch int, ok bool) {
 	return "", 0, false
 }
 
-// PQ holds the ranges a network's leanXMSS and VRF keys are built over.
+// PQ holds what a network's leanXMSS and VRF keys are built with: the leanVM
+// release its clients and genesis generator load keys of, and the ranges.
 type PQ struct {
+	LeanVM     string `yaml:"leanvm"`
 	XMSSLeaves string `yaml:"xmss_leaves"`
 	VRFSlots   string `yaml:"vrf_slots"`
 }
@@ -384,7 +389,7 @@ func (n *Network) check(path string, d *Defaults) []string {
 		add("genesis.forks: izar replaces pq; set only one of them")
 	}
 	if hasPQ && n.Genesis.PQ == nil {
-		add("genesis.pq: a network with the %s fork needs xmss_leaves and vrf_slots", pqFork)
+		add("genesis.pq: a network with the %s fork needs leanvm, xmss_leaves and vrf_slots", pqFork)
 	}
 	// Validators would need BLS keys until the fork and registered
 	// post-quantum keys after it.
