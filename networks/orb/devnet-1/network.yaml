@@ -1,12 +1,12 @@
 # orb-devnet-1: orb-devnet-0's network again, on consensus-specs v1.7.3 with
-# Izar at genesis. The same 50 nodes, all geth, in four operator classes after
-# xatu's mainnet snapshot at epoch 496,355. Its validator keys are
+# Izar at genesis. The same 50 nodes and one Grandine node, all geth, in four
+# operator classes after xatu's mainnet snapshot at epoch 496,355. Its validator keys are
 # orb-devnet-0's, converted to leanVM 0.25, so it keeps the chain ID they were
 # built for, and the two networks can't run at the same time.
 
 name: orb-devnet-1
 genesis:
-  validators: 45116
+  validators: 45216
   forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, izar: 0}
   chain_id: 708091751
   gas_limit_schedule: [{epoch: 0, gas_limit: 200000000}]
@@ -76,6 +76,7 @@ nodes:
   silver-geth-10: {size: c-4-intel, validators: [45016-45116]}
   ethlambda-geth-1: {size: c-4-intel, validators: [44816-44916]}
   nimbus-geth-1: {size: c-4-intel, validators: [44616-44716]}
+  grandine-geth-1: {size: c-4-intel, validators: [45116-45216]}
 # Kubernetes tools; devnetctl render always adds config.<network>.
 tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, forkmon, forky, tracoor, syncoor]
 images:
@@ -87,6 +88,7 @@ images:
   silver: ethpandaops/silver:orb-devnet-1
   ethlambda: ethpandaops/ethlambda:orb-devnet-1
   nimbus: ethpandaops/nimbus-eth2:orb-devnet-1
+  grandine: ethpandaops/grandine:orb-devnet-1
   geth: ethpandaops/geth:hegota-devnet-1
   ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:master
   xatu_sentry: ethpandaops/xatu:orb-devnet-1-debian
