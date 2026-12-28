@@ -1,0 +1,4 @@
+# The default gloas-latest can't decode Heze states.
+checkpointz:
+  image:
+    tag: hegota-devnet-1-latest

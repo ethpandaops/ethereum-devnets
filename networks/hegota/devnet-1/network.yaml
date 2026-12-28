@@ -1,0 +1,72 @@
+# hegota-devnet-1: the public Hegotá devnet (Bogota on the execution layer,
+# Heze on the consensus layer) for building tooling and testing frame
+# transactions, on consensus-specs v1.7.3 and tests-hegota-devnet@v1.0.0.
+# https://notes.ethereum.org/@ethpandaops/hegota-devnet-1
+#
+# The nodes, validator split and forks are hegota-devnet-0's
+# (ethpandaops/hegota-devnets, archived): Gloas at genesis and a live Heze
+# transition at epoch 20. Its ePBS builder is left out: buildoor builds Heze
+# payloads with inclusion lists over engine_forkchoiceUpdatedV5, which no
+# execution client has here.
+
+name: hegota-devnet-1
+genesis:
+  validators: 4200
+  forks: {electra: 0, fulu: 0, gloas: 0, heze: 20}
+  gas_limit_schedule: [{epoch: 0, gas_limit: 200000000}]
+  # EIP-8560 from genesis on, as the devnet's spec asks: no block may carry
+  # attester slashings.
+  attester_slashings_disabled_epoch: 0
+bootnodes: {count: 2, regions: [ams3, nyc1]}
+node_defaults: {cloud: digitalocean}
+# Every node by name. Adding or removing one never renames another; use
+# devnetctl nodes add/remove. Validator ranges are half-open: 0-200 is
+# validators 0 to 199. Every genesis validator is on exactly one node or in
+# unassigned.
+#
+# 21 client pairs with 200 validators each, so every node is a supernode.
+# silver's validators run Lighthouse's validator client.
+nodes:
+  lighthouse-geth-1: {validators: [0-200]}
+  lighthouse-nethermind-1: {validators: [200-400]}
+  lighthouse-erigon-1: {validators: [400-600]}
+  lighthouse-ethrex-1: {validators: [600-800]}
+  prysm-geth-1: {validators: [800-1000]}
+  prysm-besu-1: {validators: [1000-1200]}
+  prysm-reth-1: {validators: [1200-1400]}
+  teku-besu-1: {validators: [1400-1600]}
+  teku-nethermind-1: {validators: [1600-1800]}
+  teku-nimbusel-1: {validators: [1800-2000]}
+  lodestar-reth-1: {validators: [2000-2200]}
+  lodestar-ethrex-1: {validators: [2200-2400]}
+  lodestar-erigon-1: {validators: [2400-2600]}
+  nimbus-geth-1: {validators: [2600-2800]}
+  nimbus-besu-1: {validators: [2800-3000]}
+  nimbus-nimbusel-1: {validators: [3000-3200]}
+  ethlambda-nethermind-1: {validators: [3200-3400]}
+  ethlambda-reth-1: {validators: [3400-3600]}
+  ethlambda-ethrex-1: {validators: [3600-3800]}
+  silver-erigon-1: {validators: [3800-4000]}
+  silver-nimbusel-1: {validators: [4000-4200]}
+# Kubernetes tools; devnetctl render always adds config.<network>.
+tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, forkmon, forky, tracoor, syncoor]
+images:
+  lighthouse: ethpandaops/lighthouse:hegota-devnet-1
+  prysm: ethpandaops/prysm-beacon-chain:hegota-devnet-1
+  prysm_validator: ethpandaops/prysm-validator:hegota-devnet-1
+  teku: ethpandaops/teku:hegota-devnet-1
+  lodestar: ethpandaops/lodestar:hegota-devnet-1
+  nimbus: ethpandaops/nimbus-eth2:hegota-devnet-1
+  ethlambda: ethpandaops/ethlambda:hegota-devnet-1
+  silver: ethpandaops/silver:hegota-devnet-1
+  geth: ethpandaops/geth:hegota-devnet-1
+  nethermind: ethpandaops/nethermind:hegota-devnet-1
+  erigon: ethpandaops/erigon:hegota-devnet-1
+  besu: ethpandaops/besu:hegota-devnet-1
+  reth: ethpandaops/reth:hegota-devnet-1
+  ethrex: ethpandaops/ethrex:hegota-devnet-1
+  nimbusel: ethpandaops/nimbus-eth1:hegota-devnet-1
+  # On consensus-specs v1.7.3; no release has it yet.
+  ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:master
+  # xatu has no hegota-devnet-1 build. This one decodes Heze on v1.7.3 too.
+  xatu_sentry: ethpandaops/xatu:orb-devnet-1-debian
