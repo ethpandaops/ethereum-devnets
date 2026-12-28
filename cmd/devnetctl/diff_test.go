@@ -70,6 +70,51 @@ unassigned:
 	}
 }
 
+func TestSavedGenesis(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const path = "networks/pilot/devnet-9/network.yaml"
+	const dir = "networks/pilot/devnet-9/config/network-config"
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const network = `name: pilot-devnet-9
+genesis: { validators: 64, forks: { gloas: 0, heze: 10 } }
+bootnodes: { count: 1, regions: [ams3] }
+nodes:
+  lighthouse-geth-1: { cloud: digitalocean, validators: [0-64] }
+`
+	const config = `ALTAIR_FORK_EPOCH: 0
+BELLATRIX_FORK_EPOCH: 0
+CAPELLA_FORK_EPOCH: 0
+DENEB_FORK_EPOCH: 0
+ELECTRA_FORK_EPOCH: 0
+FULU_FORK_EPOCH: 0
+GLOAS_FORK_EPOCH: 0
+HEZE_FORK_EPOCH: 20
+MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS: 256
+MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 256
+`
+	if err := os.WriteFile(path, []byte(network), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir+"/config.yaml", []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d, err := spec.LoadDefaults()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{"validate", "up", "genesis"} {
+		err := run(cmd, path, d, 0, "", bundleOpts{})
+		if err == nil || !strings.Contains(err.Error(), "HEZE_FORK_EPOCH: 20, but network.yaml needs 10") {
+			t.Errorf("%s: expected stale genesis error, got %v", cmd, err)
+		}
+	}
+	if got, err := os.ReadFile(dir + "/config.yaml"); err != nil || string(got) != config {
+		t.Fatal("saved genesis was not preserved")
+	}
+}
+
 // A launched network may change only its blob retention in config.yaml;
 // anything else in network-config still counts as regenerating genesis.
 func TestRetentionOnly(t *testing.T) {

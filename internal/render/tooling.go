@@ -531,11 +531,12 @@ func forkyValues(n *spec.Network, in ToolingInput, sub string) map[string]any {
 	}}
 }
 
-// latestFork is the last fork network.yaml schedules, such as gloas.
+// latestFork is the last fork network.yaml schedules, such as gloas, leaving
+// out the post-quantum ones, pq and izar.
 func latestFork(n *spec.Network) string {
 	last := ""
 	for _, f := range genesis.Forks {
-		if _, ok := n.Genesis.Forks[f.Name]; ok && f.Name != "pq" {
+		if _, ok := n.Genesis.Forks[f.Name]; ok && f.Name != "pq" && f.Name != "izar" {
 			last = f.Name
 		}
 	}

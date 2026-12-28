@@ -105,34 +105,20 @@ func runSecretsInit(path string, shared map[string]any, from string) error {
 		}
 		added = append(added, "secret_nginx_shared_basic_auth ("+how+")")
 	}
-	var accounts []string
-	for k := range genesis.ToolingAccounts {
-		accounts = append(accounts, k)
+	source := filepath.Join(dir, "secrets.sops.yaml")
+	all, err := secrets.Load(source)
+	if err != nil {
+		return err
 	}
-	sort.Strings(accounts)
-	var mnemonic string
-	for _, k := range accounts {
-		if _, ok := kube[k]; ok {
-			continue
-		}
-		if mnemonic == "" {
-			all, err := secrets.Load(filepath.Join(dir, "secrets.sops.yaml"))
-			if err != nil {
-				return err
-			}
-			m, err := secrets.Require(all, filepath.Join(dir, "secrets.sops.yaml"), "secret_genesis_mnemonic")
-			if err != nil {
-				return err
-			}
-			mnemonic = m[0]
-		}
-		key, err := genesis.MnemonicKey(mnemonic, genesis.ToolingAccounts[k])
-		if err != nil {
-			return fmt.Errorf("%s: %w", k, err)
-		}
-		kube[k] = key
-		added = append(added, fmt.Sprintf("%s (mnemonic account %d)", k, genesis.ToolingAccounts[k]))
+	m, err := secrets.Require(all, source, "secret_genesis_mnemonic")
+	if err != nil {
+		return err
 	}
+	accounts, err := ensureToolingAccounts(kube, m[0])
+	if err != nil {
+		return fmt.Errorf("%s: %w", dest, err)
+	}
+	added = append(added, accounts...)
 	if len(added) == 0 {
 		fmt.Printf("%s: exists, kept\n", dest)
 		return nil
@@ -142,6 +128,32 @@ func runSecretsInit(path string, shared map[string]any, from string) error {
 	}
 	fmt.Printf("%s: added %s\n", dest, strings.Join(added, ", "))
 	return nil
+}
+
+// Changing the mnemonic after new leaves tooling spending from accounts
+// genesis won't fund. Never replace an existing wallet automatically.
+func ensureToolingAccounts(kube map[string]any, mnemonic string) ([]string, error) {
+	var added, mismatched []string
+	for name, index := range genesis.ToolingAccounts {
+		key, err := genesis.MnemonicKey(mnemonic, index)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if existing, ok := kube[name]; ok {
+			if existing != key {
+				mismatched = append(mismatched, name)
+			}
+			continue
+		}
+		kube[name] = key
+		added = append(added, fmt.Sprintf("%s (mnemonic account %d)", name, index))
+	}
+	if len(mismatched) > 0 {
+		sort.Strings(mismatched)
+		return nil, fmt.Errorf("%s do not match secret_genesis_mnemonic; verify the mnemonic, then before launch remove only the mismatched entries and rerun devnetctl secrets init", strings.Join(mismatched, ", "))
+	}
+	sort.Strings(added)
+	return added, nil
 }
 
 func networkSecrets(path string, src map[string]any) (out map[string]any, copied []string, err error) {

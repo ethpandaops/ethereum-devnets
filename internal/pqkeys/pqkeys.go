@@ -43,9 +43,6 @@ import (
 // all contain -devnet- or a similar part, so no network can take it.
 const Prefix = "pq-keys/"
 
-// LeanVM is the release whose keys the clients and genesis generator load.
-const LeanVM = "0.24"
-
 const (
 	binRecord   = 80 // leanXMSS public key, then VRF root
 	pubkeySize  = 40
@@ -68,17 +65,17 @@ type Set struct {
 	// Params is <base>.json as it is in the bucket, which the genesis
 	// generator also reads next to the .bin.
 	Params []byte
-	// XMSSLeaves and VRFSlots are the ranges from Params, as genesis.pq
-	// must name them.
-	XMSSLeaves, VRFSlots string
-	Leaves               [2]uint32 // first and last leanXMSS leaf, both included
-	Accounts             int64
+	// LeanVM, XMSSLeaves and VRFSlots are the release and the ranges from
+	// Params, as genesis.pq must name them.
+	LeanVM, XMSSLeaves, VRFSlots string
+	Leaves                       [2]uint32 // first and last leanXMSS leaf, both included
+	Accounts                     int64
 	// XMSSRecord and VRFRecord are the sizes of one account's records.
 	XMSSRecord, VRFRecord int64
 }
 
-// Open checks that the key set name, under Prefix in c's bucket, is complete
-// and of LeanVM, and reads its sizes.
+// Open checks that the key set name, under Prefix in c's bucket, is complete,
+// and reads its parameters and sizes.
 func Open(ctx context.Context, c *s3.Client, name string) (*Set, error) {
 	base := Prefix + name
 	objs, err := c.List(ctx, base)
@@ -106,8 +103,8 @@ func Open(ctx context.Context, c *s3.Client, name string) (*Set, error) {
 	if err := json.Unmarshal(s.Params, &p); err != nil {
 		return nil, fmt.Errorf("%s.json: %w", base, err)
 	}
-	if p.LeanVM != LeanVM {
-		return nil, fmt.Errorf("%s.json: keys of leanVM %q, clients load %s", base, p.LeanVM, LeanVM)
+	if p.LeanVM == "" {
+		return nil, fmt.Errorf("%s.json: names no leanVM release", base)
 	}
 	first, last, ok := strings.Cut(p.XMSSLeaves, ":")
 	f, err1 := strconv.ParseUint(first, 10, 32)
@@ -116,7 +113,7 @@ func Open(ctx context.Context, c *s3.Client, name string) (*Set, error) {
 		return nil, fmt.Errorf("%s.json: xmss_leaves %q is not first:last", base, p.XMSSLeaves)
 	}
 	s.Leaves = [2]uint32{uint32(f), uint32(l)}
-	s.XMSSLeaves, s.VRFSlots = p.XMSSLeaves, p.VRFSlots
+	s.LeanVM, s.XMSSLeaves, s.VRFSlots = p.LeanVM, p.XMSSLeaves, p.VRFSlots
 	// The record files hold one record per account, so their sizes give the
 	// record sizes, whatever the ranges.
 	if size[".bin"]%binRecord != 0 {

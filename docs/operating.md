@@ -74,6 +74,19 @@ run `up`. Say no if the nodes should differ: edit the new `network.yaml`, then
 run `devnetctl up -network <name>`. Genesis time is 45 minutes after the
 genesis step by default; pass `-delay 2h` to `new` or `up` for more.
 
+Beacon nodes keep blobs for 256 epochs, unless `network.yaml` sets
+`genesis.blob_retention_epochs` before genesis is generated.
+
+`genesis` stops if the generator's `config.yaml` lacks a fork or setting that
+`network.yaml` has, because a generator image too old for one ignores it. Set
+`images.ethereum_genesis_generator` to one that supports it.
+
+`validate`, `genesis` and `up` also check a saved `config.yaml` against the
+fork schedule, explicit attester slashings epoch and blob retention in
+`network.yaml`. A mismatch stops the command without regenerating genesis.
+Once the network's genesis is on `origin/master`, retention may differ.
+Never regenerate genesis after launch.
+
 The archive has no secrets, so `new` can't copy an archived network. When
 `networks/` is empty, bring the last one back from git for `new` to read, and
 delete it before you commit:
@@ -97,15 +110,29 @@ ID. A set lives in the networks bucket under `pq-keys/<name>`: its `.json`,
 `.bin`, `.xmss` and `.vrf` as `pq-keys` wrote them, which hold no secret,
 and its keystore archive only as `-keystores.tar.gz.age`, encrypted to every
 `age1pq1` recipient in `.sops.yaml`, because every node can read that
-bucket. Name the set in `network.yaml` with its chain ID and the pq fork at
+bucket. Name the set in `network.yaml` with its chain ID and the izar fork at
 genesis:
 
 ```yaml
 genesis:
-  forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, pq: 0}
+  forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, izar: 0}
   chain_id: 708091751
-  pq_keys: orb-708091751/a7e8b3b74ee07fec-708091751-validator
+  pq_keys: orb-708091751-leanvm-0.25/a7e8b3b74ee07fec-708091751-validator
+  pq: {leanvm: "0.25", xmss_leaves: "0:1048575", vrf_slots: "0:1048575"}
+images:
+  ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:master
 ```
+
+Izar needs a generator newer than 6.2.15, as above until there is a release.
+A network from before Izar has `pq: 0` instead, with a generator of its time.
+`genesis` stops if the genesis state doesn't hold the set's public keys.
+
+`genesis.pq` says what the set was built with, and `devnetctl` refuses a set
+that differs. `leanvm` is the leanVM release whose keys the network's
+clients and generator load, so it follows their images: the first Izar images
+load 0.25, and those of pq networks 0.24. `orb-708091751-leanvm-0.25/` holds
+the keys of the 0.24 set `orb-708091751/`, converted to 0.25: the same
+mnemonic and leaves, with the two halves of each public key swapped.
 
 Before `up`, set `secret_genesis_mnemonic` to the set's mnemonic, whose
 fingerprint is the set's first 16 hex characters, and check it:
@@ -114,6 +141,12 @@ fingerprint is the set's first 16 hex characters, and check it:
 read -rs M && printf '"%s"' "$M" | sops set --value-stdin networks/<family>/<name>/secrets.sops.yaml '["secret_genesis_mnemonic"]'; unset M
 sops -d --extract '["secret_genesis_mnemonic"]' networks/<family>/<name>/secrets.sops.yaml | python3 -I -c 'import sys,hashlib; m=" ".join(sys.stdin.read().split()); s=hashlib.pbkdf2_hmac("sha512",m.encode(),b"mnemonic",2048); print(hashlib.sha256(b"leanxmss-erc8517-keys"+s).hexdigest()[:16])'
 ```
+
+If `new` already created the tooling wallets from a different mnemonic,
+`devnetctl secrets init` and `up` stop and name the mismatched entries in
+`kubernetes.sops.yaml`. Before launch, verify the mnemonic, remove only
+those entries with `sops unset`, and rerun `devnetctl secrets init -network
+<name>` to derive the funded wallets. Don't replace wallets on a live network.
 
 Then:
 
@@ -135,6 +168,12 @@ are set up for it, from the `devnet_pq_*` variables in `ansible/group_vars/all/a
 override of a client's validator flags replaces those too. Builders aren't
 supported yet. Networks that share a key set share its chain ID, so only one
 of them may run at a time.
+
+A leanXMSS leaf must sign only once. Validators that signed on an earlier
+network with the set, or with the one it was converted from, start again at
+its first leaf, unless their clients are told a later one, such as with
+ethlambda's `--pq-first-unused-leaf` or Lighthouse's
+`--xmss-leaf-counter-start`.
 
 ## Take a network down
 
