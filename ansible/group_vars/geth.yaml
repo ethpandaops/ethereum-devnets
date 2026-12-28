@@ -18,6 +18,9 @@ geth_container_volumes:
   - "{{ geth_datadir }}:/data"
   - "{{ geth_auth_jwt_path }}:/execution-auth.jwt:ro"
   - "{{ eth_testnet_config_dir }}:/network-config:ro"
+# Geth keeps only the last --nat, so the role's IPv6 flag would replace the
+# IPv4 address in the node's ENR, and peers without IPv6 couldn't dial it.
+geth_container_command_v6: []
 geth_container_command_extra_args:
   - --override.genesis=/network-config/genesis.json
   - --http.api=eth,net,web3,debug,admin,txpool
