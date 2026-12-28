@@ -76,14 +76,18 @@ const blobRetentionEpochs = 256
 // configValues are the consensus config values that network.yaml sets apart
 // from the forks, by their name in both the generator's environment and
 // config.yaml.
-func configValues(g spec.Genesis) [][2]string {
-	retention := g.BlobRetentionEpochs
-	if retention == 0 {
-		retention = blobRetentionEpochs
-	}
-	out := [][2]string{
-		{"MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS", strconv.Itoa(retention)},
-		{"MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS", strconv.Itoa(retention)},
+func configValues(g spec.Genesis, includeRetention bool) [][2]string {
+	var out [][2]string
+	if includeRetention {
+		retention := g.BlobRetentionEpochs
+		if retention == 0 {
+			retention = blobRetentionEpochs
+		}
+		epochs := strconv.Itoa(retention)
+		out = [][2]string{
+			{"MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS", epochs},
+			{"MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS", epochs},
+		}
 	}
 	if e := g.AttesterSlashingsDisabledEpoch; e != nil {
 		out = append(out, [2]string{"ATTESTER_SLASHINGS_DISABLED_EPOCH", strconv.Itoa(*e)})
@@ -186,7 +190,7 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 	if schedule != "" {
 		w("GAS_LIMIT_SCHEDULE", schedule)
 	}
-	for _, v := range configValues(n.Genesis) {
+	for _, v := range configValues(n.Genesis, true) {
 		w(v[0], v[1])
 	}
 	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
@@ -313,7 +317,7 @@ func Generate(n *spec.Network, image, env, dest string, secrets []string, pqCach
 
 	// Checked before anything reaches dest, which up keeps once it exists.
 	metadata := filepath.Join(out, "metadata")
-	if err := checkConfig(metadata, n.Genesis); err != nil {
+	if err := CheckConfig(metadata, n.Genesis, false); err != nil {
 		return fmt.Errorf("%w; does %s support it?", err, image)
 	}
 	if err := checkPQKeys(metadata, pqCache); err != nil {
@@ -341,36 +345,40 @@ func Generate(n *spec.Network, image, env, dest string, secrets []string, pqCach
 	return nil
 }
 
-// checkConfig fails unless config.yaml in dir has the epoch of every
-// scheduled fork and the other values g sets. A generator ignores the
-// variables it doesn't know, so one too old for a setting reports no error.
-// pq is left out: its generators never wrote it to config.yaml.
-func checkConfig(dir string, g spec.Genesis) error {
+// CheckConfig compares fresh or saved consensus settings with network.yaml.
+// After launch operators may tune retention directly in config.yaml.
+func CheckConfig(dir string, g spec.Genesis, launched bool) error {
 	raw, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
 	if err != nil {
-		return errors.New("genesis generator wrote no config.yaml")
+		return err
 	}
 	var config map[string]yaml.Node
 	if err := yaml.Unmarshal(raw, &config); err != nil {
-		return fmt.Errorf("genesis generator's config.yaml: %w", err)
+		return fmt.Errorf("config.yaml: %w", err)
 	}
 	epochs, err := ForkEpochs(g.Forks)
 	if err != nil {
 		return err
 	}
-	want := configValues(g)
+	want := configValues(g, !launched)
 	for i, f := range Forks {
-		if f.Name != "pq" && epochs[i] != farFuture {
-			want = append(want, [2]string{strings.ToUpper(f.Name) + "_FORK_EPOCH", epochs[i]})
+		if f.Name == "pq" {
+			continue
+		}
+		key := strings.ToUpper(f.Name) + "_FORK_EPOCH"
+		// Older generators omit unknown forks. If present, an unscheduled
+		// fork must be disabled, even if it used to be scheduled.
+		if _, present := config[key]; present || epochs[i] != farFuture {
+			want = append(want, [2]string{key, epochs[i]})
 		}
 	}
 	for _, v := range want {
 		got, ok := config[v[0]]
 		if !ok {
-			return fmt.Errorf("genesis generator's config.yaml has no %s, which network.yaml needs at %s", v[0], v[1])
+			return fmt.Errorf("config.yaml has no %s, which network.yaml needs at %s", v[0], v[1])
 		}
 		if got.Value != v[1] {
-			return fmt.Errorf("genesis generator's config.yaml has %s: %s, but network.yaml needs %s", v[0], got.Value, v[1])
+			return fmt.Errorf("config.yaml has %s: %s, but network.yaml needs %s", v[0], got.Value, v[1])
 		}
 	}
 	return nil

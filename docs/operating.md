@@ -81,6 +81,12 @@ Beacon nodes keep blobs for 256 epochs, unless `network.yaml` sets
 `network.yaml` has, because a generator image too old for one ignores it. Set
 `images.ethereum_genesis_generator` to one that supports it.
 
+`validate`, `genesis` and `up` also check a saved `config.yaml` against the
+fork schedule, explicit attester slashings epoch and blob retention in
+`network.yaml`. A mismatch stops the command without regenerating genesis.
+Once the network's genesis is on `origin/master`, retention may differ.
+Never regenerate genesis after launch.
+
 The archive has no secrets, so `new` can't copy an archived network. When
 `networks/` is empty, bring the last one back from git for `new` to read, and
 delete it before you commit:

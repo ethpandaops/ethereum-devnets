@@ -132,6 +132,8 @@ func TestCheckConfig(t *testing.T) {
 		{"unscheduled fork unknown to the generator", retention + "ALTAIR_FORK_EPOCH: 0\nBELLATRIX_FORK_EPOCH: 0\n", spec.Genesis{Forks: map[string]int{"bellatrix": 0}}, ""},
 		{"pq isn't in config.yaml", retention + forks, spec.Genesis{Forks: map[string]int{"heze": 0, "pq": 0}}, ""},
 		{"no izar", retention + forks, spec.Genesis{Forks: map[string]int{"heze": 0, "izar": 0}}, "has no IZAR_FORK_EPOCH"},
+		{"removed heze", retention + forks, spec.Genesis{Forks: map[string]int{"gloas": 0}}, "has HEZE_FORK_EPOCH: 0"},
+		{"disabled heze", retention + strings.Replace(forks, "HEZE_FORK_EPOCH: 0", "HEZE_FORK_EPOCH: "+farFuture, 1), spec.Genesis{Forks: map[string]int{"gloas": 0}}, ""},
 		{"fork at another epoch", retention + forks, spec.Genesis{Forks: map[string]int{"gloas": 0, "heze": 20}}, "has HEZE_FORK_EPOCH: 0, but network.yaml needs 20"},
 		{"no slashings epoch", retention + forks, spec.Genesis{Forks: heze, AttesterSlashingsDisabledEpoch: &zero}, "has no ATTESTER_SLASHINGS_DISABLED_EPOCH"},
 		{"slashings epoch", retention + forks + "ATTESTER_SLASHINGS_DISABLED_EPOCH: 0\n", spec.Genesis{Forks: heze, AttesterSlashingsDisabledEpoch: &zero}, ""},
@@ -142,7 +144,7 @@ func TestCheckConfig(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tc.config), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			err := checkConfig(dir, tc.g)
+			err := CheckConfig(dir, tc.g, false)
 			switch {
 			case tc.wantErr == "" && err != nil:
 				t.Fatalf("unexpected error: %v", err)
@@ -150,6 +152,22 @@ func TestCheckConfig(t *testing.T) {
 				t.Fatalf("error %v, want one containing %q", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestLiveRetentionOverride(t *testing.T) {
+	dir := t.TempDir()
+	const config = "ALTAIR_FORK_EPOCH: 0\nMIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS: 512\nMIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS: 512\n"
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g := spec.Genesis{Forks: map[string]int{"altair": 0}}
+	if err := CheckConfig(dir, g, true); err != nil {
+		t.Fatalf("live retention override: %v", err)
+	}
+	g.Forks["altair"] = 1
+	if err := CheckConfig(dir, g, true); err == nil || !strings.Contains(err.Error(), "ALTAIR_FORK_EPOCH") {
+		t.Fatalf("expected fork mismatch even after launch, got %v", err)
 	}
 }
 

@@ -281,6 +281,19 @@ func run(cmd, path string, d *spec.Defaults, delay time.Duration, envFile string
 	}
 	dir := filepath.Join(filepath.Dir(path), "config")
 	switch cmd {
+	case "validate", "genesis", "up":
+		// Both genesis and up keep this directory if it exists. Check it
+		// before up can change infrastructure, and in CI via validate.
+		saved := filepath.Join(dir, "network-config")
+		if _, err := os.Stat(saved); err == nil {
+			if err := genesis.CheckConfig(saved, n.Genesis, gitShowExists("origin/master", saved)); err != nil {
+				return fmt.Errorf("%s: saved genesis: %w; reconcile network.yaml with the saved config, never regenerate after launch", path, err)
+			}
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+	}
+	switch cmd {
 	case "validate":
 		if err := checkOverrides(n, d, path); err != nil {
 			return err
