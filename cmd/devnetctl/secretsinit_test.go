@@ -9,6 +9,38 @@ import (
 	"github.com/ethpandaops/ethereum-devnets/internal/genesis"
 )
 
+func TestToolingAccountsAfterMnemonicChange(t *testing.T) {
+	entropy := make([]byte, 32)
+	first, err := bip39.NewMnemonic(entropy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entropy[0]++
+	second, err := bip39.NewMnemonic(entropy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "secret_faucet_privkey"
+	kube := map[string]any{}
+	if _, err := ensureToolingAccounts(kube, first); err != nil {
+		t.Fatal(err)
+	}
+	original := kube[name]
+	if original == nil {
+		t.Fatal("missing faucet wallet")
+	}
+	if added, err := ensureToolingAccounts(kube, first); err != nil || len(added) != 0 {
+		t.Fatalf("unchanged mnemonic: added %v, error %v", added, err)
+	}
+	_, err = ensureToolingAccounts(kube, second)
+	if err == nil || !strings.Contains(err.Error(), name) || strings.Contains(err.Error(), original.(string)) {
+		t.Fatal("expected a mismatch identifying the wallet by name only")
+	}
+	if kube[name] != original {
+		t.Fatal("replaced existing faucet wallet")
+	}
+}
+
 // A new network never copies its source's builder keys, though the playbook
 // references them: its wallet is premined in
 // genesis and its builder keys register on chain.

@@ -136,6 +136,12 @@ read -rs M && printf '"%s"' "$M" | sops set --value-stdin networks/<family>/<nam
 sops -d --extract '["secret_genesis_mnemonic"]' networks/<family>/<name>/secrets.sops.yaml | python3 -I -c 'import sys,hashlib; m=" ".join(sys.stdin.read().split()); s=hashlib.pbkdf2_hmac("sha512",m.encode(),b"mnemonic",2048); print(hashlib.sha256(b"leanxmss-erc8517-keys"+s).hexdigest()[:16])'
 ```
 
+If `new` already created the tooling wallets from a different mnemonic,
+`devnetctl secrets init` and `up` stop and name the mismatched entries in
+`kubernetes.sops.yaml`. Before launch, verify the mnemonic, remove only
+those entries with `sops unset`, and rerun `devnetctl secrets init -network
+<name>` to derive the funded wallets. Don't replace wallets on a live network.
+
 Then:
 
 - `devnetctl genesis` reads the set's public keys for the genesis
