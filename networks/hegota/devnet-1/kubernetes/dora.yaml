@@ -1,0 +1,5 @@
+# master reads frame transactions by devnet-0's rules and skips them all;
+# ethpandaops/dora#981 has devnet-1's. Remove this once it is merged.
+dora:
+  image:
+    tag: pk910-izar-v1.7.0
