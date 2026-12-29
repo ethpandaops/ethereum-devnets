@@ -17,6 +17,12 @@ genesis:
   # EIP-8560 from genesis on, as the devnet's spec asks: no block may carry
   # attester slashings.
   attester_slashings_disabled_epoch: 0
+  # The last 50 validators of every node are 0x01, to test their EIP-8483
+  # registrations; the other 150 are 0x02.
+  non_compounding:
+    [150-200, 350-400, 550-600, 750-800, 950-1000, 1150-1200, 1350-1400,
+     1550-1600, 1750-1800, 1950-2000, 2150-2200, 2350-2400, 2550-2600, 2750-2800,
+     2950-3000, 3150-3200, 3350-3400, 3550-3600, 3750-3800, 3950-4000, 4150-4200]
 bootnodes: {count: 2, regions: [ams3, nyc1]}
 node_defaults: {cloud: digitalocean}
 # Every node by name. Adding or removing one never renames another; use

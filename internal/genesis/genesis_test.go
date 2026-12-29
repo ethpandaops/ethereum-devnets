@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
 
@@ -168,6 +170,33 @@ func TestLiveRetentionOverride(t *testing.T) {
 	g.Forks["altair"] = 1
 	if err := CheckConfig(dir, g, true); err == nil || !strings.Contains(err.Error(), "ALTAIR_FORK_EPOCH") {
 		t.Fatalf("expected fork mismatch even after launch, got %v", err)
+	}
+}
+
+// The entries must cover every validator once and in order, or validators
+// get other keys than the ones their nodes hold.
+func TestMnemonics(t *testing.T) {
+	type entry struct {
+		Start, Count int
+		Prefix       string `yaml:"wd_prefix"`
+	}
+	const compounding = "$WITHDRAWAL_TYPE"
+	for _, tc := range []struct {
+		ranges []string
+		want   []entry
+	}{
+		{[]string{"60-80", "20-40"}, []entry{{0, 20, compounding}, {20, 20, "0x01"}, {40, 20, compounding}, {60, 20, "0x01"}, {80, 20, compounding}}},
+		{[]string{"0-10", "10-20", "90-100"}, []entry{{0, 10, "0x01"}, {10, 10, "0x01"}, {20, 70, compounding}, {90, 10, "0x01"}}},
+		{[]string{"0-100"}, []entry{{0, 100, "0x01"}}},
+	} {
+		n := &spec.Network{Genesis: spec.Genesis{Validators: 100, NonCompounding: tc.ranges}}
+		var got []entry
+		if err := yaml.Unmarshal([]byte(mnemonics(n)), &got); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%v: got %v, want %v", tc.ranges, got, tc.want)
+		}
 	}
 }
 

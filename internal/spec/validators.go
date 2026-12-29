@@ -130,6 +130,43 @@ func (n *Network) checkValidators(add func(string, ...any)) {
 	}
 }
 
+// NonCompoundingRanges are genesis.non_compounding, sorted, as checked by Load.
+func (n *Network) NonCompoundingRanges() []Range {
+	var out []Range
+	for _, s := range n.Genesis.NonCompounding {
+		if r, err := ParseRange(s); err == nil {
+			out = append(out, r)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Start < out[j].Start })
+	return out
+}
+
+// checkNonCompounding checks that genesis.non_compounding holds separate
+// ranges of genesis validators. Balance tiers go past the 32 ETH that a 0x01
+// validator can use.
+func (n *Network) checkNonCompounding(add func(string, ...any)) {
+	const where = "genesis.non_compounding"
+	if len(n.Genesis.NonCompounding) > 0 && n.Genesis.BalanceTiers != "" {
+		add("%s can't be combined with genesis.balance_tiers", where)
+	}
+	for _, s := range n.Genesis.NonCompounding {
+		if _, err := ParseRange(s); err != nil {
+			add("%s: %v", where, err)
+		}
+	}
+	covered := 0
+	for _, r := range n.NonCompoundingRanges() {
+		if r.Start < covered {
+			add("%s: %s overlaps another range", where, r)
+		}
+		if r.End > n.Genesis.Validators {
+			add("%s: %s is past genesis.validators (%d)", where, r, n.Genesis.Validators)
+		}
+		covered = max(covered, r.End)
+	}
+}
+
 // owned is a range and who holds it, a node of ours or an unassigned entry.
 type owned struct {
 	r     Range

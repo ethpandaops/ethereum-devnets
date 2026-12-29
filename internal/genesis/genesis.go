@@ -225,6 +225,35 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 	return b.String(), nil
 }
 
+// mnemonics is the generator's mnemonics.yaml for a network with
+// genesis.non_compounding: the one mnemonic as consecutive entries in index
+// order, so every validator keeps its key. The generator fills in the
+// variables, so the file holds no secret.
+func mnemonics(n *spec.Network) string {
+	var b strings.Builder
+	entry := func(start, end int, prefix string) {
+		if start < end {
+			fmt.Fprintf(&b, `- mnemonic: "${EL_AND_CL_MNEMONIC}"
+  name: "main-mnemonic"
+  start: %d
+  count: %d
+  wd_address: $WITHDRAWAL_ADDRESS
+  wd_prefix: %s
+  balance: $VALIDATOR_BALANCE
+  status: 0
+`, start, end-start, prefix)
+		}
+	}
+	next := 0
+	for _, r := range n.NonCompoundingRanges() {
+		entry(next, r.Start, "$WITHDRAWAL_TYPE")
+		entry(r.Start, r.End, "0x01")
+		next = r.End
+	}
+	entry(next, n.Genesis.Validators, "$WITHDRAWAL_TYPE")
+	return b.String()
+}
+
 // Address is the Ethereum address of a hex secp256k1 private key, such as
 // secret_buildoor_wallet_privkey.
 func Address(privHex string) (string, error) {
@@ -284,6 +313,11 @@ func Generate(n *spec.Network, image, env, dest string, secrets []string, pqCach
 			return err
 		}
 		if err := writeFile(filepath.Join(in, f), body, 0o644); err != nil {
+			return err
+		}
+	}
+	if len(n.Genesis.NonCompounding) > 0 {
+		if err := writeFile(filepath.Join(in, "cl/mnemonics.yaml"), []byte(mnemonics(n)), 0o644); err != nil {
 			return err
 		}
 	}
