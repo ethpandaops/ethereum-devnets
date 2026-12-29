@@ -37,6 +37,11 @@ unassigned:
 		{"external without holder", strings.Replace(valid, ", holder: Lodestar team", "", 1), "does not match schema"},
 		{"past genesis", strings.Replace(valid, "280-300", "280-310", 1), "280-310 is past genesis.validators (300)"},
 		{"bad range", strings.Replace(valid, "[100-200]", "[200-100]", 1), `"200-100" is not a range`},
+		{"credentials", withGenesis(valid, "credentials_0x00: [200-300], credentials_0x01: [100-200, 0-50]"), ""},
+		{"credentials past genesis", withGenesis(valid, "credentials_0x01: [290-301]"), "credentials_0x01: 290-301 is past genesis.validators (300)"},
+		{"credentials overlap", withGenesis(valid, "credentials_0x00: [49-60], credentials_0x01: [0-50]"), "credentials_0x00: 49-60 overlaps another range"},
+		{"credentials bad range", withGenesis(valid, "credentials_0x00: [50-50]"), `"50-50" is not a range`},
+		{"credentials with tiers", withGenesis(valid, `credentials_0x01: [0-50], balance_tiers: "32-64"`), "can't be combined with genesis.balance_tiers"},
 		{"unknown client", strings.Replace(valid, "lighthouse-geth-2", "lighthouse-gethx-2", 1), `"gethx" is not an execution client`},
 		{"unknown region", strings.Replace(valid, "{ validators: [100-200] }", "{ validators: [100-200], regions: [ams3] }", 1), "nodes.lighthouse-geth-2: hetzner has no region ams3"},
 		{"unknown bootnode region", strings.Replace(valid, "regions: [ams3] }", "regions: [fsn1] }", 1), "bootnodes: digitalocean has no region fsn1"},
@@ -65,6 +70,10 @@ unassigned:
 			}
 		})
 	}
+}
+
+func withGenesis(valid, fields string) string {
+	return strings.Replace(valid, "validators: 300", "validators: 300, "+fields, 1)
 }
 
 func withBuilder(valid, line string) string {

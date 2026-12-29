@@ -83,6 +83,18 @@
           "type": "string",
           "pattern": "^([a-z0-9][a-z0-9._-]*/)*[0-9a-f]{16}-[0-9]+-validator$"
         },
+        "credentials_0x00": {
+          "description": "Ranges of genesis validators with 0x00 (BLS) withdrawal credentials, whose withdrawal keys come from the network's mnemonic. Validators in neither credentials_0x00 nor credentials_0x01 are 0x02. Read only when genesis is generated. Can't be combined with balance_tiers.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/range" }
+        },
+        "credentials_0x01": {
+          "description": "Ranges of genesis validators with 0x01 withdrawal credentials; see credentials_0x00.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/range" }
+        },
         "balance_tiers": {
           "description": "Genesis balances by tier, the generator's VALIDATOR_BALANCE_TIERS: <min>-<max>[:<weight>],... in ETH. Validators are dealt to the tiers in chunks of 25 in mnemonic order. Needs a generator image that supports it, such as ethpandaops/ethereum-genesis-generator:pq-orb. Left out, every validator gets 32 ETH.",
           "type": "string",

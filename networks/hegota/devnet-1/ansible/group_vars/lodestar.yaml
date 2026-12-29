@@ -1,0 +1,7 @@
+# This devnet has no builder node, and after Gloas Lodestar's validator
+# otherwise waits 500ms for a p2p bid before each proposal. The list replaces
+# ansible/group_vars/lodestar.yaml's, so it repeats its entries.
+lodestar_validator_container_command_extra_args:
+  - --paramsFile=/network-config/config.yaml
+  - --graffiti={{ inventory_hostname }}
+  - --builder.selection=executiononly

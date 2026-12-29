@@ -77,6 +77,9 @@ genesis step by default; pass `-delay 2h` to `new` or `up` for more.
 Beacon nodes keep blobs for 256 epochs, unless `network.yaml` sets
 `genesis.blob_retention_epochs` before genesis is generated.
 
+Every genesis validator has `0x02` withdrawal credentials, except the ranges
+in `genesis.credentials_0x00` and `genesis.credentials_0x01`.
+
 `genesis` stops if the generator's `config.yaml` lacks a fork or setting that
 `network.yaml` has, because a generator image too old for one ignores it. Set
 `images.ethereum_genesis_generator` to one that supports it.
