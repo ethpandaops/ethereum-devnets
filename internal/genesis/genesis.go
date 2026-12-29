@@ -226,9 +226,10 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 }
 
 // mnemonics is the generator's mnemonics.yaml for a network with
-// genesis.non_compounding: the one mnemonic as consecutive entries in index
-// order, so every validator keeps its key. The generator fills in the
-// variables, so the file holds no secret.
+// genesis.credentials_0x00 or credentials_0x01: the one mnemonic as
+// consecutive entries in index order, so every validator keeps its key. The
+// generator fills in the variables, so the file holds no secret. It ignores
+// wd_address for 0x00 and derives the withdrawal key from the mnemonic.
 func mnemonics(n *spec.Network) string {
 	var b strings.Builder
 	entry := func(start, end int, prefix string) {
@@ -245,9 +246,9 @@ func mnemonics(n *spec.Network) string {
 		}
 	}
 	next := 0
-	for _, r := range n.NonCompoundingRanges() {
+	for _, r := range n.CredentialRanges() {
 		entry(next, r.Start, "$WITHDRAWAL_TYPE")
-		entry(r.Start, r.End, "0x01")
+		entry(r.Start, r.End, r.Prefix)
 		next = r.End
 	}
 	entry(next, n.Genesis.Validators, "$WITHDRAWAL_TYPE")
@@ -316,7 +317,7 @@ func Generate(n *spec.Network, image, env, dest string, secrets []string, pqCach
 			return err
 		}
 	}
-	if len(n.Genesis.NonCompounding) > 0 {
+	if len(n.CredentialRanges()) > 0 {
 		if err := writeFile(filepath.Join(in, "cl/mnemonics.yaml"), []byte(mnemonics(n)), 0o644); err != nil {
 			return err
 		}

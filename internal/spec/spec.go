@@ -80,9 +80,10 @@ type Genesis struct {
 	// from the Gloas epoch.
 	GasLimitSchedule []GasLimitEntry `yaml:"gas_limit_schedule"`
 	BalanceTiers     string          `yaml:"balance_tiers"`
-	// NonCompounding are the ranges of genesis validators with 0x01
-	// withdrawal credentials; every other one has 0x02.
-	NonCompounding []string `yaml:"non_compounding"`
+	// Credentials0x00 and Credentials0x01 are the ranges of genesis
+	// validators with those withdrawal credentials; every other one has 0x02.
+	Credentials0x00 []string `yaml:"credentials_0x00"`
+	Credentials0x01 []string `yaml:"credentials_0x01"`
 	// AttesterSlashingsDisabledEpoch is EIP-8560's
 	// ATTESTER_SLASHINGS_DISABLED_EPOCH; nil means the generator's default.
 	AttesterSlashingsDisabledEpoch *int `yaml:"attester_slashings_disabled_epoch"`
@@ -442,7 +443,7 @@ func (n *Network) check(path string, d *Defaults) []string {
 		}
 	}
 	n.checkValidators(add)
-	n.checkNonCompounding(add)
+	n.checkCredentials(add)
 	n.checkPQ(add)
 	// mgmt's ArgoCD names each tool's app general-<family>-<name>-<tool>
 	// (platform's devnets-discovery ApplicationSet) and renders it as the

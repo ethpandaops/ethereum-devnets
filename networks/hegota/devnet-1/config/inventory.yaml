@@ -11,9 +11,9 @@ all:
                 bootnode-1:
                     ansible_host: 64.225.67.115
                     arch: amd64
-                    bootnodoor_fact_el_enr: enr:-JC4QHVyM9CyXdy97u89D9GrDlBY-QpnRZS8Mo3x8HkIdQaNPlpPuwShpdDSfMfHT84J62pztEGjnvbmhe5YehXu5joBg2V0aMfGhNgRZa-AgmlkgnY0gmlwhEDhQ3OJc2VjcDI1NmsxoQKjBsZuGlcQsjkRKHwnpTgUT5NSn1jagxiW2xfAOmIen4N1ZHCCIzI
+                    bootnodoor_fact_el_enr: enr:-JC4QAptjveTQtPi1kgiDOg2QF2uXScPWvT68q7rQY7yj_hUU6Owt16bXzW8szcb0dtvdyeztHmlmBNuGf8B4S8HeooBg2V0aMfGhHDgIqeAgmlkgnY0gmlwhEDhQ3OJc2VjcDI1NmsxoQKjBsZuGlcQsjkRKHwnpTgUT5NSn1jagxiW2xfAOmIen4N1ZHCCIzI
                     bootnodoor_fact_enode: enode://a306c66e1a5710b23911287c27a538144f93529f58da831896db17c03a621e9ff590d479c27e0afd121b01ff46238f3146fa344f84ea648affb8dd2f134b4ae8@64.225.67.115:0?discport=9010
-                    bootnodoor_fact_enr: enr:-Ka4QCFRBHtR7YhhKU4BJXEujKTiiFqc5-Z-hXTOmZBmNnOWDiMBolwc_Df20-LccP6EPUvZW9OL8Y5pqv3BHY4yDHwBg2V0aMfGhNgRZa-AhGV0aDKQUjh3FZAxOSYUAAAAAAAAAIJpZIJ2NIJpcIRA4UNziXNlY3AyNTZrMaECowbGbhpXELI5ESh8J6U4FE-TUp9Y2oMYltsXwDpiHp-DdWRwgiMy
+                    bootnodoor_fact_enr: enr:-Ka4QItxvnRxcBz_NpXNWK4HvWPfY1ph4i4_0nRqIEFvXLQYJm0nP_n3D8S0BKYwl-kNZkrXeTa1o5tGC5HXxQcxJ5ABg2V0aMfGhHDgIqeAhGV0aDKQ2o_PU5AxOSYUAAAAAAAAAIJpZIJ2NIJpcIRA4UNziXNlY3AyNTZrMaECowbGbhpXELI5ESh8J6U4FE-TUp9Y2oMYltsXwDpiHp-DdWRwgiMy
                     bootstrap_default_user_authorized_keys_github_all:
                         - barnabasbusa
                         - parithosh
@@ -35,9 +35,9 @@ all:
                 bootnode-2:
                     ansible_host: 104.248.51.249
                     arch: amd64
-                    bootnodoor_fact_el_enr: enr:-JC4QBBjNAb3V8-0Ndsit1CQvE1rhR25GX14ofukiQdrt1TpI7E15ObRSZ95zwUquS4mUloRsVI8f1yKYiOBluawOz4Bg2V0aMfGhNgRZa-AgmlkgnY0gmlwhGj4M_mJc2VjcDI1NmsxoQIrh6zxb2_3GEGbQ4Ya9wZ4X-qj2XXkxSVSS2kH4YUIF4N1ZHCCIzI
+                    bootnodoor_fact_el_enr: enr:-JC4QIxKlz_Rl_1XRBqSXE4wfzGuNtDWgdCTdtAR_WK3yKo_COEAZrtFOueYfEJvc4aaPmocIdWcHyKgAE_1hP81G28Bg2V0aMfGhHDgIqeAgmlkgnY0gmlwhGj4M_mJc2VjcDI1NmsxoQIrh6zxb2_3GEGbQ4Ya9wZ4X-qj2XXkxSVSS2kH4YUIF4N1ZHCCIzI
                     bootnodoor_fact_enode: enode://2b87acf16f6ff718419b43861af706785feaa3d975e4c525524b6907e185081785ab541a414508555772b9809946c0160eac2f13e052e7a607e41cc32e815de6@104.248.51.249:0?discport=9010
-                    bootnodoor_fact_enr: enr:-Ka4QLm3eq1tT3UIq6SISs8MXwiDHCEgjUVX-XtqWnJt1rZAU9sYNN8GIzxg_BAz-_CdLZ73aqAClXtjWRTf0vNPqEIBg2V0aMfGhNgRZa-AhGV0aDKQUjh3FZAxOSYUAAAAAAAAAIJpZIJ2NIJpcIRo-DP5iXNlY3AyNTZrMaECK4es8W9v9xhBm0OGGvcGeF_qo9l15MUlUktpB-GFCBeDdWRwgiMy
+                    bootnodoor_fact_enr: enr:-Ka4QEbVdGKvB6BtpAzH1UUBcHh--aYfFRjR1kZK9Xqt3gauTn1qvF5BcfQpd4eiEkI0FXp5t6TpjclpEOlCUWAmemQBg2V0aMfGhHDgIqeAhGV0aDKQ2o_PU5AxOSYUAAAAAAAAAIJpZIJ2NIJpcIRo-DP5iXNlY3AyNTZrMaECK4es8W9v9xhBm0OGGvcGeF_qo9l15MUlUktpB-GFCBeDdWRwgiMy
                     bootstrap_default_user_authorized_keys_github_all:
                         - barnabasbusa
                         - parithosh

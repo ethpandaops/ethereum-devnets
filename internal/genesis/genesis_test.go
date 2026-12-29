@@ -182,20 +182,20 @@ func TestMnemonics(t *testing.T) {
 	}
 	const compounding = "$WITHDRAWAL_TYPE"
 	for _, tc := range []struct {
-		ranges []string
-		want   []entry
+		bls, execution []string
+		want           []entry
 	}{
-		{[]string{"60-80", "20-40"}, []entry{{0, 20, compounding}, {20, 20, "0x01"}, {40, 20, compounding}, {60, 20, "0x01"}, {80, 20, compounding}}},
-		{[]string{"0-10", "10-20", "90-100"}, []entry{{0, 10, "0x01"}, {10, 10, "0x01"}, {20, 70, compounding}, {90, 10, "0x01"}}},
-		{[]string{"0-100"}, []entry{{0, 100, "0x01"}}},
+		{[]string{"20-40"}, []string{"60-80"}, []entry{{0, 20, compounding}, {20, 20, "0x00"}, {40, 20, compounding}, {60, 20, "0x01"}, {80, 20, compounding}}},
+		{[]string{"10-20"}, []string{"90-100", "0-10"}, []entry{{0, 10, "0x01"}, {10, 10, "0x00"}, {20, 70, compounding}, {90, 10, "0x01"}}},
+		{nil, []string{"0-100"}, []entry{{0, 100, "0x01"}}},
 	} {
-		n := &spec.Network{Genesis: spec.Genesis{Validators: 100, NonCompounding: tc.ranges}}
+		n := &spec.Network{Genesis: spec.Genesis{Validators: 100, Credentials0x00: tc.bls, Credentials0x01: tc.execution}}
 		var got []entry
 		if err := yaml.Unmarshal([]byte(mnemonics(n)), &got); err != nil {
 			t.Fatal(err)
 		}
 		if !slices.Equal(got, tc.want) {
-			t.Errorf("%v: got %v, want %v", tc.ranges, got, tc.want)
+			t.Errorf("0x00 %v, 0x01 %v: got %v, want %v", tc.bls, tc.execution, got, tc.want)
 		}
 	}
 }

@@ -6,7 +6,7 @@ forky:
                 network:
                     name: hegota-devnet-1
                     spec:
-                        genesis_time: 1798549260
+                        genesis_time: 1798556460
                         seconds_per_slot: 12
                         slots_per_epoch: 32
             indexer: {}
