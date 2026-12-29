@@ -31,6 +31,9 @@ dora:
           name: ethlambda-reth-1
           url: https://bn-ethlambda-reth-1.srv.hegota-devnet-1.ethpandaops.io
         - authGroup: pandaops
+          name: grandine-geth-1
+          url: https://bn-grandine-geth-1.srv.hegota-devnet-1.ethpandaops.io
+        - authGroup: pandaops
           name: lighthouse-erigon-1
           url: https://bn-lighthouse-erigon-1.srv.hegota-devnet-1.ethpandaops.io
         - authGroup: pandaops
@@ -101,6 +104,9 @@ dora:
         - authGroup: pandaops
           name: ethlambda-reth-1
           url: https://rpc-ethlambda-reth-1.srv.hegota-devnet-1.ethpandaops.io
+        - authGroup: pandaops
+          name: grandine-geth-1
+          url: https://rpc-grandine-geth-1.srv.hegota-devnet-1.ethpandaops.io
         - authGroup: pandaops
           name: lighthouse-erigon-1
           url: https://rpc-lighthouse-erigon-1.srv.hegota-devnet-1.ethpandaops.io

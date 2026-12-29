@@ -21,6 +21,8 @@ forkmon:
           name: ethlambda-nethermind-1
         - addr: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-ethlambda-reth-1.srv.hegota-devnet-1.ethpandaops.io
           name: ethlambda-reth-1
+        - addr: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-grandine-geth-1.srv.hegota-devnet-1.ethpandaops.io
+          name: grandine-geth-1
         - addr: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-erigon-1.srv.hegota-devnet-1.ethpandaops.io
           name: lighthouse-erigon-1
         - addr: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-ethrex-1.srv.hegota-devnet-1.ethpandaops.io

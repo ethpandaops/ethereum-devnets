@@ -34,6 +34,16 @@ tracoor-single:
               name: ethlambda-reth-1
             - ethereum:
                 beacon:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-grandine-geth-1.srv.hegota-devnet-1.ethpandaops.io
+                execution:
+                    nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-grandine-geth-1.srv.hegota-devnet-1.ethpandaops.io
+                    traceDisableMemory: true
+                    traceDisableStack: true
+                    traceDisableStorage: true
+                overrideNetworkName: hegota-devnet-1
+              name: grandine-geth-1
+            - ethereum:
+                beacon:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-erigon-1.srv.hegota-devnet-1.ethpandaops.io
                 execution:
                     nodeAddress: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-erigon-1.srv.hegota-devnet-1.ethpandaops.io

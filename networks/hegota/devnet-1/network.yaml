@@ -4,22 +4,23 @@
 # https://notes.ethereum.org/@ethpandaops/hegota-devnet-1
 #
 # The nodes, validator split and forks are hegota-devnet-0's
-# (ethpandaops/hegota-devnets, archived): Gloas at genesis and a live Heze
-# transition at epoch 20. Its ePBS builder is left out: buildoor builds Heze
-# payloads with inclusion lists over engine_forkchoiceUpdatedV5, which no
-# execution client has here.
+# (ethpandaops/hegota-devnets, archived), plus a Grandine node: Gloas at
+# genesis and a live Heze transition at epoch 20. The ePBS builder is left
+# out: buildoor builds Heze payloads with inclusion lists over
+# engine_forkchoiceUpdatedV5, which no execution client has here.
 
 name: hegota-devnet-1
 genesis:
-  validators: 4200
+  validators: 4400
   forks: {electra: 0, fulu: 0, gloas: 0, heze: 20}
   gas_limit_schedule: [{epoch: 0, gas_limit: 200000000}]
   # EIP-8560 from genesis on, as the devnet's spec asks: no block may carry
   # attester slashings.
   attester_slashings_disabled_epoch: 0
-  # Whole nodes, one per consensus client; the other 14 are 0x02. 0x01
-  # validators can register PQ keys (EIP-8483), 0x00 ones only after a
-  # BLS-to-execution change. Heze deposits can't create 0x00 ones (EIP-8365).
+  # Whole nodes, one per consensus client except Grandine, which has only one
+  # node; the other 15 are 0x02. 0x01 validators can register PQ keys
+  # (EIP-8483), 0x00 ones only after a BLS-to-execution change. Heze deposits
+  # can't create 0x00 ones (EIP-8365).
   # 0x00: lodestar-reth-1, ethlambda-nethermind-1.
   credentials_0x00: [2000-2200, 3200-3400]
   # 0x01: lighthouse-ethrex-1, prysm-geth-1, teku-besu-1, nimbus-nimbusel-1,
@@ -32,7 +33,7 @@ node_defaults: {cloud: digitalocean}
 # validators 0 to 199. Every genesis validator is on exactly one node or in
 # unassigned.
 #
-# 21 client pairs with 200 validators each, so every node is a supernode.
+# 22 client pairs with 200 validators each, so every node is a supernode.
 # silver's validators run Lighthouse's validator client.
 nodes:
   lighthouse-geth-1: {validators: [0-200]}
@@ -56,6 +57,7 @@ nodes:
   ethlambda-ethrex-1: {validators: [3600-3800]}
   silver-erigon-1: {validators: [3800-4000]}
   silver-nimbusel-1: {validators: [4000-4200]}
+  grandine-geth-1: {validators: [4200-4400]}
 # Kubernetes tools; devnetctl render always adds config.<network>.
 tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, forkmon, forky, tracoor, syncoor]
 images:
@@ -67,6 +69,7 @@ images:
   nimbus: ethpandaops/nimbus-eth2:hegota-devnet-1
   ethlambda: ethpandaops/ethlambda:hegota-devnet-1
   silver: ethpandaops/silver:hegota-devnet-1
+  grandine: ethpandaops/grandine:hegota-devnet-1
   geth: ethpandaops/geth:hegota-devnet-1
   nethermind: ethpandaops/nethermind:hegota-devnet-1
   erigon: ethpandaops/erigon:hegota-devnet-1

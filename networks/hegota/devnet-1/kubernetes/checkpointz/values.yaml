@@ -12,6 +12,9 @@ checkpointz:
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-ethlambda-reth-1.srv.hegota-devnet-1.ethpandaops.io
                   dataProvider: true
                   name: ethlambda-reth-1
+                - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-grandine-geth-1.srv.hegota-devnet-1.ethpandaops.io
+                  dataProvider: true
+                  name: grandine-geth-1
                 - address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-erigon-1.srv.hegota-devnet-1.ethpandaops.io
                   dataProvider: true
                   name: lighthouse-erigon-1

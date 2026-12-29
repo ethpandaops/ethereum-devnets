@@ -13,7 +13,7 @@ all:
                     arch: amd64
                     bootnodoor_fact_el_enr: enr:-JC4QAptjveTQtPi1kgiDOg2QF2uXScPWvT68q7rQY7yj_hUU6Owt16bXzW8szcb0dtvdyeztHmlmBNuGf8B4S8HeooBg2V0aMfGhHDgIqeAgmlkgnY0gmlwhEDhQ3OJc2VjcDI1NmsxoQKjBsZuGlcQsjkRKHwnpTgUT5NSn1jagxiW2xfAOmIen4N1ZHCCIzI
                     bootnodoor_fact_enode: enode://a306c66e1a5710b23911287c27a538144f93529f58da831896db17c03a621e9ff590d479c27e0afd121b01ff46238f3146fa344f84ea648affb8dd2f134b4ae8@64.225.67.115:0?discport=9010
-                    bootnodoor_fact_enr: enr:-Ka4QItxvnRxcBz_NpXNWK4HvWPfY1ph4i4_0nRqIEFvXLQYJm0nP_n3D8S0BKYwl-kNZkrXeTa1o5tGC5HXxQcxJ5ABg2V0aMfGhHDgIqeAhGV0aDKQ2o_PU5AxOSYUAAAAAAAAAIJpZIJ2NIJpcIRA4UNziXNlY3AyNTZrMaECowbGbhpXELI5ESh8J6U4FE-TUp9Y2oMYltsXwDpiHp-DdWRwgiMy
+                    bootnodoor_fact_enr: enr:-Ka4QKszTVJxg-gWoaITfCgkepEq6J4tu2ycg2UmhqTmHwd0KlCNJJmynrxkDGkEMosh-mOJLWiBN15a1QX0_Likz-oBg2V0aMfGhHDgIqeAhGV0aDKQmsodMpAxOSYUAAAAAAAAAIJpZIJ2NIJpcIRA4UNziXNlY3AyNTZrMaECowbGbhpXELI5ESh8J6U4FE-TUp9Y2oMYltsXwDpiHp-DdWRwgiMy
                     bootstrap_default_user_authorized_keys_github_all:
                         - barnabasbusa
                         - parithosh
@@ -37,7 +37,7 @@ all:
                     arch: amd64
                     bootnodoor_fact_el_enr: enr:-JC4QIxKlz_Rl_1XRBqSXE4wfzGuNtDWgdCTdtAR_WK3yKo_COEAZrtFOueYfEJvc4aaPmocIdWcHyKgAE_1hP81G28Bg2V0aMfGhHDgIqeAgmlkgnY0gmlwhGj4M_mJc2VjcDI1NmsxoQIrh6zxb2_3GEGbQ4Ya9wZ4X-qj2XXkxSVSS2kH4YUIF4N1ZHCCIzI
                     bootnodoor_fact_enode: enode://2b87acf16f6ff718419b43861af706785feaa3d975e4c525524b6907e185081785ab541a414508555772b9809946c0160eac2f13e052e7a607e41cc32e815de6@104.248.51.249:0?discport=9010
-                    bootnodoor_fact_enr: enr:-Ka4QEbVdGKvB6BtpAzH1UUBcHh--aYfFRjR1kZK9Xqt3gauTn1qvF5BcfQpd4eiEkI0FXp5t6TpjclpEOlCUWAmemQBg2V0aMfGhHDgIqeAhGV0aDKQ2o_PU5AxOSYUAAAAAAAAAIJpZIJ2NIJpcIRo-DP5iXNlY3AyNTZrMaECK4es8W9v9xhBm0OGGvcGeF_qo9l15MUlUktpB-GFCBeDdWRwgiMy
+                    bootnodoor_fact_enr: enr:-Ka4QL-3r1f12smzyqhTFyuK16YbrgXO1qD8p0wsYrWoyQK-fftJOyI3xyDsoptP4CgLSB3NAcnxu0cGQ2wszCV3TcYBg2V0aMfGhHDgIqeAhGV0aDKQmsodMpAxOSYUAAAAAAAAAIJpZIJ2NIJpcIRo-DP5iXNlY3AyNTZrMaECK4es8W9v9xhBm0OGGvcGeF_qo9l15MUlUktpB-GFCBeDdWRwgiMy
                     bootstrap_default_user_authorized_keys_github_all:
                         - barnabasbusa
                         - parithosh
@@ -59,6 +59,7 @@ all:
         consensus_node:
             children:
                 ethlambda: {}
+                grandine: {}
                 lighthouse: {}
                 lodestar: {}
                 nimbus: {}
@@ -208,9 +209,47 @@ all:
                 reth: {}
         geth:
             children:
+                grandine_geth: {}
                 lighthouse_geth: {}
                 nimbus_geth: {}
                 prysm_geth: {}
+        grandine:
+            children:
+                grandine_geth: {}
+        grandine_geth:
+            hosts:
+                grandine-geth-1:
+                    ansible_host: 159.89.166.120
+                    arch: amd64
+                    bootstrap_default_user_authorized_keys_github_all:
+                        - barnabasbusa
+                        - parithosh
+                        - pk910
+                        - qu0b
+                        - samcm
+                        - savid
+                        - skylenet
+                    bootstrap_default_user_authorized_keys_github_team_cl:
+                        - ArtiomTr
+                        - hangleang
+                        - povi
+                        - sauliusgrigaitis
+                        - tumas
+                    bootstrap_default_user_authorized_keys_github_team_el:
+                        - gballet
+                        - jrhea
+                        - lightclient
+                        - MariusVanDerWijden
+                        - rjl493456442
+                    cloud: digitalocean
+                    cloud_region: blr1
+                    devnet_validators_enabled: true
+                    eth_testnet_config_local_dir_src: /var/lib/devnet/bundle/network-config/
+                    ethereum_node_cl_supernode_enabled: true
+                    ethereum_node_cl_validator_enabled: true
+                    ipv6: 2400:6180:100:d0:0:2:a23:5001
+                    validator_keys_expected_range: 4200-4400
+                    validator_keys_local_dir: /var/lib/devnet/validator_keys
         lighthouse:
             children:
                 lighthouse_erigon: {}
@@ -1112,7 +1151,7 @@ all:
             ethlambda: ethpandaops/ethlambda:hegota-devnet-1
             ethrex: ethpandaops/ethrex:hegota-devnet-1
             geth: ethpandaops/geth:hegota-devnet-1
-            grandine: ethpandaops/grandine:develop
+            grandine: ethpandaops/grandine:hegota-devnet-1
             lighthouse: ethpandaops/lighthouse:hegota-devnet-1
             lodestar: ethpandaops/lodestar:hegota-devnet-1
             nethermind: ethpandaops/nethermind:hegota-devnet-1
@@ -1180,6 +1219,10 @@ all:
             AnkushinDaniil: !unsafe |-
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAKnDj4zsjawKv3Vvp8Jlhv7Tp92w9sMd//CSR0W+2eh
                 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC3YoXJdUinYRJE4h9aeeYaqCpxxY+7eq/g7DaoD99mPcICD5Yj/b0PPunmuiKzzjcTUwe0MSXDcd78tVZAVB4PeLS895fQuK3JleO4DjS6im2ouhr/lIlORbx981Fm9ILOqWdG0DNyCUUzd5n3JulUm32pQkoTuSQcb1HY2/BAm/Z0JijiSiTo+jvnT6D8z07urGfDo3RLEd5tIACPN7F4hiW/GhCs3pb33O5sYsY3sq/a3Ly8jKd+3dZJuYkb9MJU09HcTgnFPOQBr39TAsFxjVQDk9BRQ2jYNrQeHataUU7CH0eMLy+WCRmCmIo9CVqWPOv557sPfz6Q7zsNDzPX07P4v9jOTR7Dh+80vsA6fgK2OnigaoeE45SW1GZh1/oUjOdghOpnNGZQqbdCgEupgM/DY8t5JOJ5SqVGuGUeqGkckB74tuUJNkb/MzhGgyN3p70bBMRX7Nq1TP2lP29Mge5e2nNMFciIffECut19aRInBLqOn6ccCa6NjU+vLgE=
+            ArtiomTr: !unsafe |-
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFo9AIzLNtPsx7IHPFmlzkxUqoiOUrsU6pdxeXqbNdrG
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILaK6L4Tf7quHdj8BEJQ8L3kHOxMU1LcOxRt31Wh+gDt
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJF0VvXLvBanMKlf40yVE55xjdbAcC2uqh7mr8Pby6y2
             AskAlexSharov: !unsafe |-
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPykShUAkj0YU9/XtGW4LK5rQlf1z9D0u7cNO7Xn5d7J
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJezZg/7ylPUKEfMwz0wl5OxJ95DF5WLoEPxbzwqnuEO
@@ -1321,6 +1364,9 @@ all:
             grapebaba: !unsafe |-
                 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDKSw0TurO8OZvMfmygCF7avXTOGPvFqIsvRLstnYxxfzypHDYHw6kdI/4utD2XWGGHSyKok2/UnkpqKfGD+5z7sZCGt3YCBtx2CYjN10UrTHoqPH3/FVqVwSFe2XKrC5khM0pkehPmB8y4dbdeA7oEw/fymyMIQvsgS6kNcU71CtorjoMtkIxBHLi2f0Xi193JIsNusXmSASLaw+thjregNQTd3CEoWknBE7lxlwyDMmClSkcL417HF0yIVzglVQMt4LkpcNbaCtnw5cd0sxkaDXt4ZuI938MhfuVMGRgtE5p7erGX3LLqL6Vm3zad8+qSDoJ1h3iA0DWPFtWq+9dGoCunPRkvXxWMlTsEXNasNotUC1OrgoOKpl79/dAr6XnJ8cutUZ7tw6yECOsER9/EoePOKaBctgbxvj+uJ93T7tuyablzVky7zm56lyhqRgwLe4wFfikU/DhU4Q77WNhgkLDuC3o/gJnt45cziC8WHJcpcvmImuuWA7xm+3wC05U=
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMUIYnBeycpZBGdiMZ1WpvfexMtI75aNubLPpVsdlD61
+            hangleang: !unsafe |-
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDlnJRIu1M/RWKEMgLKeJocMUUoGTbWbpBNHVUHDYMlU
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHwHXNreeRmBefJGYFOq7sQNPZo+NxGtR9n5/ig3pD+S
             ilitteri: !unsafe |-
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGD2zY/wMpNobVCo6LGLQucYZaI0ZIcQkw5M12nw4h80
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHHe7wqYE/QspcG0BdrS/zCB6wxrw2sL2KIlVhzFXElB
@@ -1418,6 +1464,7 @@ all:
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICKNJUW6esciPit15RsFxxKpDx8tnrF8Nv0XIRaELHas
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA/UAsPiDtW/PJlDVG9xmxPYoByaZnRXF2WBtb5XP0Fy
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINXR2kiqPWA4fgVV4ibRpzMUxD3YyLZ6VfYWYH7KR8rl
+            povi: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICoa3ZGPb+7fPBHeMEsneTUOpZ58rUtPgLC5ethlQMwL
             prestonvanloon: !unsafe |-
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILhE//tRmG5icQond8KZFMt8LGqPDPMzehy+EmCAEz4z
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIs6GLAKdWR6z5462hQQ7K7ZAvPzG0hlZ/ChsYEzdLz/
@@ -1451,6 +1498,7 @@ all:
                 sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEag9fTBPk7EUUTPFJiv/YnduoKgRWabSYGzLGsjXqo1AAAACnNzaDpnaXRodWI=
                 sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAID9Z9x5gQEB7pTRuwhgB58K/kqKUAZq00AZ2HVRnx+b+AAAACnNzaDpnaXRodWI=
             satushh: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILQgzGl8K3t5XbIgU4lQMpsDXArTktDzJBpfSSUquBMk
+            sauliusgrigaitis: !unsafe ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQC9VrfTlkQr2aR9fr5GxRhRWEhbr7Fgq6HH5o14H5Z5Dk/vl4hRlunhL+heaF+iilKFJVnJ3lUgdpychitxPp75uItCEWPs/ncfNatj9Xwdf7p2L6iL+KggxkRs+GLGl0Rgjc5XdTqWLgFEGbGDEsRZsY/joyTP0E+5T/jAJaTfZ31hCUfv00TVLFTOXlkTodVRUqZnz2o10wmjigvgzKO8/JUnZeR28Rphxa//PZevTEZy3lgMfnSaQw9PHaeE8LE/05aDt1tLBY4Tx/G07LkgDYQ+/Jv1QBdiBnGQKAN0IfoCRnXIgh6ySYfc2pVhfk6yHvjsXjqsTqtQwXcuVCUucQJSUJM2Ehu9zFJW7QcXy5R1BXokFDRUdppsVLqsEwvSq7gmNE49wwG5yHuaQvL6/OOkrXnZa6NDYnedqd+NQr6XfuvZAG0yLMqly8vASzRRn2rI8BCcHA91ii7IQXawbwXXydup3zfw4IPmeIQlkyOQvQcKilU1gHHHApqAzTA9J94hx3PaUcAZxLO1olScFrDk/lkbyFW0OMrnIDaxiCasKhDoMtF7QBFrLZj+mQ6VW3axR+bqYvScWXh+MLQQ/OptvGh80Glj9WcBk2ZBk4xKp21/6VnhgeDCcwCH4cAL+J2No+rB3eEdFXf1X2m3Pmlghlc5BI5Fhx0bfbnmcw==
             savid: !unsafe |-
                 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDaibdNy6k0CHVQDn5Vr2pIIs53odS19UR7pETWJjNTJjjPGd0VxIsne3eAM+LAvMTAvTiXtf4U4J59HADaVD/RWbZDqk4I77PzWr8lWIqeS/t5Rh0m7bJVfoGpocBzdd/TX4z6d4pqbHh4lbTBx2K5SezMdJAq/6hI2Pd1F+PA1PA+jyFlknVOngL87rN3BSlAI9/Pas+doEL74bgYR/xdtCbECJGZQ7dgIHIrSAv5jh5RWMubaiwR4uy/qCUoHGSxTaOPMSlrik0I39GuPeuZPU3knAo+ZBgHLkZBFLRST9C3Ad9OoFFZmizjdw2g1+bNRfYQHTqgrqOg+IA4yRrDm1i2yiSTvuvtrc4Jqqlzx9amr9HSrIHP0ULvtcaPIzEpC8+bvcGsxCFsH6gwJG15Ds/0YuboWrBCxijAJlt3KtmXxK6ZSN5PzjNq1Oyv1tamF9LVivVqO0IbX4li75EAt85qqEIaL7yQG1b+lHpq5Y3q8TknSTVKQLplaLxdadCvnylK3VsjksTJ/hinPHz/6c5vSyLUonmB0b7TiqOnkWElMHB/VRecIkataSVfnQFsuMJa4RUSzLswhqzltKYDUfg5F+a+kUjcc7l+od+t3Ao4Necp2W7nvKE0P3pLfFhoRP8gl6EEKE/MVk2B+KmUgRh2sdqCRpzk/jd0koVDPw==
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIOV/tH6s5xex2UjcHdPM96jJxWyjs06wLT/L4VoEVdm
@@ -1496,6 +1544,11 @@ all:
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBYrFJTLW7tt0irEmCAZ5dcEXj7zKn/+o0bhxY2C8sci
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM7UpgYu+fr1993uxHsmrLq69QQvMvB/3NLXrxiKwDGG
             tersec: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILi74JnHJUmNTCZx4mM4fvEAwC9G0E02hqwmjLvYPafe
+            tumas: !unsafe |-
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOiJR46XXic0M511Zvo4SmN6mUcL+vp77qHF44EDzT2R
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOtaexrFtS956EFcYmUTaOvX9l8PP+IbkTRVJQgFdVGI
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM2MKxAPIvUKBzD4YwUUzhXVKIWw+dTclK6iPn4402FP
+                ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGGelrG8KCrgCmUk9t2rhTqYcTYM/7CGB5Ax7ALbS8B+
             twoeths: !unsafe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGgBLUVUFjFNR7KzMVSU4721XilVlK1haSJ1ceLVr5q7
             vladimir-ea: !unsafe |-
                 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDsEFOrUoqDdqS3dQoC+SACke+D49q0QvJpFcmSnMgsR

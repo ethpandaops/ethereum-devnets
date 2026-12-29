@@ -41,6 +41,9 @@ powfaucet:
         - name: ethlambda-reth-1
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-ethlambda-reth-1.srv.hegota-devnet-1.ethpandaops.io
+        - name: grandine-geth-1
+          priority: 5
+          url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-grandine-geth-1.srv.hegota-devnet-1.ethpandaops.io
         - name: lighthouse-erigon-1
           priority: 5
           url: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-erigon-1.srv.hegota-devnet-1.ethpandaops.io

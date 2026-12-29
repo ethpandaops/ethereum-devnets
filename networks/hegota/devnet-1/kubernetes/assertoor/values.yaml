@@ -11,6 +11,9 @@ assertoor:
         - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-ethlambda-reth-1.srv.hegota-devnet-1.ethpandaops.io
           executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-ethlambda-reth-1.srv.hegota-devnet-1.ethpandaops.io
           name: ethlambda-reth-1
+        - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-grandine-geth-1.srv.hegota-devnet-1.ethpandaops.io
+          executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-grandine-geth-1.srv.hegota-devnet-1.ethpandaops.io
+          name: grandine-geth-1
         - consensusUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-erigon-1.srv.hegota-devnet-1.ethpandaops.io
           executionUrl: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@rpc-lighthouse-erigon-1.srv.hegota-devnet-1.ethpandaops.io
           name: lighthouse-erigon-1
@@ -71,6 +74,7 @@ assertoor:
             - ethlambda-ethrex-1
             - ethlambda-nethermind-1
             - ethlambda-reth-1
+            - grandine-geth-1
             - lighthouse-erigon-1
             - lighthouse-ethrex-1
             - lighthouse-geth-1
@@ -93,6 +97,7 @@ assertoor:
             - ethlambda-ethrex-1
             - ethlambda-nethermind-1
             - ethlambda-reth-1
+            - grandine-geth-1
             - lighthouse-erigon-1
             - lighthouse-ethrex-1
             - lighthouse-geth-1

@@ -41,6 +41,15 @@ hosts:
       el: reth
       supernode: true
       validators: 3400-3600
+    - name: grandine-geth-1
+      group: grandine-geth
+      cloud: digitalocean
+      region: blr1
+      arch: amd64
+      cl: grandine
+      el: geth
+      supernode: true
+      validators: 4200-4400
     - name: lighthouse-erigon-1
       group: lighthouse-erigon
       cloud: digitalocean

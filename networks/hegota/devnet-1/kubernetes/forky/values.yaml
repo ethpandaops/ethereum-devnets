@@ -28,6 +28,11 @@ forky:
                   name: ethlambda-reth-1
                   type: beacon_node
                 - config:
+                    address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-grandine-geth-1.srv.hegota-devnet-1.ethpandaops.io
+                    polling_interval: 12s
+                  name: grandine-geth-1
+                  type: beacon_node
+                - config:
                     address: https://<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.name}>:<path:../../kubernetes.sops.yaml#secret_nginx_shared_basic_auth | jsonPath {.password}>@bn-lighthouse-erigon-1.srv.hegota-devnet-1.ethpandaops.io
                     polling_interval: 12s
                   name: lighthouse-erigon-1
