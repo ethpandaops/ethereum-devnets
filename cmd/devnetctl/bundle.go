@@ -393,7 +393,7 @@ func playbookFiles(ansibleDir string) (map[string][]byte, error) {
 	// would come from Galaxy, unpinned.
 	for _, args := range [][]string{
 		{"collection", "install", "--no-deps", "-r", lock, "-p", filepath.Join(work, "collections")},
-		{"role", "install", "-r", lock, "-p", filepath.Join(work, "roles")},
+		{"role", "install", "--no-deps", "-r", lock, "-p", filepath.Join(work, "roles")},
 	} {
 		cmd := exec.Command("ansible-galaxy", args...)
 		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
