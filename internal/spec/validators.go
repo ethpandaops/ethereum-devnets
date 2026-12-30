@@ -130,6 +130,57 @@ func (n *Network) checkValidators(add func(string, ...any)) {
 	}
 }
 
+// CredentialRange is a range of genesis validators whose withdrawal
+// credentials start with Prefix, 0x00 or 0x01.
+type CredentialRange struct {
+	Range
+	Prefix string
+}
+
+// CredentialRanges are genesis.credentials_0x00 and credentials_0x01, sorted,
+// as checked by Load.
+func (n *Network) CredentialRanges() []CredentialRange {
+	return n.credentialRanges(func(string, ...any) {})
+}
+
+func (n *Network) credentialRanges(add func(string, ...any)) []CredentialRange {
+	var out []CredentialRange
+	parse := func(prefix string, ranges []string) {
+		for _, s := range ranges {
+			r, err := ParseRange(s)
+			if err != nil {
+				add("genesis.credentials_%s: %v", prefix, err)
+				continue
+			}
+			out = append(out, CredentialRange{r, prefix})
+		}
+	}
+	parse("0x00", n.Genesis.Credentials0x00)
+	parse("0x01", n.Genesis.Credentials0x01)
+	sort.Slice(out, func(i, j int) bool { return out[i].Start < out[j].Start })
+	return out
+}
+
+// checkCredentials checks that the credential ranges are separate ranges of
+// genesis validators. Balance tiers go past the 32 ETH that a 0x00 or 0x01
+// validator can use.
+func (n *Network) checkCredentials(add func(string, ...any)) {
+	ranges := n.credentialRanges(add)
+	if len(ranges) > 0 && n.Genesis.BalanceTiers != "" {
+		add("genesis.credentials_0x00 and credentials_0x01 can't be combined with genesis.balance_tiers")
+	}
+	covered := 0
+	for _, r := range ranges {
+		if r.Start < covered {
+			add("genesis.credentials_%s: %s overlaps another range", r.Prefix, r)
+		}
+		if r.End > n.Genesis.Validators {
+			add("genesis.credentials_%s: %s is past genesis.validators (%d)", r.Prefix, r, n.Genesis.Validators)
+		}
+		covered = max(covered, r.End)
+	}
+}
+
 // owned is a range and who holds it, a node of ours or an unassigned entry.
 type owned struct {
 	r     Range

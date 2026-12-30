@@ -1,21 +1,22 @@
 # Generated from requirements.yaml with ethpandaops.general pinned to one commit.
-# Everything installs from GitHub, at the commit of the release named beside it,
-# so a deploy doesn't depend on Ansible Galaxy being up.
+# Every entry comes from GitHub, never from galaxy.ansible.com, which was
+# down during a launch. Each is pinned to the commit of the release named beside
+# it, because a tag can move.
 roles:
   - name: gantsign.oh-my-zsh
-    src: https://github.com/gantsign/ansible-role-oh-my-zsh
+    src: https://github.com/gantsign/ansible-role-oh-my-zsh.git
+    scm: git
     version: 37faa17f541a7258d5abab4fbd553dc0ab74fa7d # 2.7.0
-    scm: git
   - name: geerlingguy.docker
-    src: https://github.com/geerlingguy/ansible-role-docker
-    version: 5daab495728fb2b6fa35613039bd26b4034cf414 # 8.0.1
+    src: https://github.com/geerlingguy/ansible-role-docker.git
     scm: git
+    version: 5daab495728fb2b6fa35613039bd26b4034cf414 # 8.0.1
   # generate_basic_auth_nginx includes it to install passlib, which the
   # playbook already installs from Debian, so pip finds it and skips PyPI.
   - name: geerlingguy.pip
-    src: https://github.com/geerlingguy/ansible-role-pip
-    version: efe631ae41bb42864b9e1516e15e09c9a6f6e58e # 3.1.2
+    src: https://github.com/geerlingguy/ansible-role-pip.git
     scm: git
+    version: efe631ae41bb42864b9e1516e15e09c9a6f6e58e # 3.1.2
 
 collections:
   - name: ansible.posix

@@ -205,8 +205,8 @@ func runNew(envFile string, d *spec.Defaults, delay time.Duration) (err error) {
 }
 
 // newSpec is the source network.yaml with the new name, validator count and
-// forks. dropRanges removes every node's validators and the unassigned list,
-// which only fit the source's count.
+// forks. dropRanges removes every node's validators, the genesis credential
+// ranges and the unassigned list, which only fit the source's count.
 func newSpec(raw []byte, name, from string, validators int, forks map[string]int, dropRanges bool) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
@@ -234,6 +234,8 @@ func newSpec(raw []byte, name, from string, validators int, forks map[string]int
 	mapSet(g, "forks", fm)
 	if dropRanges {
 		mapDelete(root, "unassigned")
+		mapDelete(g, "credentials_0x00")
+		mapDelete(g, "credentials_0x01")
 		if nodes := mapValue(root, "nodes"); nodes != nil {
 			for i := 1; i < len(nodes.Content); i += 2 {
 				mapDelete(nodes.Content[i], "validators")

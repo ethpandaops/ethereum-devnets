@@ -1,0 +1,16 @@
+# Recurring payout limits live in the faucet's database, so a sync never prunes
+# this claim. Deleting the app, as archiving the network does, deletes it.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: powfaucet-agents-data
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ .Values.faucetData.storageClassName }}
+  resources:
+    requests:
+      storage: 5Gi
