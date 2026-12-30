@@ -39,6 +39,10 @@ lighthouse_container_command_extra_simple_args:
   - --testnet-dir=/network-config
   - --boot-nodes={{ ethereum_cl_bootnodes | join(',') }}
   - --allow-insecure-genesis-sync
+  # The CLI default is 256. With a devnet's 256-epoch blob and column
+  # retention, lighthouse then prunes nothing until epoch 512 and keeps up to
+  # 512 epochs between prunes, twice what the other clients keep.
+  - --epochs-per-blob-prune=1
 lighthouse_validator_container_volumes: >-
   {{ [lighthouse_validator_datadir ~ ':/validator-data', eth_testnet_config_dir ~ ':/network-config:ro']
      + devnet_pq_keys_volumes }}
