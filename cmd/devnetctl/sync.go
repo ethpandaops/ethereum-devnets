@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -112,16 +113,14 @@ func runSyncPull(ctx context.Context, c *s3.Client, n *spec.Network, out string)
 			todo = append(todo, o)
 		}
 	}
+	// Streamed to disk: a network's validators files reach 72 MB, and 32 of
+	// them held in memory at once ran CI's 4 GB runner out of memory.
 	err = parallel(todo, func(o s3.Object) error {
-		b, err := c.Get(ctx, o.Key, o.Size)
-		if err != nil {
-			return err
-		}
 		p := filepath.Join(out, filepath.FromSlash(o.Key))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return err
 		}
-		return os.WriteFile(p, b, 0o644)
+		return c.GetFile(ctx, o.Key, o.Size, p)
 	})
 	if err != nil {
 		return err
@@ -281,12 +280,16 @@ func runSyncPush(ctx context.Context, c *s3.Client, n *spec.Network, out string)
 // localMD5 is the hex MD5 of the file at p, or "" when there is none. R2
 // reports the same as the ETag of an object written with a single PUT.
 func localMD5(p string) string {
-	b, err := os.ReadFile(p)
+	f, err := os.Open(p)
 	if err != nil {
 		return ""
 	}
-	s := md5.Sum(b)
-	return hex.EncodeToString(s[:])
+	defer f.Close()
+	h := md5.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // parallel runs f on every item with syncWorkers at a time and returns the
