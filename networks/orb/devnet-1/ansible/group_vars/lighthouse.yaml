@@ -10,9 +10,13 @@ lighthouse_container_env:
   OTEL_EXPORTER_OTLP_METRICS_PROTOCOL: grpc
   OTEL_METRIC_EXPORT_INTERVAL: "100"
   OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
+# --epochs-per-blob-prune defaults to 256 on the CLI, so with this network's
+# 256-epoch blob and column retention lighthouse pruned nothing until epoch
+# 512 and then kept up to 512 epochs, about 28 GB, on 50 GB disks.
 lighthouse_container_command_extra_args: >-
   {{ lighthouse_container_command_extra_simple_args
-     + ['--telemetry-events=cl,orbit,cl-attestation,cl-ptc,bandwidth', '--telemetry-attestation-slots=4,8,16,24', '--telemetry-ptc-slots=6,10,18,26'] }}
+     + ['--telemetry-events=cl,orbit,cl-attestation,cl-ptc,bandwidth', '--telemetry-attestation-slots=4,8,16,24', '--telemetry-ptc-slots=6,10,18,26',
+        '--epochs-per-blob-prune=1'] }}
 lighthouse_validator_container_env:
   OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://xatu-sentry:4317
   OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: grpc
