@@ -137,6 +137,24 @@ load 0.25, and those of pq networks 0.24. `orb-708091751-leanvm-0.25/` holds
 the keys of the 0.24 set `orb-708091751/`, converted to 0.25: the same
 mnemonic and leaves, with the two halves of each public key swapped.
 
+A set of the merged ERC-8517 and ERC-8519 has a name ending in `-g0`. Its
+keys can't be converted from an earlier set. In place of `.xmss` and `.vrf`
+it holds every key's cache files, joined in account order as `.xmsscache` and
+`.vrfcache`, and each node gets its own keys' caches beside their keystores.
+To make those two from the output of `pq-keys`, in its `--out-loc`:
+
+```bash
+python3 -I - *-validator-g0.bin <<'EOF'
+import sys
+name = sys.argv[1].removesuffix(".bin")
+keys = open(sys.argv[1], "rb").read()
+for ext in ("xmsscache", "vrfcache"):
+    with open(f"{name}.{ext}", "wb") as out:
+        for i in range(0, len(keys), 80):
+            out.write(open(f"keys/0x{keys[i:i+40].hex()}/voting-keystore.{ext}", "rb").read())
+EOF
+```
+
 Before `up`, set `secret_genesis_mnemonic` to the set's mnemonic, whose
 fingerprint is the set's first 16 hex characters, and check it:
 

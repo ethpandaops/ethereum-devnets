@@ -40,7 +40,9 @@ var team, _ = age.GenerateHybridIdentity()
 
 // bucket serves a key set of 4 accounts with record sizes no real set has,
 // so the sizes must come from the files, and offsets that differ per file.
-func bucket(t *testing.T, objects map[string][]byte) *Set {
+func bucket(t *testing.T, objects map[string][]byte) *Set { return bucketNamed(t, objects, name) }
+
+func bucketNamed(t *testing.T, objects map[string][]byte, name string) *Set {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("list-type") == "2" {
 			fmt.Fprint(w, "<ListBucketResult>")
@@ -168,5 +170,60 @@ func TestKeystores(t *testing.T) {
 	objs[base+".bin"][80] ^= 1
 	if _, err := s.Keystores(context.Background(), 3, 7, ids); err == nil || !strings.Contains(err.Error(), "validator 1") {
 		t.Errorf("Keystores with a wrong public key: %v", err)
+	}
+}
+
+// A set of the merged ERCs has generations in its paths and one cache file
+// per key, which must be the ones its keystores name.
+func TestKeyCaches(t *testing.T) {
+	const xmssRec, vrfRec = 10 + 20*2, 10 + 40*128 // 2^14 leaves at level 13, 2^14 slots at level 7
+	g0 := base + "-g0"
+	var bin, xmss, vrf, tgz, enc bytes.Buffer
+	gz := gzip.NewWriter(&tgz)
+	tw := tar.NewWriter(gz)
+	for i := range 3 {
+		pk, root := strings.Repeat(fmt.Sprintf("%02x", 0x10+i), 40), strings.Repeat(fmt.Sprintf("%02x", 0x80+i), 40)
+		b, _ := hex.DecodeString(pk + root)
+		bin.Write(b)
+		xmss.Write(append([]byte{1, 13, 0, 0, 0, 0, 0xff, 0x3f, 0, 0}, bytes.Repeat([]byte{byte(i)}, xmssRec-10)...))
+		vrf.Write(append([]byte{1, 7, 0, 0, 0, 0, 0xff, 0x3f, 0, 0}, bytes.Repeat([]byte{byte(i)}, vrfRec-10)...))
+		for name, body := range map[string]string{
+			"secrets/0x" + pk:                        "pw",
+			"keys/0x" + pk + "/voting-keystore.json": fmt.Sprintf(`{"version":5,"scheme":"leanxmss","path":"m/5326/3600/7/0/%d/0","pubkey":"%s","vrf_root":"%s"}`, i, pk, root),
+		} {
+			tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: int64(len(body)), Typeflag: tar.TypeReg})
+			tw.Write([]byte(body))
+		}
+	}
+	tw.Close()
+	gz.Close()
+	w, _ := age.Encrypt(&enc, team.Recipient())
+	w.Write(tgz.Bytes())
+	w.Close()
+	objs := map[string][]byte{
+		g0 + ".json": []byte(`{"generation":0,"leanvm":"0.25","xmss_leaves":"0:16383","vrf_slots":"0:16383"}`),
+		g0 + ".bin":  bin.Bytes(), g0 + ".xmsscache": xmss.Bytes(), g0 + ".vrfcache": vrf.Bytes(),
+		g0 + "-keystores.tar.gz.age": enc.Bytes(),
+	}
+	s := bucketNamed(t, objs, name+"-g0")
+	got, err := s.KeyCaches(context.Background(), []spec.Range{{Start: 1, End: 3}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pk := "0x" + strings.Repeat("12", 40)
+	if len(got) != 2 || !bytes.Equal(got[pk].XMSS, xmss.Bytes()[2*xmssRec:]) || !bytes.Equal(got[pk].VRF, vrf.Bytes()[2*vrfRec:]) {
+		t.Errorf("KeyCaches(1-3) = %d keys, want validators 1 and 2's caches by public key", len(got))
+	}
+	if ks, err := s.Keystores(context.Background(), 3, 7, []age.Identity{team}); err != nil || len(ks) != 3 {
+		t.Errorf("Keystores = %d, %v", len(ks), err)
+	}
+	vrf.Bytes()[vrfRec+1] = 8 // another level
+	if _, err := s.KeyCaches(context.Background(), []spec.Range{{Start: 1, End: 2}}); err == nil || !strings.Contains(err.Error(), "validator 1") {
+		t.Errorf("KeyCaches with a cache of another level: %v", err)
+	}
+	for keyRange, level := range map[string]int{"0:16384": 13, "1:16383": 13, "0:32767": 13} {
+		if _, err := cacheHead(keyRange, level, xmssNode, xmssRec); err == nil {
+			t.Errorf("took caches of 2^14 leaves for %s", keyRange)
+		}
 	}
 }
