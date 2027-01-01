@@ -47,7 +47,6 @@ lighthouse_validator_container_command:
     lighthouse account validator --testnet-dir=/network-config --validators-dir=$dir slashing-protection import /tmp/history.json
     exec lighthouse validator_client "$@"
   - lighthouse
-  - --datadir=/validator-data/lighthouse-vc
   - --validators-dir=/validator-data/validators
   - --secrets-dir=/validator-data/secrets
   - --allow-devnet-pruning
