@@ -12,6 +12,7 @@ import (
 
 	"github.com/ethpandaops/ethereum-devnets/internal/bundle"
 	"github.com/ethpandaops/ethereum-devnets/internal/keys"
+	"github.com/ethpandaops/ethereum-devnets/internal/pqkeys"
 	"github.com/ethpandaops/ethereum-devnets/internal/render"
 	"github.com/ethpandaops/ethereum-devnets/internal/sign"
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
@@ -93,5 +94,23 @@ func TestRedactValues(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+// Clients look for a key's caches under its keystore's name. They skip a
+// cache under another name and build the key, which takes hours for a node.
+func TestAddKeyCaches(t *testing.T) {
+	files := map[string][]byte{
+		".keyrange": nil, "keys/0xaa/voting-keystore.json": nil, "secrets/0xaa": nil,
+		"teku-keys/0xaa.json": nil, "teku-secrets/0xaa.txt": nil,
+	}
+	addKeyCaches(files, map[string]pqkeys.KeyCache{"0xaa": {XMSS: []byte("x"), VRF: []byte("v")}, "0xbb": {}})
+	for _, keystore := range []string{"keys/0xaa/voting-keystore", "teku-keys/0xaa"} {
+		if string(files[keystore+".xmsscache"]) != "x" || string(files[keystore+".vrfcache"]) != "v" {
+			t.Errorf("%s has no caches beside it", keystore)
+		}
+	}
+	if len(files) != 9 {
+		t.Errorf("%d files, want the 5 of the layout and 4 caches", len(files))
 	}
 }

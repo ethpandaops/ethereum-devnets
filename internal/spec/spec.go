@@ -93,7 +93,7 @@ type Genesis struct {
 	ChainID             uint64 `yaml:"chain_id"`
 	PQ                  *PQ    `yaml:"pq"`
 	// PQKeys names a precomputed leanXMSS key set in the PQ keys bucket by
-	// its path without extension, <prefix>/<fingerprint>-<chain_id>-validator.
+	// its path without extension, <prefix>/<fingerprint>-<chain_id>-validator[-g0].
 	// Validators then use its keys instead of BLS keys from the mnemonic.
 	PQKeys string `yaml:"pq_keys"`
 }
@@ -121,7 +121,7 @@ type PQ struct {
 // keys and caches, as pq-devnets runs them.
 var PQClients = []string{"lighthouse", "lodestar", "prysm", "teku", "silver", "ethlambda", "nimbus", "grandine"}
 
-var pqKeySet = regexp.MustCompile(`(^|/)([0-9a-f]{16})-([0-9]+)-validator$`)
+var pqKeySet = regexp.MustCompile(`(^|/)([0-9a-f]{16})-([0-9]+)-validator(-g0)?$`)
 
 // PQKeySet splits a pq_keys name into the fingerprint of the mnemonic it
 // was built from and the chain ID it was built for.
@@ -133,6 +133,12 @@ func PQKeySet(name string) (fingerprint string, chainID uint64, ok bool) {
 	id, err := strconv.ParseUint(m[3], 10, 64)
 	return m[2], id, err == nil
 }
+
+// PQKeyCaches says whether the key set called name is of the merged ERC-8517
+// and ERC-8519: its keys are of generation 0, which its name ends in, and
+// every keystore has its key caches beside it. Sets from before have one
+// cache file for the network instead.
+func PQKeyCaches(name string) bool { return strings.HasSuffix(name, "-g0") }
 
 type Bootnodes struct {
 	Count   int      `yaml:"count"`
@@ -333,7 +339,7 @@ func (n *Network) checkPQ(add func(string, ...any)) {
 	_, chain, ok := PQKeySet(n.Genesis.PQKeys)
 	switch {
 	case !ok:
-		add("genesis.pq_keys: %q is not <prefix>/<fingerprint>-<chain_id>-validator", n.Genesis.PQKeys)
+		add("genesis.pq_keys: %q is not <prefix>/<fingerprint>-<chain_id>-validator[-g0]", n.Genesis.PQKeys)
 	case n.Genesis.ChainID != chain:
 		add("genesis.pq_keys: the key set is for chain %d; set genesis.chain_id: %d", chain, chain)
 	}
