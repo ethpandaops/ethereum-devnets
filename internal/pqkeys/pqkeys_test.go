@@ -201,7 +201,7 @@ func TestKeyCaches(t *testing.T) {
 	w.Write(tgz.Bytes())
 	w.Close()
 	objs := map[string][]byte{
-		g0 + ".json": []byte(`{"generation":0,"leanvm":"0.25","xmss_leaves":"0:16383","vrf_slots":"0:16383"}`),
+		g0 + ".json": []byte(`{"generation":0,"leanvm":"0.27","xmss_leaves":"0:16383","vrf_slots":"0:16383"}`),
 		g0 + ".bin":  bin.Bytes(), g0 + ".xmsscache": xmss.Bytes(), g0 + ".vrfcache": vrf.Bytes(),
 		g0 + "-keystores.tar.gz.age": enc.Bytes(),
 	}

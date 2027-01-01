@@ -138,10 +138,11 @@ the keys of the 0.24 set `orb-708091751/`, converted to 0.25: the same
 mnemonic and leaves, with the two halves of each public key swapped.
 
 A set of the merged ERC-8517 and ERC-8519 has a name ending in `-g0`. Its
-keys can't be converted from an earlier set, and its `leanvm` is "0.27". In place of `.xmss` and `.vrf`
-it holds every key's cache files, joined in account order as `.xmsscache` and
-`.vrfcache`, and each node gets its own keys' caches beside their keystores.
-To make those two from the output of `pq-keys`, in its `--out-loc`:
+keys can't be converted from an earlier set, and its `leanvm` is "0.27". In
+place of `.xmss` and `.vrf` it holds every key's cache files, joined in
+account order as `.xmsscache` and `.vrfcache`, and each node gets its own
+keys' caches beside their keystores. To make those two from the output of
+`pq-keys`, in its `--out-loc`:
 
 ```bash
 python3 -I - *-validator-g0.bin <<'EOF'
