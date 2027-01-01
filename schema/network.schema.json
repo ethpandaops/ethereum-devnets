@@ -53,9 +53,30 @@
           }
         },
         "attester_slashings_disabled_epoch": {
-          "description": "The consensus config's EIP-8560 ATTESTER_SLASHINGS_DISABLED_EPOCH: the first epoch in which a block with attester slashings is invalid. It has no effect from Izar on. Needs a generator image that supports it. Left out, it is the generator's default, which no devnet reaches.",
+          "description": "The consensus config's EIP-8560 ATTESTER_SLASHINGS_DISABLED_EPOCH: the first epoch in which a block with attester slashings is invalid. In consensus-specs v1.7.3 and v1.7.4 it has no effect from Izar on. Needs a generator image that supports it. Left out, it is the generator's default, which no devnet reaches.",
           "type": "integer",
           "minimum": 0
+        },
+        "attesting_set": {
+          "description": "Sizes of Izar's attesting set, in validators: the consensus config's ORBIT_SIZE and CORE_SIZE. The core is the largest effective balances, the orbit is drawn from the others each epoch, and every slot gets a 32nd of both as votes. Left out, they are the generator's defaults.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["orbit_size", "core_size"],
+          "properties": {
+            "orbit_size": { "type": "integer", "minimum": 0 },
+            "core_size": { "type": "integer", "minimum": 32 },
+            "core_sweep": {
+              "description": "Grows the core from core_size to max_size over levels sizes, holding each for hold_epochs epochs, then starts over: CORE_SIZE_MAX, CORE_SIZE_CYCLE_EPOCHS and CORE_SIZE_HOLD_EPOCHS of consensus-specs' orbit-measurements branch. Every client and the generator must be built from that branch.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["max_size", "levels", "hold_epochs"],
+              "properties": {
+                "max_size": { "type": "integer", "minimum": 32 },
+                "levels": { "type": "integer", "minimum": 2 },
+                "hold_epochs": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
         },
         "blob_retention_epochs": {
           "description": "Epochs for which beacon nodes keep blobs and data columns: the consensus config's MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS and MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS. Read only when genesis is generated. Left out, it is 256. More needs larger disks: mainnet's 4096 filled small ones within days.",
@@ -96,9 +117,14 @@
           "items": { "$ref": "#/$defs/range" }
         },
         "balance_tiers": {
-          "description": "Genesis balances by tier, the generator's VALIDATOR_BALANCE_TIERS: <min>-<max>[:<weight>],... in ETH. Validators are dealt to the tiers in chunks of 25 in mnemonic order. Needs a generator image that supports it, such as ethpandaops/ethereum-genesis-generator:pq-orb. Left out, every validator gets 32 ETH.",
+          "description": "Genesis balances by tier, the generator's VALIDATOR_BALANCE_TIERS: <min>-<max>[:<weight>],... in ETH. Validators are dealt to the tiers in chunks of balance_tier_chunk in mnemonic order. Needs a generator image that supports it, such as ethpandaops/ethereum-genesis-generator:pq-orb. Left out, every validator gets 32 ETH.",
           "type": "string",
           "pattern": "^[0-9]+-[0-9]+(:[0-9]+)?(,[0-9]+-[0-9]+(:[0-9]+)?)*$"
+        },
+        "balance_tier_chunk": {
+          "description": "How many validators in a row balance_tiers gives the same tier. Left out, it is 25. With 1, a node with a few hundred validators gets every tier, so nodes with as many validators hold about as much stake.",
+          "type": "integer",
+          "minimum": 1
         }
       }
     },

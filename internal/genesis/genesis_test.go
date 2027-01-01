@@ -139,6 +139,8 @@ func TestCheckConfig(t *testing.T) {
 		{"fork at another epoch", retention + forks, spec.Genesis{Forks: map[string]int{"gloas": 0, "heze": 20}}, "has HEZE_FORK_EPOCH: 0, but network.yaml needs 20"},
 		{"no slashings epoch", retention + forks, spec.Genesis{Forks: heze, AttesterSlashingsDisabledEpoch: &zero}, "has no ATTESTER_SLASHINGS_DISABLED_EPOCH"},
 		{"slashings epoch", retention + forks + "ATTESTER_SLASHINGS_DISABLED_EPOCH: 0\n", spec.Genesis{Forks: heze, AttesterSlashingsDisabledEpoch: &zero}, ""},
+		{"core of the generator's default size", retention + forks + "ORBIT_SIZE: 1024\nCORE_SIZE: 5120\n", spec.Genesis{Forks: heze, AttestingSet: &spec.AttestingSet{OrbitSize: 1024, CoreSize: 4096}}, "has CORE_SIZE: 5120, but network.yaml needs 4096"},
+		{"no core sweep", retention + forks + "ORBIT_SIZE: 1024\nCORE_SIZE: 4096\n", spec.Genesis{Forks: heze, AttestingSet: &spec.AttestingSet{OrbitSize: 1024, CoreSize: 4096, CoreSweep: &spec.CoreSweep{MaxSize: 19456, Levels: 16, HoldEpochs: 2}}}, "has no CORE_SIZE_MAX"},
 		{"retention ignored", retention + forks, spec.Genesis{Forks: heze, BlobRetentionEpochs: 4096}, "but network.yaml needs 4096"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

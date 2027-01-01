@@ -143,6 +143,8 @@ nodes:
 		{"no blob retention", strings.Replace(valid, "  validators: 100\n", "  validators: 100\n  blob_retention_epochs: 0\n", 1), "does not match schema"},
 		{"grandine", strings.Replace(valid, "prysm-geth-1", "grandine-geth-1", 1), ""},
 		{"builder", withBuilder(valid, "buildoor-lighthouse-geth-1: { builder_index: 0 }"), "builders have no post-quantum keys"},
+		{"core sweep", strings.Replace(strings.Replace(valid, "pq: 0", "izar: 0", 1), "  validators: 100\n", "  validators: 100\n  attesting_set: { orbit_size: 1024, core_size: 4096, core_sweep: { max_size: 19456, levels: 16, hold_epochs: 2 } }\n", 1), ""},
+		{"core sweep off slot multiples", strings.Replace(strings.Replace(valid, "pq: 0", "izar: 0", 1), "  validators: 100\n", "  validators: 100\n  attesting_set: { orbit_size: 1024, core_size: 4096, core_sweep: { max_size: 19450, levels: 16, hold_epochs: 2 } }\n", 1), "multiples of 32"},
 		{"bad name", strings.Replace(valid, "-708091751-validator", "-708091751-builder", 1), "does not match schema"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

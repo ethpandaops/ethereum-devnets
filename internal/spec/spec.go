@@ -80,6 +80,9 @@ type Genesis struct {
 	// from the Gloas epoch.
 	GasLimitSchedule []GasLimitEntry `yaml:"gas_limit_schedule"`
 	BalanceTiers     string          `yaml:"balance_tiers"`
+	// BalanceTierChunk is how many validators in a row get the same tier; 0
+	// means the generator's 25.
+	BalanceTierChunk int `yaml:"balance_tier_chunk"`
 	// Credentials0x00 and Credentials0x01 are the ranges of genesis
 	// validators with those withdrawal credentials; every other one has 0x02.
 	Credentials0x00 []string `yaml:"credentials_0x00"`
@@ -87,6 +90,9 @@ type Genesis struct {
 	// AttesterSlashingsDisabledEpoch is EIP-8560's
 	// ATTESTER_SLASHINGS_DISABLED_EPOCH; nil means the generator's default.
 	AttesterSlashingsDisabledEpoch *int `yaml:"attester_slashings_disabled_epoch"`
+	// AttestingSet sizes Izar's attesting set; nil means the generator's
+	// defaults.
+	AttestingSet *AttestingSet `yaml:"attesting_set"`
 	// BlobRetentionEpochs is how long beacon nodes keep blobs and data
 	// columns; 0 means 256 epochs.
 	BlobRetentionEpochs int    `yaml:"blob_retention_epochs"`
@@ -96,6 +102,23 @@ type Genesis struct {
 	// its path without extension, <prefix>/<fingerprint>-<chain_id>-validator[-g0].
 	// Validators then use its keys instead of BLS keys from the mnemonic.
 	PQKeys string `yaml:"pq_keys"`
+}
+
+// AttestingSet holds the sizes of Izar's core and orbit, in validators.
+type AttestingSet struct {
+	OrbitSize int `yaml:"orbit_size"`
+	CoreSize  int `yaml:"core_size"`
+	// CoreSweep grows the core during the network's life, on clients and a
+	// generator of the orbit-measurements spec branch.
+	CoreSweep *CoreSweep `yaml:"core_sweep"`
+}
+
+// CoreSweep grows the core from CoreSize to MaxSize over Levels sizes, each
+// held for HoldEpochs epochs, and starts over.
+type CoreSweep struct {
+	MaxSize    int `yaml:"max_size"`
+	Levels     int `yaml:"levels"`
+	HoldEpochs int `yaml:"hold_epochs"`
 }
 
 // PQFork is the fork that gives validators leanXMSS keys: izar, or pq on
@@ -412,6 +435,14 @@ func (n *Network) check(path string, d *Defaults) []string {
 	}
 	if !hasPQ && n.Genesis.PQ != nil {
 		add("genesis.pq: set only with the izar or pq fork in genesis.forks")
+	}
+	if s := n.Genesis.AttestingSet; s != nil && pqFork != "izar" {
+		add("genesis.attesting_set: set only with the izar fork in genesis.forks")
+	} else if s != nil && s.CoreSweep != nil {
+		// The spec asserts these when it computes the core.
+		if c := s.CoreSweep; c.MaxSize < s.CoreSize || s.CoreSize%32 != 0 || c.MaxSize%32 != 0 {
+			add("genesis.attesting_set: core_size and core_sweep.max_size must be multiples of 32, and max_size at least core_size")
+		}
 	}
 	checkRegions("node_defaults", n.NodeDefaults.Cloud, n.NodeDefaults.Regions)
 	checkRegions("bootnodes", n.Bootnodes.Cloud, n.Bootnodes.Regions)
