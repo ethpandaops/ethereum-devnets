@@ -168,6 +168,7 @@ Example:
 			"Generate genesis once, then the bootnode ENRs and enodes",
 			`Needs Docker and your age key. Genesis is generated only if
 config/network-config/ is missing; delete it to regenerate before launch.
+-delay must be at least 30m.
 
 Example:
   devnetctl genesis -network pilot-devnet-1 -delay 30m`},
