@@ -34,6 +34,8 @@ node_defaults: {cloud: digitalocean}
 #   140 supernodes: about 306 validators and 164,000 ETH each, 8 CPUs, 16 GB
 #    33 large:      64 validators of 32 ETH, 64 of 128 groups, 4 CPUs, 8 GB
 #    27 small:      8 validators of 32 ETH, 8 groups, 4 CPUs, 8 GB
+# Large and small Teku nodes have 8 CPUs and 16 GB too: on orb-devnet-1, Teku
+# ran out of memory with 8 GB.
 # All have 100 GB disks: orb-devnet-1's 50 GB ones filled up in three days.
 # The 10 Lodestar nodes hold 5% of the stake and publish their blocks 2 seconds
 # late, see ansible/group_vars/lodestar.yaml. The other three clients share the
@@ -217,27 +219,27 @@ nodes:
   teku-geth-43: {size: c-8-intel, supernode: true, validators: [28154-28476]}
   teku-geth-44: {size: c-8-intel, supernode: true, validators: [40065-40387]}
   # teku: large
-  teku-geth-45: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [2914-2946, 2976-3008]}
-  teku-geth-46: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [3038-3070, 3100-3132]}
-  teku-geth-47: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [3162-3194, 3224-3256]}
-  teku-geth-48: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [3286-3318, 3348-3380]}
-  teku-geth-49: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [3410-3442, 3472-3504]}
-  teku-geth-50: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [3534-3566, 3596-3628]}
-  teku-geth-51: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [3658-3690, 3720-3752]}
-  teku-geth-52: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [3782-3814, 3844-3876]}
-  teku-geth-53: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [3906-3938, 3968-4000]}
-  teku-geth-54: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [4030-4062, 4092-4124]}
-  teku-geth-55: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [4154-4186, 4216-4248]}
+  teku-geth-45: {size: c-8-intel, supernode: false, validators: [2914-2946, 2976-3008]}
+  teku-geth-46: {size: c-8-intel, supernode: false, validators: [3038-3070, 3100-3132]}
+  teku-geth-47: {size: c-8-intel, supernode: false, validators: [3162-3194, 3224-3256]}
+  teku-geth-48: {size: c-8-intel, supernode: false, validators: [3286-3318, 3348-3380]}
+  teku-geth-49: {size: c-8-intel, supernode: false, validators: [3410-3442, 3472-3504]}
+  teku-geth-50: {size: c-8-intel, supernode: false, validators: [3534-3566, 3596-3628]}
+  teku-geth-51: {size: c-8-intel, supernode: false, validators: [3658-3690, 3720-3752]}
+  teku-geth-52: {size: c-8-intel, supernode: false, validators: [3782-3814, 3844-3876]}
+  teku-geth-53: {size: c-8-intel, supernode: false, validators: [3906-3938, 3968-4000]}
+  teku-geth-54: {size: c-8-intel, supernode: false, validators: [4030-4062, 4092-4124]}
+  teku-geth-55: {size: c-8-intel, supernode: false, validators: [4154-4186, 4216-4248]}
   # teku: small
-  teku-geth-56: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [256-264]}
-  teku-geth-57: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [264-272]}
-  teku-geth-58: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [272-280]}
-  teku-geth-59: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [310-318]}
-  teku-geth-60: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [318-326]}
-  teku-geth-61: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [326-334]}
-  teku-geth-62: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [334-342]}
-  teku-geth-63: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [372-380]}
-  teku-geth-64: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [380-388]}
+  teku-geth-56: {size: c-8-intel, supernode: false, validators: [256-264]}
+  teku-geth-57: {size: c-8-intel, supernode: false, validators: [264-272]}
+  teku-geth-58: {size: c-8-intel, supernode: false, validators: [272-280]}
+  teku-geth-59: {size: c-8-intel, supernode: false, validators: [310-318]}
+  teku-geth-60: {size: c-8-intel, supernode: false, validators: [318-326]}
+  teku-geth-61: {size: c-8-intel, supernode: false, validators: [326-334]}
+  teku-geth-62: {size: c-8-intel, supernode: false, validators: [334-342]}
+  teku-geth-63: {size: c-8-intel, supernode: false, validators: [372-380]}
+  teku-geth-64: {size: c-8-intel, supernode: false, validators: [380-388]}
   # lodestar: supernodes
   lodestar-geth-1: {size: c-8-intel, supernode: true, validators: [1334-1364, 10027-10288]}
   lodestar-geth-2: {size: c-8-intel, supernode: true, validators: [3628-3658, 19718-19980]}
