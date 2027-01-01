@@ -17,6 +17,8 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -36,18 +38,12 @@ const emptySHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b785
 
 // Get returns the object at key, at most limit bytes.
 func (c *Client) Get(ctx context.Context, key string, limit int64) ([]byte, error) {
-	resp, err := c.do(ctx, http.MethodGet, key, nil, nil, nil)
+	body, err := c.get(ctx, key)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("%s: %w", key, ErrNotFound)
-	}
-	if err := check(resp, key); err != nil {
-		return nil, err
-	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	defer body.Close()
+	b, err := io.ReadAll(io.LimitReader(body, limit+1))
 	if err != nil {
 		return nil, err
 	}
@@ -55,6 +51,54 @@ func (c *Client) Get(ctx context.Context, key string, limit int64) ([]byte, erro
 		return nil, fmt.Errorf("%s: larger than %d bytes", key, limit)
 	}
 	return b, nil
+}
+
+// GetFile writes the object at key, at most limit bytes, to path without
+// holding it in memory, so a runner can fetch many large objects at once.
+// It writes a temporary file beside path and renames it into place, so path
+// never holds part of an object.
+func (c *Client) GetFile(ctx context.Context, key string, limit int64, path string) error {
+	body, err := c.get(ctx, key)
+	if err != nil {
+		return err
+	}
+	defer body.Close()
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	n, err := io.Copy(f, io.LimitReader(body, limit+1))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", key, err)
+	}
+	if n > limit {
+		return fmt.Errorf("%s: larger than %d bytes", key, limit)
+	}
+	if err := os.Chmod(f.Name(), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+// get opens the object at key. The caller closes the body.
+func (c *Client) get(ctx context.Context, key string) (io.ReadCloser, error) {
+	resp, err := c.do(ctx, http.MethodGet, key, nil, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		resp.Body.Close()
+		return nil, fmt.Errorf("%s: %w", key, ErrNotFound)
+	}
+	if err := check(resp, key); err != nil {
+		resp.Body.Close()
+		return nil, err
+	}
+	return resp.Body, nil
 }
 
 // GetRange returns n bytes of the object at key from offset off, for

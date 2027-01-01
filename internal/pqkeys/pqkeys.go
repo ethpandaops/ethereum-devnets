@@ -10,6 +10,11 @@
 //	-keystores.tar.gz.age       keys/0x<pk>/voting-keystore.json and secrets/0x<pk>,
 //	                            encrypted to the team and CI like key batches
 //
+// A set whose name ends in -g0 is of the merged ERC-8517 and ERC-8519. In
+// place of .xmss and .vrf it has
+//
+//	.xmsscache, .vrfcache       every account's ERC-8519 cache files, one after the other
+//
 // Every node can read the networks bucket, so the keystores, whose
 // passwords are in plaintext inside, are there only encrypted; the other
 // files hold no secret. Record files are indexed by account number, which
@@ -29,6 +34,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/bits"
 	"strconv"
 	"strings"
 
@@ -72,6 +78,8 @@ type Set struct {
 	Accounts                     int64
 	// XMSSRecord and VRFRecord are the sizes of one account's records.
 	XMSSRecord, VRFRecord int64
+	keyCaches             bool
+	xmssHead, vrfHead     []byte // headers of the caches of a set with keyCaches
 }
 
 // Open checks that the key set name, under Prefix in c's bucket, is complete,
@@ -86,12 +94,16 @@ func Open(ctx context.Context, c *s3.Client, name string) (*Set, error) {
 	for _, o := range objs {
 		size[strings.TrimPrefix(o.Key, base)] = o.Size
 	}
-	for _, ext := range []string{".json", ".bin", ".xmss", ".vrf", archiveExt} {
+	keyCaches, xmssExt, vrfExt := spec.PQKeyCaches(name), ".xmss", ".vrf"
+	if keyCaches {
+		xmssExt, vrfExt = ".xmsscache", ".vrfcache"
+	}
+	for _, ext := range []string{".json", ".bin", xmssExt, vrfExt, archiveExt} {
 		if size[ext] == 0 {
 			return nil, fmt.Errorf("%s/%s%s: not in the bucket", c.Bucket, base, ext)
 		}
 	}
-	s := &Set{c: c, Base: base}
+	s := &Set{c: c, Base: base, keyCaches: keyCaches}
 	if s.Params, err = c.Get(ctx, base+".json", 1<<16); err != nil {
 		return nil, err
 	}
@@ -120,13 +132,85 @@ func Open(ctx context.Context, c *s3.Client, name string) (*Set, error) {
 		return nil, fmt.Errorf("%s.bin: %d bytes is not whole records", base, size[".bin"])
 	}
 	s.Accounts = size[".bin"] / binRecord
-	for ext, rec := range map[string]*int64{".xmss": &s.XMSSRecord, ".vrf": &s.VRFRecord} {
+	for ext, rec := range map[string]*int64{xmssExt: &s.XMSSRecord, vrfExt: &s.VRFRecord} {
 		if size[ext]%s.Accounts != 0 {
 			return nil, fmt.Errorf("%s%s: %d bytes is not %d records", base, ext, size[ext], s.Accounts)
 		}
 		*rec = size[ext] / s.Accounts
 	}
+	if keyCaches {
+		if s.xmssHead, err = cacheHead(p.XMSSLeaves, xmssCacheLevel, xmssNode, s.XMSSRecord); err != nil {
+			return nil, fmt.Errorf("%s%s: %w", base, xmssExt, err)
+		}
+		if s.vrfHead, err = cacheHead(p.VRFSlots, -1, vrfNode, s.VRFRecord); err != nil {
+			return nil, fmt.Errorf("%s%s: %w", base, vrfExt, err)
+		}
+	}
 	return s, nil
+}
+
+// The ERC-8519 cache format: a header, then the nodes of one level of the
+// tree. eth2-val-tools writes XMSS caches of level 13 and VRF caches of half
+// the log lifetime, rounded up, which every client has to read.
+const (
+	cacheHeader    = 10
+	xmssCacheLevel = 13
+	xmssNode       = 20
+	vrfNode        = 40
+)
+
+// cacheHead returns the header of the ERC-8519 caches of keys over the
+// range first:last, and checks that such a cache has size bytes. A level of
+// -1 is the VRF's.
+func cacheHead(keyRange string, level, node int, size int64) ([]byte, error) {
+	last, ok := strings.CutPrefix(keyRange, "0:")
+	l, err := strconv.ParseUint(last, 10, 32)
+	if !ok || err != nil || l&(l+1) != 0 {
+		return nil, fmt.Errorf("the keys are over %q, not over 0:2^b-1", keyRange)
+	}
+	b := bits.Len64(l)
+	if level < 0 {
+		level = (b + 1) / 2
+	}
+	if want := int64(cacheHeader + node<<max(b-level, 0)); size != want {
+		return nil, fmt.Errorf("%d bytes a key, want %d for keys over %s", size, want, keyRange)
+	}
+	head := []byte{1, byte(level), 0, 0, 0, 0}
+	return binary.LittleEndian.AppendUint32(head, uint32(l)), nil
+}
+
+// KeyCache is one key's ERC-8519 cache files.
+type KeyCache struct{ XMSS, VRF []byte }
+
+// KeyCaches returns the caches of the keys of validators in ranges by public
+// key, as keys.Key has it. Clients check them against the keystore.
+func (s *Set) KeyCaches(ctx context.Context, ranges []spec.Range) (map[string]KeyCache, error) {
+	if !s.keyCaches {
+		return nil, fmt.Errorf("%s: the key set has no caches per key", s.Base)
+	}
+	out := map[string]KeyCache{}
+	for _, r := range ranges {
+		bin, err := s.Records(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		xmss, err := s.c.GetRange(ctx, s.Base+".xmsscache", int64(r.Start)*s.XMSSRecord, int64(r.Len())*s.XMSSRecord)
+		if err != nil {
+			return nil, err
+		}
+		vrf, err := s.c.GetRange(ctx, s.Base+".vrfcache", int64(r.Start)*s.VRFRecord, int64(r.Len())*s.VRFRecord)
+		if err != nil {
+			return nil, err
+		}
+		for i := range int64(r.Len()) {
+			c := KeyCache{XMSS: xmss[i*s.XMSSRecord : (i+1)*s.XMSSRecord], VRF: vrf[i*s.VRFRecord : (i+1)*s.VRFRecord]}
+			if !bytes.HasPrefix(c.XMSS, s.xmssHead) || !bytes.HasPrefix(c.VRF, s.vrfHead) {
+				return nil, fmt.Errorf("%s: validator %d's caches aren't over leaves %s and slots %s", s.Base, int64(r.Start)+i, s.XMSSLeaves, s.VRFSlots)
+			}
+			out["0x"+hex.EncodeToString(bin[i*binRecord:i*binRecord+pubkeySize])] = c
+		}
+	}
+	return out, nil
 }
 
 func (s *Set) check(r spec.Range) error {
@@ -248,11 +332,15 @@ func (s *Set) Keystores(ctx context.Context, n int, chainID uint64, ids []age.Id
 				Scheme  string `json:"scheme"`
 				Path    string `json:"path"`
 				Pubkey  string `json:"pubkey"`
+				VRFRoot string `json:"vrf_root"`
 			}
 			if json.Unmarshal(b, &ks) != nil || ks.Version != 5 || ks.Scheme != "leanxmss" {
 				return nil, fmt.Errorf("%s: %s is not an ERC-8519 leanxmss keystore", archive, parts[1])
 			}
 			idx, ok := strings.CutPrefix(ks.Path, root)
+			if ok && s.keyCaches {
+				idx, ok = strings.CutSuffix(idx, "/0") // generation
+			}
 			i, err := strconv.Atoi(idx)
 			if !ok || err != nil || i < 0 {
 				return nil, fmt.Errorf("%s: keystore %s is at %s, not under %s", archive, parts[1], ks.Path, root)
@@ -263,6 +351,9 @@ func (s *Set) Keystores(ctx context.Context, n int, chainID uint64, ids []age.Id
 			want := hex.EncodeToString(bin[i*binRecord : i*binRecord+pubkeySize])
 			if parts[1] != "0x"+ks.Pubkey || ks.Pubkey != want {
 				return nil, fmt.Errorf("%s: validator %d's keystore isn't for its public key in %s.bin", archive, i, s.Base)
+			}
+			if vrf := hex.EncodeToString(bin[i*binRecord+pubkeySize : (i+1)*binRecord]); s.keyCaches && ks.VRFRoot != vrf {
+				return nil, fmt.Errorf("%s: validator %d's keystore isn't for its VRF root in %s.bin", archive, i, s.Base)
 			}
 			if out[i].Keystore != nil {
 				return nil, fmt.Errorf("%s: validator %d has two keystores", archive, i)

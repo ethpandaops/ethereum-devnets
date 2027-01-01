@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -283,15 +284,51 @@ type pqCaches struct {
 	set  *pqkeys.Set
 }
 
-func (p *pqCaches) get(ranges []spec.Range) (map[string][]byte, error) {
+// add puts the cache records of validators in ranges into files, a client's
+// key layout: beside each keystore, or for a key set from before ERC-8519
+// had caches per key, for the applier's sparse files.
+func (p *pqCaches) add(files map[string][]byte, ranges []spec.Range) error {
 	if p.set == nil {
 		set, err := p.open()
 		if err != nil {
-			return nil, err
+			return err
 		}
 		p.set = set
 	}
-	return p.set.Caches(context.Background(), ranges)
+	if spec.PQKeyCaches(p.base) {
+		caches, err := p.set.KeyCaches(context.Background(), ranges)
+		if err != nil {
+			return err
+		}
+		addKeyCaches(files, caches)
+		return nil
+	}
+	caches, err := p.set.Caches(context.Background(), ranges)
+	if err != nil {
+		return err
+	}
+	for name, b := range caches {
+		files[bundle.PQCachePrefix+name] = b
+	}
+	return nil
+}
+
+// addKeyCaches names each key's caches after its keystore, as ERC-8519 does:
+// keys/<pubkey>/voting-keystore.json or teku-keys/<pubkey>.json.
+func addKeyCaches(files map[string][]byte, caches map[string]pqkeys.KeyCache) {
+	add := map[string][]byte{}
+	for name := range files {
+		keystore, ok := strings.CutSuffix(name, ".json")
+		if !ok {
+			continue
+		}
+		if parts := strings.Split(keystore, "/"); len(parts) > 1 {
+			if c, ok := caches[parts[1]]; ok {
+				add[keystore+".xmsscache"], add[keystore+".vrfcache"] = c.XMSS, c.VRF
+			}
+		}
+	}
+	maps.Copy(files, add)
 }
 
 // validatorsFile writes the node's validator keys, laid out for its client
@@ -302,8 +339,9 @@ func (p *pqCaches) get(ranges []spec.Range) (map[string][]byte, error) {
 // validators/ prefix into out before bundling.
 //
 // On a network with a key set (pq set), the file also holds the node's
-// validators' cache records, under pq-cache/<file>@<offset>, which the
-// applier writes into sparse files outside the keys: they aren't secret,
+// validators' cache records: beside the keystores, or for a key set from
+// before ERC-8519 had caches per key, under pq-cache/<file>@<offset>, which
+// the applier writes into sparse files outside the keys. They aren't secret,
 // but they are large, and this way they move with the keys.
 func validatorsFile(out, network string, h render.Host, agePub string, all []keys.Key, published map[string]string, pq *pqCaches) (bundle.File, error) {
 	sel, err := keys.Select(all, h.Validators)
@@ -328,12 +366,8 @@ func validatorsFile(out, network string, h render.Host, agePub string, all []key
 		return bundle.File{}, err
 	}
 	if pq != nil {
-		caches, err := pq.get(h.Validators)
-		if err != nil {
+		if err := pq.add(layout, h.Validators); err != nil {
 			return bundle.File{}, err
-		}
-		for name, b := range caches {
-			layout[bundle.PQCachePrefix+name] = b
 		}
 	}
 	enc, err := encryptTar(layout, agePub)

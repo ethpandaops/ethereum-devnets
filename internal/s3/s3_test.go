@@ -6,6 +6,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -43,5 +46,36 @@ func TestRetriesTransientErrors(t *testing.T) {
 	}
 	if _, err := c.Get(ctx, "missing", 100); !errors.Is(err, ErrNotFound) || calls["GET /b/missing"] != 1 {
 		t.Fatalf("Get missing = %v after %d requests; want ErrNotFound after 1", err, calls["GET /b/missing"])
+	}
+}
+
+// GetFile streams to disk for sync pull. An object over its limit must leave
+// the file that was there, and no temporary file, so a failed pull never
+// leaves a partial key batch for keygen or bundle to read.
+func TestGetFile(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, strings.Repeat("x", 1000))
+	}))
+	defer srv.Close()
+	c := &Client{Endpoint: srv.URL, Bucket: "b", Region: "auto", AccessKey: "a", SecretKey: "s"}
+	ctx := context.Background()
+	dir := t.TempDir()
+	p := filepath.Join(dir, "obj")
+
+	if err := c.GetFile(ctx, "k", 1000, p); err != nil {
+		t.Fatalf("GetFile at the limit = %v", err)
+	}
+	if b, _ := os.ReadFile(p); len(b) != 1000 {
+		t.Fatalf("wrote %d bytes; want 1000", len(b))
+	}
+	os.WriteFile(p, []byte("old"), 0o644)
+	if err := c.GetFile(ctx, "k", 999, p); err == nil {
+		t.Fatal("GetFile over the limit succeeded")
+	}
+	if b, _ := os.ReadFile(p); string(b) != "old" {
+		t.Fatalf("file after a failed GetFile = %q; want the old content", b)
+	}
+	if ents, _ := os.ReadDir(dir); len(ents) != 1 {
+		t.Fatalf("dir holds %d entries after a failed GetFile; want only obj", len(ents))
 	}
 }
