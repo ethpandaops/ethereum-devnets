@@ -41,10 +41,16 @@ resource "digitalocean_droplet" "main" {
   }
 }
 
+# DigitalOcean refuses to assign too many Droplets in one request: 203 failed
+# with "request exceeds maximum allowed items".
+locals {
+  digitalocean_project_chunks = chunklist(keys(local.digitalocean), 50)
+}
+
 resource "digitalocean_project_resources" "main" {
-  count     = length(local.digitalocean) > 0 ? 1 : 0
+  count     = length(local.digitalocean_project_chunks)
   project   = data.digitalocean_project.main[0].id
-  resources = [for d in digitalocean_droplet.main : d.urn]
+  resources = [for k in local.digitalocean_project_chunks[count.index] : digitalocean_droplet.main[k].urn]
 }
 
 resource "digitalocean_firewall" "nodes" {
