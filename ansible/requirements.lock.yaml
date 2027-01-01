@@ -1,37 +1,38 @@
 # Generated from requirements.yaml with ethpandaops.general pinned to one commit.
 # Every entry comes from GitHub, never from galaxy.ansible.com, which was
-# down during a launch; the versions are the Galaxy ones.
+# down during a launch. Each is pinned to the commit of the release named beside
+# it, because a tag can move.
 roles:
   - name: gantsign.oh-my-zsh
     src: https://github.com/gantsign/ansible-role-oh-my-zsh.git
     scm: git
-    version: "2.7.0"
+    version: 37faa17f541a7258d5abab4fbd553dc0ab74fa7d # 2.7.0
   - name: geerlingguy.docker
     src: https://github.com/geerlingguy/ansible-role-docker.git
     scm: git
-    version: "8.0.1"
+    version: 5daab495728fb2b6fa35613039bd26b4034cf414 # 8.0.1
   # generate_basic_auth_nginx includes it to install passlib, which the
   # playbook already installs from Debian, so pip finds it and skips PyPI.
   - name: geerlingguy.pip
     src: https://github.com/geerlingguy/ansible-role-pip.git
     scm: git
-    version: "3.1.2"
+    version: efe631ae41bb42864b9e1516e15e09c9a6f6e58e # 3.1.2
 
 collections:
   - name: ansible.posix
-    source: https://github.com/ansible-collections/ansible.posix.git,2.2.2
+    source: https://github.com/ansible-collections/ansible.posix.git,e98d9a0756458be1ac710988498000973889075c # 2.2.2
     type: git
   - name: ansible.utils
-    source: https://github.com/ansible-collections/ansible.utils.git,v6.1.1
+    source: https://github.com/ansible-collections/ansible.utils.git,1f3e1bdfe2ba8904d397222dd6f90911d6f2402b # 6.1.1
     type: git
   - name: community.docker
-    source: https://github.com/ansible-collections/community.docker.git,5.4.1
+    source: https://github.com/ansible-collections/community.docker.git,0d98c821a838b721716fb5de47096df11a92534c # 5.4.1
     type: git
   - name: community.general
-    source: https://github.com/ansible-collections/community.general.git,12.6.7
+    source: https://github.com/ansible-collections/community.general.git,b197b645ea8e261a24309c3f167db41403ce33c9 # 12.6.7
     type: git
   - name: community.library_inventory_filtering_v1
-    source: https://github.com/ansible-collections/community.library_inventory_filtering.git,1.1.5
+    source: https://github.com/ansible-collections/community.library_inventory_filtering.git,5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5
     type: git
   - name: ethpandaops.general
     source: https://github.com/ethpandaops/ansible-collection-general.git,8d94082e782efc2a846acb2469469c877bdeb48f

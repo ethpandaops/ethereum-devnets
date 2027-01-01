@@ -423,9 +423,11 @@ func playbookFiles(ansibleDir string) (map[string][]byte, error) {
 	}
 	defer os.RemoveAll(work)
 	lock := filepath.Join(ansibleDir, "requirements.lock.yaml")
+	// The lock lists every dependency. Without --no-deps, one missing from it
+	// would come from Galaxy, unpinned.
 	for _, args := range [][]string{
-		{"collection", "install", "-r", lock, "-p", filepath.Join(work, "collections")},
-		{"role", "install", "-r", lock, "-p", filepath.Join(work, "roles")},
+		{"collection", "install", "--no-deps", "-r", lock, "-p", filepath.Join(work, "collections")},
+		{"role", "install", "--no-deps", "-r", lock, "-p", filepath.Join(work, "roles")},
 	} {
 		cmd := exec.Command("ansible-galaxy", args...)
 		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
