@@ -479,9 +479,18 @@ func repoRoot(path string) string {
 // nodes get it only once it is merged and deployed.
 const minGenesisDelay = 30 * time.Minute
 
-func runGenesis(n *spec.Network, d *spec.Defaults, path, dir string, delay time.Duration) error {
+// checkGenesisDelay refuses a delay that runGenesis would generate genesis
+// with, unless it leaves minGenesisDelay.
+func checkGenesisDelay(path, dir string, delay time.Duration) error {
 	if delay < minGenesisDelay && !exists(filepath.Join(dir, "network-config")) {
 		return fmt.Errorf("%s: -delay %s puts genesis in the past or too soon; it must be at least %s", path, delay, minGenesisDelay)
+	}
+	return nil
+}
+
+func runGenesis(n *spec.Network, d *spec.Defaults, path, dir string, delay time.Duration) error {
+	if err := checkGenesisDelay(path, dir, delay); err != nil {
+		return err
 	}
 	secretsPath := filepath.Join(filepath.Dir(path), "secrets.sops.yaml")
 	all, err := secrets.Load(secretsPath)
