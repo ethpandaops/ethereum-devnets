@@ -1,0 +1,266 @@
+# orb-devnet-2 measures how Orbit handles 160 to 640 votes per slot on 200
+# nodes, with 5% of the stake publishing its blocks 2 seconds late. Gloas, Heze
+# and Izar from genesis, on consensus-specs' orbit-measurements-v1.7.5 branch.
+# Spec: https://notes.ethereum.org/@ethpandaops/orb-devnet-2
+#
+# Its keys have orb-devnet-1's mnemonic and chain ID, so the two networks can't
+# run at the same time.
+
+name: orb-devnet-2
+genesis:
+  validators: 45216
+  forks: {electra: 0, fulu: 0, gloas: 0, heze: 0, izar: 0}
+  chain_id: 708091751
+  gas_limit_schedule: [{epoch: 0, gas_limit: 200000000}]
+  attester_slashings_disabled_epoch: 0
+  # 160 votes per slot in epochs 0 and 1, 32 more every two epochs, 640 in
+  # epochs 30 and 31, and 160 again from epoch 32.
+  attesting_set:
+    orbit_size: 1024
+    core_size: 4096
+    core_sweep: {max_size: 19456, levels: 16, hold_epochs: 2}
+  pq_keys: orb-708091751-erc8519/a7e8b3b74ee07fec-708091751-validator-g0
+  pq: {leanvm: "0.27", xmss_leaves: "0:1048575", vrf_slots: "0:2097151"}
+  # orb-devnet-1's balances, dealt one by one: the first 35 validators of every
+  # 62 have 32 ETH and the other 27 more, about 19,700 in all. The largest core
+  # is almost exactly those.
+  balance_tiers: "32-32:35,33-64:4,65-128:2,129-256:2,257-512:2,513-1024:2,1025-1792:3,1793-2048:12"
+  balance_tier_chunk: 1
+bootnodes: {count: 3, regions: [ams3, nyc1, sgp1]}
+node_defaults: {cloud: digitalocean}
+# Three classes, in the proportions of 127 supernodes, 30 large and 25 small
+# nodes. Stake decides them: a beacon node serves one custody group per 32 ETH
+# of its validators, so one with 4,096 ETH is a supernode whatever its flags.
+#   140 supernodes: about 306 validators and 164,000 ETH each, 8 CPUs, 16 GB
+#    33 large:      64 validators of 32 ETH, 64 of 128 groups, 4 CPUs, 8 GB
+#    27 small:      8 validators of 32 ETH, 8 groups, 4 CPUs, 8 GB
+# Large and small Teku nodes have 8 CPUs and 16 GB too: on orb-devnet-1, Teku
+# ran out of memory with 8 GB.
+# All have 100 GB disks: orb-devnet-1's 50 GB ones filled up in three days.
+# The 10 Lodestar nodes hold 5% of the stake and publish their blocks 2 seconds
+# late, see ansible/group_vars/lodestar.yaml. The other three clients share the
+# rest equally.
+nodes:
+  # lighthouse: supernodes
+  lighthouse-geth-1: {size: c-8-intel, supernode: true, validators: [32-62, 4526-4788]}
+  lighthouse-geth-2: {size: c-8-intel, supernode: true, validators: [2326-2356, 14217-14479]}
+  lighthouse-geth-3: {size: c-8-intel, supernode: true, validators: [23969-24291]}
+  lighthouse-geth-4: {size: c-8-intel, supernode: true, validators: [35880-36202]}
+  lighthouse-geth-5: {size: c-8-intel, supernode: true, validators: [528-558, 6621-6883]}
+  lighthouse-geth-6: {size: c-8-intel, supernode: true, validators: [2822-2852, 16313-16575]}
+  lighthouse-geth-7: {size: c-8-intel, supernode: true, validators: [26544-26866]}
+  lighthouse-geth-8: {size: c-8-intel, supernode: true, validators: [38456-38777]}
+  lighthouse-geth-9: {size: c-8-intel, supernode: true, validators: [1024-1054, 8717-8979]}
+  lighthouse-geth-10: {size: c-8-intel, supernode: true, validators: [3318-3348, 18408-18670]}
+  lighthouse-geth-11: {size: c-8-intel, supernode: true, validators: [29120-29442]}
+  lighthouse-geth-12: {size: c-8-intel, supernode: true, validators: [41031-41353]}
+  lighthouse-geth-13: {size: c-8-intel, supernode: true, validators: [1520-1550, 10812-11074]}
+  lighthouse-geth-14: {size: c-8-intel, supernode: true, validators: [3814-3844, 20504-20766]}
+  lighthouse-geth-15: {size: c-8-intel, supernode: true, validators: [31695-32017]}
+  lighthouse-geth-16: {size: c-8-intel, supernode: true, validators: [43606-43928]}
+  lighthouse-geth-17: {size: c-8-intel, supernode: true, validators: [2016-2046, 12908-13170]}
+  lighthouse-geth-18: {size: c-8-intel, supernode: true, validators: [4310-4340, 22599-22861]}
+  lighthouse-geth-19: {size: c-8-intel, supernode: true, validators: [34270-34592]}
+  lighthouse-geth-20: {size: c-8-intel, supernode: true, validators: [218-248, 5312-5574]}
+  lighthouse-geth-21: {size: c-8-intel, supernode: true, validators: [2512-2542, 15003-15265]}
+  lighthouse-geth-22: {size: c-8-intel, supernode: true, validators: [24935-25256]}
+  lighthouse-geth-23: {size: c-8-intel, supernode: true, validators: [36846-37168]}
+  lighthouse-geth-24: {size: c-8-intel, supernode: true, validators: [714-744, 7407-7669]}
+  lighthouse-geth-25: {size: c-8-intel, supernode: true, validators: [3008-3038, 17099-17360]}
+  lighthouse-geth-26: {size: c-8-intel, supernode: true, validators: [27510-27832]}
+  lighthouse-geth-27: {size: c-8-intel, supernode: true, validators: [39421-39743]}
+  lighthouse-geth-28: {size: c-8-intel, supernode: true, validators: [1210-1240, 9503-9765]}
+  lighthouse-geth-29: {size: c-8-intel, supernode: true, validators: [3504-3534, 19194-19456]}
+  lighthouse-geth-30: {size: c-8-intel, supernode: true, validators: [30085-30407]}
+  lighthouse-geth-31: {size: c-8-intel, supernode: true, validators: [41997-42319]}
+  lighthouse-geth-32: {size: c-8-intel, supernode: true, validators: [1706-1736, 11598-11860]}
+  lighthouse-geth-33: {size: c-8-intel, supernode: true, validators: [4000-4030, 21289-21551]}
+  lighthouse-geth-34: {size: c-8-intel, supernode: true, validators: [32661-32983]}
+  lighthouse-geth-35: {size: c-8-intel, supernode: true, validators: [44572-44894]}
+  lighthouse-geth-36: {size: c-8-intel, supernode: true, validators: [2202-2232, 13693-13955]}
+  lighthouse-geth-37: {size: c-8-intel, supernode: true, validators: [4496-4526, 23385-23647]}
+  lighthouse-geth-38: {size: c-8-intel, supernode: true, validators: [35236-35558]}
+  lighthouse-geth-39: {size: c-8-intel, supernode: true, validators: [396-434, 6098-6360]}
+  lighthouse-geth-40: {size: c-8-intel, supernode: true, validators: [2698-2728, 15789-16051]}
+  lighthouse-geth-41: {size: c-8-intel, supernode: true, validators: [25900-26222]}
+  lighthouse-geth-42: {size: c-8-intel, supernode: true, validators: [37812-38134]}
+  lighthouse-geth-43: {size: c-8-intel, supernode: true, validators: [900-930, 8193-8455]}
+  lighthouse-geth-44: {size: c-8-intel, supernode: true, validators: [3194-3224, 17884-18146]}
+  lighthouse-geth-45: {size: c-8-intel, supernode: true, validators: [28476-28798]}
+  # lighthouse: large
+  lighthouse-geth-46: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [434-466, 496-528]}
+  lighthouse-geth-47: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [558-590, 620-652]}
+  lighthouse-geth-48: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [682-714, 744-776]}
+  lighthouse-geth-49: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [806-838, 868-900]}
+  lighthouse-geth-50: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [930-962, 992-1024]}
+  lighthouse-geth-51: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [1054-1086, 1116-1148]}
+  lighthouse-geth-52: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [1178-1210, 1240-1272]}
+  lighthouse-geth-53: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [1302-1334, 1364-1396]}
+  lighthouse-geth-54: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [1426-1458, 1488-1520]}
+  lighthouse-geth-55: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [1550-1582, 1612-1644]}
+  # lighthouse: small
+  lighthouse-geth-56: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [0-8]}
+  lighthouse-geth-57: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [8-16]}
+  lighthouse-geth-58: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [16-24]}
+  lighthouse-geth-59: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [24-32]}
+  lighthouse-geth-60: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [62-70]}
+  lighthouse-geth-61: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [70-78]}
+  lighthouse-geth-62: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [78-86]}
+  lighthouse-geth-63: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [86-94]}
+  # prysm: supernodes
+  prysm-geth-1: {size: c-8-intel, supernode: true, validators: [40387-40709]}
+  prysm-geth-2: {size: c-8-intel, supernode: true, validators: [1396-1426, 10288-10550]}
+  prysm-geth-3: {size: c-8-intel, supernode: true, validators: [3690-3720, 19980-20242]}
+  prysm-geth-4: {size: c-8-intel, supernode: true, validators: [31051-31373]}
+  prysm-geth-5: {size: c-8-intel, supernode: true, validators: [42963-43284]}
+  prysm-geth-6: {size: c-8-intel, supernode: true, validators: [1892-1922, 12384-12646]}
+  prysm-geth-7: {size: c-8-intel, supernode: true, validators: [4186-4216, 22075-22337]}
+  prysm-geth-8: {size: c-8-intel, supernode: true, validators: [33627-33949]}
+  prysm-geth-9: {size: c-8-intel, supernode: true, validators: [94-124, 4788-5050]}
+  prysm-geth-10: {size: c-8-intel, supernode: true, validators: [2388-2418, 14479-14741]}
+  prysm-geth-11: {size: c-8-intel, supernode: true, validators: [24291-24613]}
+  prysm-geth-12: {size: c-8-intel, supernode: true, validators: [36202-36524]}
+  prysm-geth-13: {size: c-8-intel, supernode: true, validators: [590-620, 6883-7145]}
+  prysm-geth-14: {size: c-8-intel, supernode: true, validators: [2884-2914, 16575-16837]}
+  prysm-geth-15: {size: c-8-intel, supernode: true, validators: [26866-27188]}
+  prysm-geth-16: {size: c-8-intel, supernode: true, validators: [38777-39099]}
+  prysm-geth-17: {size: c-8-intel, supernode: true, validators: [1086-1116, 8979-9241]}
+  prysm-geth-18: {size: c-8-intel, supernode: true, validators: [3380-3410, 18670-18932]}
+  prysm-geth-19: {size: c-8-intel, supernode: true, validators: [29442-29763]}
+  prysm-geth-20: {size: c-8-intel, supernode: true, validators: [41353-41675]}
+  prysm-geth-21: {size: c-8-intel, supernode: true, validators: [1582-1612, 11074-11336]}
+  prysm-geth-22: {size: c-8-intel, supernode: true, validators: [3876-3906, 20766-21027]}
+  prysm-geth-23: {size: c-8-intel, supernode: true, validators: [32017-32339]}
+  prysm-geth-24: {size: c-8-intel, supernode: true, validators: [43928-44250]}
+  prysm-geth-25: {size: c-8-intel, supernode: true, validators: [2078-2108, 13170-13432]}
+  prysm-geth-26: {size: c-8-intel, supernode: true, validators: [4372-4402, 22861-23123]}
+  prysm-geth-27: {size: c-8-intel, supernode: true, validators: [34592-34914]}
+  prysm-geth-28: {size: c-8-intel, supernode: true, validators: [280-310, 5574-5836]}
+  prysm-geth-29: {size: c-8-intel, supernode: true, validators: [2574-2604, 15265-15527]}
+  prysm-geth-30: {size: c-8-intel, supernode: true, validators: [25256-25578]}
+  prysm-geth-31: {size: c-8-intel, supernode: true, validators: [37168-37490]}
+  prysm-geth-32: {size: c-8-intel, supernode: true, validators: [776-806, 7669-7931]}
+  prysm-geth-33: {size: c-8-intel, supernode: true, validators: [3070-3100, 17360-17622]}
+  prysm-geth-34: {size: c-8-intel, supernode: true, validators: [27832-28154]}
+  prysm-geth-35: {size: c-8-intel, supernode: true, validators: [39743-40065]}
+  prysm-geth-36: {size: c-8-intel, supernode: true, validators: [1272-1302, 9765-10027]}
+  prysm-geth-37: {size: c-8-intel, supernode: true, validators: [3566-3596, 19456-19718]}
+  prysm-geth-38: {size: c-8-intel, supernode: true, validators: [30407-30729]}
+  prysm-geth-39: {size: c-8-intel, supernode: true, validators: [42319-42641]}
+  prysm-geth-40: {size: c-8-intel, supernode: true, validators: [1768-1798, 11860-12122]}
+  prysm-geth-41: {size: c-8-intel, supernode: true, validators: [4062-4092, 21551-21813]}
+  prysm-geth-42: {size: c-8-intel, supernode: true, validators: [32983-33305]}
+  prysm-geth-43: {size: c-8-intel, supernode: true, validators: [44894-45216]}
+  prysm-geth-44: {size: c-8-intel, supernode: true, validators: [2264-2294, 13955-14217]}
+  # prysm: large
+  prysm-geth-45: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [1674-1706, 1736-1768]}
+  prysm-geth-46: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [1798-1830, 1860-1892]}
+  prysm-geth-47: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [1922-1954, 1984-2016]}
+  prysm-geth-48: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [2046-2078, 2108-2140]}
+  prysm-geth-49: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [2170-2202, 2232-2264]}
+  prysm-geth-50: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [2294-2326, 2356-2388]}
+  prysm-geth-51: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [2418-2450, 2480-2512]}
+  prysm-geth-52: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [2542-2574, 2604-2636]}
+  prysm-geth-53: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [2666-2698, 2728-2760]}
+  prysm-geth-54: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [2790-2822, 2852-2884]}
+  # prysm: small
+  prysm-geth-55: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [124-132]}
+  prysm-geth-56: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [132-140]}
+  prysm-geth-57: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [140-148]}
+  prysm-geth-58: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [148-156]}
+  prysm-geth-59: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [186-194]}
+  prysm-geth-60: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [194-202]}
+  prysm-geth-61: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [202-210]}
+  prysm-geth-62: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [210-218]}
+  prysm-geth-63: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [248-256]}
+  # teku: supernodes
+  teku-geth-1: {size: c-8-intel, supernode: true, validators: [23647-23969]}
+  teku-geth-2: {size: c-8-intel, supernode: true, validators: [35558-35880]}
+  teku-geth-3: {size: c-8-intel, supernode: true, validators: [466-496, 6360-6621]}
+  teku-geth-4: {size: c-8-intel, supernode: true, validators: [2760-2790, 16051-16313]}
+  teku-geth-5: {size: c-8-intel, supernode: true, validators: [26222-26544]}
+  teku-geth-6: {size: c-8-intel, supernode: true, validators: [38134-38456]}
+  teku-geth-7: {size: c-8-intel, supernode: true, validators: [962-992, 8455-8717]}
+  teku-geth-8: {size: c-8-intel, supernode: true, validators: [3256-3286, 18146-18408]}
+  teku-geth-9: {size: c-8-intel, supernode: true, validators: [28798-29120]}
+  teku-geth-10: {size: c-8-intel, supernode: true, validators: [40709-41031]}
+  teku-geth-11: {size: c-8-intel, supernode: true, validators: [1458-1488, 10550-10812]}
+  teku-geth-12: {size: c-8-intel, supernode: true, validators: [3752-3782, 20242-20504]}
+  teku-geth-13: {size: c-8-intel, supernode: true, validators: [31373-31695]}
+  teku-geth-14: {size: c-8-intel, supernode: true, validators: [43284-43606]}
+  teku-geth-15: {size: c-8-intel, supernode: true, validators: [1954-1984, 12646-12908]}
+  teku-geth-16: {size: c-8-intel, supernode: true, validators: [4248-4278, 22337-22599]}
+  teku-geth-17: {size: c-8-intel, supernode: true, validators: [33949-34270]}
+  teku-geth-18: {size: c-8-intel, supernode: true, validators: [156-186, 5050-5312]}
+  teku-geth-19: {size: c-8-intel, supernode: true, validators: [2450-2480, 14741-15003]}
+  teku-geth-20: {size: c-8-intel, supernode: true, validators: [24613-24935]}
+  teku-geth-21: {size: c-8-intel, supernode: true, validators: [36524-36846]}
+  teku-geth-22: {size: c-8-intel, supernode: true, validators: [652-682, 7145-7407]}
+  teku-geth-23: {size: c-8-intel, supernode: true, validators: [2946-2976, 16837-17099]}
+  teku-geth-24: {size: c-8-intel, supernode: true, validators: [27188-27510]}
+  teku-geth-25: {size: c-8-intel, supernode: true, validators: [39099-39421]}
+  teku-geth-26: {size: c-8-intel, supernode: true, validators: [1148-1178, 9241-9503]}
+  teku-geth-27: {size: c-8-intel, supernode: true, validators: [3442-3472, 18932-19194]}
+  teku-geth-28: {size: c-8-intel, supernode: true, validators: [29763-30085]}
+  teku-geth-29: {size: c-8-intel, supernode: true, validators: [41675-41997]}
+  teku-geth-30: {size: c-8-intel, supernode: true, validators: [1644-1674, 11336-11598]}
+  teku-geth-31: {size: c-8-intel, supernode: true, validators: [3938-3968, 21027-21289]}
+  teku-geth-32: {size: c-8-intel, supernode: true, validators: [32339-32661]}
+  teku-geth-33: {size: c-8-intel, supernode: true, validators: [44250-44572]}
+  teku-geth-34: {size: c-8-intel, supernode: true, validators: [2140-2170, 13432-13693]}
+  teku-geth-35: {size: c-8-intel, supernode: true, validators: [4434-4464, 23123-23385]}
+  teku-geth-36: {size: c-8-intel, supernode: true, validators: [34914-35236]}
+  teku-geth-37: {size: c-8-intel, supernode: true, validators: [342-372, 5836-6098]}
+  teku-geth-38: {size: c-8-intel, supernode: true, validators: [2636-2666, 15527-15789]}
+  teku-geth-39: {size: c-8-intel, supernode: true, validators: [25578-25900]}
+  teku-geth-40: {size: c-8-intel, supernode: true, validators: [37490-37812]}
+  teku-geth-41: {size: c-8-intel, supernode: true, validators: [838-868, 7931-8193]}
+  teku-geth-42: {size: c-8-intel, supernode: true, validators: [3132-3162, 17622-17884]}
+  teku-geth-43: {size: c-8-intel, supernode: true, validators: [28154-28476]}
+  teku-geth-44: {size: c-8-intel, supernode: true, validators: [40065-40387]}
+  # teku: large
+  teku-geth-45: {size: c-8-intel, supernode: false, validators: [2914-2946, 2976-3008]}
+  teku-geth-46: {size: c-8-intel, supernode: false, validators: [3038-3070, 3100-3132]}
+  teku-geth-47: {size: c-8-intel, supernode: false, validators: [3162-3194, 3224-3256]}
+  teku-geth-48: {size: c-8-intel, supernode: false, validators: [3286-3318, 3348-3380]}
+  teku-geth-49: {size: c-8-intel, supernode: false, validators: [3410-3442, 3472-3504]}
+  teku-geth-50: {size: c-8-intel, supernode: false, validators: [3534-3566, 3596-3628]}
+  teku-geth-51: {size: c-8-intel, supernode: false, validators: [3658-3690, 3720-3752]}
+  teku-geth-52: {size: c-8-intel, supernode: false, validators: [3782-3814, 3844-3876]}
+  teku-geth-53: {size: c-8-intel, supernode: false, validators: [3906-3938, 3968-4000]}
+  teku-geth-54: {size: c-8-intel, supernode: false, validators: [4030-4062, 4092-4124]}
+  teku-geth-55: {size: c-8-intel, supernode: false, validators: [4154-4186, 4216-4248]}
+  # teku: small
+  teku-geth-56: {size: c-8-intel, supernode: false, validators: [256-264]}
+  teku-geth-57: {size: c-8-intel, supernode: false, validators: [264-272]}
+  teku-geth-58: {size: c-8-intel, supernode: false, validators: [272-280]}
+  teku-geth-59: {size: c-8-intel, supernode: false, validators: [310-318]}
+  teku-geth-60: {size: c-8-intel, supernode: false, validators: [318-326]}
+  teku-geth-61: {size: c-8-intel, supernode: false, validators: [326-334]}
+  teku-geth-62: {size: c-8-intel, supernode: false, validators: [334-342]}
+  teku-geth-63: {size: c-8-intel, supernode: false, validators: [372-380]}
+  teku-geth-64: {size: c-8-intel, supernode: false, validators: [380-388]}
+  # lodestar: supernodes
+  lodestar-geth-1: {size: c-8-intel, supernode: true, validators: [1334-1364, 10027-10288]}
+  lodestar-geth-2: {size: c-8-intel, supernode: true, validators: [3628-3658, 19718-19980]}
+  lodestar-geth-3: {size: c-8-intel, supernode: true, validators: [30729-31051]}
+  lodestar-geth-4: {size: c-8-intel, supernode: true, validators: [42641-42963]}
+  lodestar-geth-5: {size: c-8-intel, supernode: true, validators: [1830-1860, 12122-12384]}
+  lodestar-geth-6: {size: c-8-intel, supernode: true, validators: [4124-4154, 21813-22075]}
+  lodestar-geth-7: {size: c-8-intel, supernode: true, validators: [33305-33627]}
+  # lodestar: large
+  lodestar-geth-8: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [4278-4310, 4340-4372]}
+  lodestar-geth-9: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [4402-4434, 4464-4496]}
+  # lodestar: small
+  lodestar-geth-10: {size: c2-4vcpu-8gb-intel, supernode: false, validators: [388-396]}
+# Kubernetes tools; devnetctl render always adds config.<network>.
+tooling: [authenticatoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, forkmon, forky, tracoor, syncoor]
+images:
+  lighthouse: ethpandaops/lighthouse:orb-devnet-2
+  prysm: ethpandaops/prysm-beacon-chain:orb-devnet-2
+  prysm_validator: ethpandaops/prysm-validator:orb-devnet-2
+  teku: ethpandaops/teku:orb-devnet-2
+  lodestar: ethpandaops/lodestar:deathstar
+  geth: ethpandaops/geth:hegota-devnet-1-137e737
+  ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:orb-devnet-2
+  xatu_sentry: ethpandaops/xatu:orb-devnet-2-debian

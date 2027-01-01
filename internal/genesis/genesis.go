@@ -92,6 +92,15 @@ func configValues(g spec.Genesis, includeRetention bool) [][2]string {
 	if e := g.AttesterSlashingsDisabledEpoch; e != nil {
 		out = append(out, [2]string{"ATTESTER_SLASHINGS_DISABLED_EPOCH", strconv.Itoa(*e)})
 	}
+	if s := g.AttestingSet; s != nil {
+		out = append(out, [2]string{"ORBIT_SIZE", strconv.Itoa(s.OrbitSize)}, [2]string{"CORE_SIZE", strconv.Itoa(s.CoreSize)})
+		if c := s.CoreSweep; c != nil {
+			out = append(out,
+				[2]string{"CORE_SIZE_MAX", strconv.Itoa(c.MaxSize)},
+				[2]string{"CORE_SIZE_CYCLE_EPOCHS", strconv.Itoa(c.Levels)},
+				[2]string{"CORE_SIZE_HOLD_EPOCHS", strconv.Itoa(c.HoldEpochs)})
+		}
+	}
 	return out
 }
 
@@ -202,6 +211,9 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 	}
 	if t := n.Genesis.BalanceTiers; t != "" {
 		w("VALIDATOR_BALANCE_TIERS", t)
+	}
+	if c := n.Genesis.BalanceTierChunk; c > 0 {
+		w("VALIDATOR_BALANCE_TIER_CHUNK", strconv.Itoa(c))
 	}
 	if n.Genesis.PQKeys != "" {
 		// Generate mounts the key set's .json and .bin here; the generator

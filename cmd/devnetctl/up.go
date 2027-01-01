@@ -83,6 +83,9 @@ func runUp(path, envFile string, d *spec.Defaults, delay time.Duration) error {
 	for _, f := range []string{"network-config", "bootnodes.yaml", "upgradoor.yaml"} {
 		needGenesis = needGenesis || !exists(filepath.Join(dir, f))
 	}
+	if err := checkGenesisDelay(path, dir, delay); err != nil {
+		return err
+	}
 	tools := []string{"tofu", "sops", "git"}
 	if needGenesis {
 		tools = append(tools, "docker")

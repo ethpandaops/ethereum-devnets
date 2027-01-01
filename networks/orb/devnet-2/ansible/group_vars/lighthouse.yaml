@@ -1,0 +1,63 @@
+validator_bls_sync_files: []
+lighthouse_container_env:
+  VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
+  VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
+  LETSENCRYPT_HOST: "{{ ethereum_node_beacon_hostname }}"
+  DEVNET_CONFIG_HASH: "{{ devnet_config_hash }}"
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://xatu-sentry:4317
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: grpc
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://xatu-sentry:4317
+  OTEL_EXPORTER_OTLP_METRICS_PROTOCOL: grpc
+  OTEL_METRIC_EXPORT_INTERVAL: "100"
+  OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
+lighthouse_container_command_extra_args: >-
+  {{ lighthouse_container_command_extra_simple_args
+     + ['--telemetry-events=cl,orbit,cl-attestation,cl-ptc,bandwidth', '--telemetry-attestation-slots=4,8,16,24', '--telemetry-ptc-slots=6,10,18,26'] }}
+lighthouse_validator_container_env:
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://xatu-sentry:4317
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: grpc
+  OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
+lighthouse_validator_container_volumes:
+  - "{{ lighthouse_validator_datadir }}:/validator-data"
+  - "{{ eth_testnet_config_dir }}:/network-config:ro"
+# Lighthouse doesn't discover ERC-8519 keystores and refuses to sign with a key
+# that has no signing history, so list the node's keystores and import a
+# history that only marks leaf 0 as used. Importing it again on a restart
+# keeps what Lighthouse recorded since.
+lighthouse_validator_container_command:
+  - sh
+  - -c
+  - |
+    set -e
+    dir=/validator-data/validators
+    mkdir -p $dir
+    cd /validator-data/keys
+    for key in 0x*; do
+      printf -- '- {enabled: true, voting_public_key: "%s", type: local_keystore, voting_keystore_path: /validator-data/keys/%s/voting-keystore.json, voting_keystore_password_path: /validator-data/secrets/%s}\n' "$key" "$key" "$key"
+    done > $dir/validator_definitions.yml
+    {
+      printf '{"metadata":{"interchange_format_version":"6","genesis_validators_root":"%s"},"data":[' "$(cat /network-config/genesis_validators_root.txt)"
+      separator=
+      for key in 0x*; do
+        printf '%s{"pubkey":"%s","used_leaf_ranges":[{"first":"0","last":"0"}],"signed_blocks":[],"signed_attestations":[]}' "$separator" "$key"
+        separator=,
+      done
+      printf ']}'
+    } > /tmp/history.json
+    lighthouse account validator --testnet-dir=/network-config --validators-dir=$dir slashing-protection import /tmp/history.json
+    exec lighthouse validator_client "$@"
+  - lighthouse
+  - --validators-dir=/validator-data/validators
+  - --secrets-dir=/validator-data/secrets
+  - --allow-devnet-pruning
+  - --beacon-nodes={{ lighthouse_beacon_endpoint }}
+  - --init-slashing-protection
+  - --suggested-fee-recipient={{ lighthouse_validator_fee_recipient }}
+  - --metrics
+  - --metrics-address=0.0.0.0
+  - --metrics-allow-origin=*
+  - --metrics-port={{ lighthouse_ports_metrics }}
+lighthouse_validator_container_command_extra_args:
+  - --testnet-dir=/network-config
+  - --graffiti={{ inventory_hostname }}
+  - --telemetry-events=orbit
