@@ -53,6 +53,7 @@ holds what every admin needs the same copy of:
 | `state-passphrase` | `password` | encrypts OpenTofu state; losing it loses every network's state |
 | `r2-state-admin` | `access-key-id`, `secret-access-key` | read and write on the `ethereum-devnets-state` bucket |
 | `r2-networks-nodes` | `access-key-id`, `secret-access-key` | read only on `ethereum-devnets-networks`; goes into every node's user data |
+| `r2-networks-admin` | `access-key-id`, `secret-access-key` | read and write on `ethereum-devnets-networks`; `devnetctl keys publish` uploads key batches with it |
 
 ## 3. Create your own tokens
 
@@ -108,6 +109,7 @@ hidden prompt:
 | `TF_VAR_state_passphrase` | `state-passphrase` from the shared vault |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `r2-state-admin` from the shared vault |
 | `TF_VAR_nodes_r2_access_key_id`, `TF_VAR_nodes_r2_secret_access_key` | `r2-networks-nodes` from the shared vault |
+| `NETWORKS_R2_ACCESS_KEY_ID`, `NETWORKS_R2_SECRET_ACCESS_KEY` | `r2-networks-admin` from the shared vault |
 | `DIGITALOCEAN_TOKEN`, `HCLOUD_TOKEN`, `CLOUDFLARE_API_TOKEN` | your own tokens |
 
 It saves your answers to `~/.config/ethereum-devnets/admin.env`, so you're

@@ -30,6 +30,10 @@ var credentials = []struct{ Env, What string }{
 	{"AWS_SECRET_ACCESS_KEY", "R2 state-admin secret access key (ethereum-devnets/r2-state-admin)"},
 	{"TF_VAR_nodes_r2_access_key_id", "R2 networks-nodes access key ID (ethereum-devnets/r2-networks-nodes)"},
 	{"TF_VAR_nodes_r2_secret_access_key", "R2 networks-nodes secret access key (ethereum-devnets/r2-networks-nodes)"},
+	// Not OpenTofu's: keys publish uploads key batches with it, which up
+	// does before it applies.
+	{"NETWORKS_R2_ACCESS_KEY_ID", "R2 networks-admin access key ID (ethereum-devnets/r2-networks-admin)"},
+	{"NETWORKS_R2_SECRET_ACCESS_KEY", "R2 networks-admin secret access key (ethereum-devnets/r2-networks-admin)"},
 	{"DIGITALOCEAN_TOKEN", "your DigitalOcean token"},
 	{"HCLOUD_TOKEN", "your Hetzner token for the ethereum-devnets project"},
 	{"CLOUDFLARE_API_TOKEN", "your Cloudflare token (DNS Edit, SSL Edit on ethpandaops.io)"},

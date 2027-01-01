@@ -41,6 +41,9 @@ var credentialChecks = []struct {
 	{"R2 networks-nodes", []string{"TF_VAR_nodes_r2_access_key_id", "TF_VAR_nodes_r2_secret_access_key"}, func(ctx context.Context) error {
 		return probeBucket(ctx, "ethereum-devnets-networks", "TF_VAR_nodes_r2_access_key_id", "TF_VAR_nodes_r2_secret_access_key")
 	}},
+	{"R2 networks-admin", []string{"NETWORKS_R2_ACCESS_KEY_ID", "NETWORKS_R2_SECRET_ACCESS_KEY"}, func(ctx context.Context) error {
+		return probeBucket(ctx, "ethereum-devnets-networks", "NETWORKS_R2_ACCESS_KEY_ID", "NETWORKS_R2_SECRET_ACCESS_KEY")
+	}},
 	// The SSH key list is what the infra module reads first, so a token
 	// missing that scope fails here rather than in the plan.
 	{"DigitalOcean", []string{"DIGITALOCEAN_TOKEN"}, func(ctx context.Context) error {

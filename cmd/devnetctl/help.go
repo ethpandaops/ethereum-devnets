@@ -43,9 +43,10 @@ offers to run up. Run it from the repository root.
 Example:
   devnetctl new`},
 		{"up", "up -network <network> [-env-file path] [-delay 45m]",
-			"Bring a network up to date: secrets, infrastructure, genesis once, render, commit",
+			"Bring a network up to date: secrets, keys, infrastructure, genesis once, render, commit",
 			`The one command for any change to network.yaml. It checks your tools and
-age key first, then adds missing secrets, plans the infrastructure and shows
+age key first, then adds missing secrets, publishes validator keys (see keys),
+plans the infrastructure and shows
 what it creates, changes and destroys, applies, generates genesis the first
 time (genesis is -delay from then), renders, and commits the network's
 directory. It asks before applying, before genesis and before committing;
@@ -56,6 +57,19 @@ request with the commit is what deploys to the nodes.
 Examples:
   devnetctl up -network pilot-devnet-1
   devnetctl up -network pilot-devnet-1 && git push -u origin HEAD && gh pr create --fill`},
+		{"keys", "keys publish -network <network> [-out dist] [-env-file path]",
+			"Generate the network's validator keys here and upload them to the networks bucket",
+			`up runs it before it applies the infrastructure, so no machine waits on
+keygen. It keeps the batches the bucket already has and generates only
+missing validators, checking every key against the network's mnemonic. With
+genesis.bls_keys it takes the validators it needs from that key set and adds
+any it generates to the set; with genesis.pq_keys it imports them from the
+PQ key set. The deploy job then finds every batch and generates nothing.
+Needs NETWORKS_R2_ACCESS_KEY_ID and NETWORKS_R2_SECRET_ACCESS_KEY, which
+init asks for. Never prints a key or password.
+
+Example:
+  devnetctl keys publish -network pilot-devnet-1`},
 		{"down", "down -network <network> [-env-file path]",
 			"Destroy a network's servers and DNS records and archive its directory",
 			`Plans an OpenTofu destroy of everything the network's infra/ created and

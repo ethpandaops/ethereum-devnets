@@ -13,6 +13,12 @@
 // objects. Keys never change once generated, so moving validators between
 // nodes only rebuilds their validators files.
 //
+// A BLS key set, which networks on the same mnemonic share and which
+// outlives each of them, has the same batches under
+// bls-keys/<group>/<fingerprint>/ (SetPrefix), by validator index, whatever
+// nodes hold them. devnetctl keys publish copies the validators a network
+// needs into its own keys/, so nothing downstream reads the set.
+//
 // Networks created before batches have the legacy layout, which keygen
 // converts without regenerating anything:
 //
@@ -48,6 +54,11 @@ import (
 
 	"github.com/ethpandaops/ethereum-devnets/internal/spec"
 )
+
+// SetPrefix is where BLS key sets live in the networks bucket. Network
+// prefixes all contain -devnet- or a similar part, so no network can take
+// it, and prune never deletes it.
+const SetPrefix = "bls-keys/"
 
 // Key is one validator's keystore and the password that opens it.
 type Key struct {
@@ -127,6 +138,50 @@ func derive(seed []byte, i int) (*[32]byte, [48]byte, error) {
 func Pubkey(seed []byte, i int) (string, error) {
 	_, pub, err := derive(seed, i)
 	return "0x" + hex.EncodeToString(pub[:]), err
+}
+
+// Verify checks that ks[i] is validator from+i of seed: its public key is
+// the one derived at that index, and its keystore opens with its password
+// to the derived secret key. Errors name the validator, never key material.
+func Verify(seed []byte, from int, ks []Key) error {
+	errs := make([]error, len(ks))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, runtime.NumCPU())
+	for i := range ks {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			bad := fmt.Errorf("validator %d doesn't derive from this network's mnemonic", from+i)
+			sk, pub, err := derive(seed, from+i)
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			if ks[i].Pubkey != "0x"+hex.EncodeToString(pub[:]) {
+				errs[i] = bad
+				return
+			}
+			var store keystorev4.Keystore
+			if json.Unmarshal(ks[i].Keystore, &store) != nil {
+				errs[i] = fmt.Errorf("validator %d: not an EIP-2335 keystore", from+i)
+				return
+			}
+			got, err := store.Decrypt([]byte(ks[i].Password))
+			if err != nil || !bytes.Equal(got, sk[:]) {
+				errs[i] = bad
+			}
+		}(i)
+	}
+	wg.Wait()
+	// One validator is enough to name; a wrong set fails every key.
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func seal(secret []byte, pass string, kdf keystorev4.KDFParams, pub []byte) ([]byte, error) {
