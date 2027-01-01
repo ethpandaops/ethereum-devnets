@@ -1,0 +1,12 @@
+# Registers every validator at the EIP-8483 contract once the network runs, then
+# waits for Heze and checks the registrations on every client. It starts by
+# itself, and again with every restart of assertoor, which sends only what is
+# missing. It runs until the day after genesis, so other tests need room next to
+# it, and making the keys takes CPU.
+assertoor:
+  resources:
+    requests: {cpu: "1", memory: 2Gi}
+    limits: {cpu: "4", memory: 6Gi}
+  assertoorMaxConcurrentTests: 4
+  assertoorTests:
+    - file: PLAYBOOK_URL

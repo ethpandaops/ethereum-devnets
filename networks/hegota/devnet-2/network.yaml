@@ -1,0 +1,97 @@
+# hegota-devnet-2 tests EIP-8483 alone: post-quantum key registrations, queued on
+# Fulu and Gloas by the tens of thousands and taken into the beacon state at a
+# live Heze fork a day after genesis. On consensus-specs v1.7.5 and
+# tests-heze-devnet@v4.1.0, without frame transactions, which hegota-devnet-1
+# keeps testing, and without Izar.
+# https://notes.ethereum.org/@ethpandaops/heze-devnet-0
+
+name: hegota-devnet-2
+genesis:
+  validators: 48000
+  # A live Gloas transition 32 minutes after genesis, and Heze at epoch 225,
+  # exactly 24 hours after genesis. The execution layer's fork activates with
+  # Heze, as bogotaTime. The EIP-8483 contracts are in genesis, because Heze is
+  # scheduled, so the queue starts to fill on Fulu.
+  forks: {electra: 0, fulu: 0, gloas: 5, heze: 225}
+  gas_limit: 200000000
+  attester_slashings_disabled_epoch: 0
+  # assertoor's wallet, so that assertoor can register the validators: only
+  # their withdrawal address can (EIP-8483).
+  withdrawal_account: 11
+  # 24 nodes are 0x02. One Lodestar node is 0x00, whose validators can't
+  # register before a BLS-to-execution change, and one node of each other
+  # consensus client is 0x01.
+  # 0x00: lodestar-reth-1.
+  credentials_0x00: [27200-28800]
+  # 0x01: lighthouse-nethermind-1, prysm-geth-1, teku-ethrex-1,
+  # nimbus-nimbusel-1, ethlambda-reth-1.
+  credentials_0x01: [1600-3200, 8000-9600, 20800-22400, 38400-40000, 43200-44800]
+bootnodes: {count: 2, regions: [ams3, nyc1]}
+node_defaults: {cloud: digitalocean}
+# Every node by name. Adding or removing one never renames another; use
+# devnetctl nodes add/remove. Validator ranges are half-open: 0-1600 is
+# validators 0 to 1599. Every genesis validator is on exactly one node or in
+# unassigned.
+#
+# Every pair of the six consensus and five execution clients that passed the
+# EIP-8483 tests, with 1,600 validators each, so every node is a supernode.
+# 46,400 validators can register, which fills 45 payloads of 1,024 at the fork.
+nodes:
+  # The builder: no validators. The geth node of every consensus client asks it
+  # for payloads directly, see ansible/group_vars/ethereum_node.yaml.
+  buildoor-lighthouse-geth-1: {builder_index: 0}
+  lighthouse-geth-1: {validators: [0-1600]}
+  lighthouse-nethermind-1: {validators: [1600-3200]}
+  lighthouse-reth-1: {validators: [3200-4800]}
+  lighthouse-ethrex-1: {validators: [4800-6400]}
+  lighthouse-nimbusel-1: {validators: [6400-8000]}
+  prysm-geth-1: {validators: [8000-9600]}
+  prysm-nethermind-1: {validators: [9600-11200]}
+  prysm-reth-1: {validators: [11200-12800]}
+  prysm-ethrex-1: {validators: [12800-14400]}
+  prysm-nimbusel-1: {validators: [14400-16000]}
+  teku-geth-1: {validators: [16000-17600]}
+  teku-nethermind-1: {validators: [17600-19200]}
+  teku-reth-1: {validators: [19200-20800]}
+  teku-ethrex-1: {validators: [20800-22400]}
+  teku-nimbusel-1: {validators: [22400-24000]}
+  lodestar-geth-1: {validators: [24000-25600]}
+  lodestar-nethermind-1: {validators: [25600-27200]}
+  lodestar-reth-1: {validators: [27200-28800]}
+  lodestar-ethrex-1: {validators: [28800-30400]}
+  lodestar-nimbusel-1: {validators: [30400-32000]}
+  nimbus-geth-1: {validators: [32000-33600]}
+  nimbus-nethermind-1: {validators: [33600-35200]}
+  nimbus-reth-1: {validators: [35200-36800]}
+  nimbus-ethrex-1: {validators: [36800-38400]}
+  nimbus-nimbusel-1: {validators: [38400-40000]}
+  ethlambda-geth-1: {validators: [40000-41600]}
+  ethlambda-nethermind-1: {validators: [41600-43200]}
+  ethlambda-reth-1: {validators: [43200-44800]}
+  ethlambda-ethrex-1: {validators: [44800-46400]}
+  ethlambda-nimbusel-1: {validators: [46400-48000]}
+# Kubernetes tools; devnetctl render always adds config.<network>.
+tooling: [authenticatoor, buildoor, dora, upgradoor, checkpointz, spamoor, assertoor, homepage, erpc, dugtrio, faucet, faucet-agents, forkmon, forky, tracoor, syncoor]
+# heze-devnet-0 is the clients' branch for this devnet. Clients that have Heze
+# on their development branch are pinned to the tested commit, so that other
+# work on those branches doesn't reach the network.
+images:
+  lighthouse: ethpandaops/lighthouse:unstable-84d6412
+  prysm: ethpandaops/prysm-beacon-chain:heze-devnet-0
+  prysm_validator: ethpandaops/prysm-validator:heze-devnet-0
+  teku: ethpandaops/teku:master-9db6b2f
+  lodestar: ethpandaops/lodestar:heze-devnet-0
+  nimbus: ethpandaops/nimbus-eth2:unstable-127e1d7
+  ethlambda: ethpandaops/ethlambda:heze-devnet-0
+  geth: ethpandaops/geth:heze-devnet-0
+  nethermind: ethpandaops/nethermind:master-f76d964
+  reth: ethpandaops/reth:heze-devnet-0
+  ethrex: ethpandaops/ethrex:heze-devnet-0
+  nimbusel: ethpandaops/nimbus-eth1:heze-devnet-0
+  # main asks for Heze payloads with the inclusion-list Engine API, which no
+  # execution client has here. ethpandaops/buildoor#244 fixes it.
+  buildoor: ethpandaops/buildoor:feat-heze-eip-8483
+  # The release that the defaults name has the old contract addresses.
+  ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:master
+  # On consensus-specs v1.7.5; xatu has no build for this devnet.
+  xatu_sentry: ethpandaops/xatu:orb-devnet-2-debian
