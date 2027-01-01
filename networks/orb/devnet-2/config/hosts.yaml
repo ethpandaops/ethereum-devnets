@@ -30,7 +30,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validators: 0-227
+      validators: 32-62,4526-4788
     - name: lighthouse-geth-2
       group: lighthouse-geth
       cloud: digitalocean
@@ -40,7 +40,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validators: 227-453
+      validators: 2326-2356,14217-14479
     - name: lighthouse-geth-3
       group: lighthouse-geth
       cloud: digitalocean
@@ -50,7 +50,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validators: 453-679
+      validators: 23969-24291
     - name: lighthouse-geth-4
       group: lighthouse-geth
       cloud: digitalocean
@@ -60,7 +60,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validators: 679-905
+      validators: 35880-36202
     - name: lighthouse-geth-5
       group: lighthouse-geth
       cloud: digitalocean
@@ -70,7 +70,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validators: 905-1131
+      validators: 528-558,6621-6883
     - name: lighthouse-geth-6
       group: lighthouse-geth
       cloud: digitalocean
@@ -80,7 +80,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validators: 1131-1357
+      validators: 2822-2852,16313-16575
     - name: lighthouse-geth-7
       group: lighthouse-geth
       cloud: digitalocean
@@ -90,7 +90,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validators: 1357-1583
+      validators: 26544-26866
     - name: lighthouse-geth-8
       group: lighthouse-geth
       cloud: digitalocean
@@ -100,7 +100,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validators: 1583-1809
+      validators: 38456-38777
     - name: lighthouse-geth-9
       group: lighthouse-geth
       cloud: digitalocean
@@ -110,7 +110,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validators: 1809-2035
+      validators: 1024-1054,8717-8979
     - name: lighthouse-geth-10
       group: lighthouse-geth
       cloud: digitalocean
@@ -120,357 +120,357 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: true
-      validators: 2035-2261
+      validators: 3318-3348,18408-18670
     - name: lighthouse-geth-11
       group: lighthouse-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 2261-2487
+      supernode: true
+      validators: 29120-29442
     - name: lighthouse-geth-12
       group: lighthouse-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 2487-2713
+      supernode: true
+      validators: 41031-41353
     - name: lighthouse-geth-13
       group: lighthouse-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 2713-2940
+      supernode: true
+      validators: 1520-1550,10812-11074
     - name: lighthouse-geth-14
       group: lighthouse-geth
       cloud: digitalocean
       region: tor1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 2940-3166
+      supernode: true
+      validators: 3814-3844,20504-20766
     - name: lighthouse-geth-15
       group: lighthouse-geth
       cloud: digitalocean
       region: ams3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 3166-3392
+      supernode: true
+      validators: 31695-32017
     - name: lighthouse-geth-16
       group: lighthouse-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 3392-3618
+      supernode: true
+      validators: 43606-43928
     - name: lighthouse-geth-17
       group: lighthouse-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 3618-3844
+      supernode: true
+      validators: 2016-2046,12908-13170
     - name: lighthouse-geth-18
       group: lighthouse-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 3844-4070
+      supernode: true
+      validators: 4310-4340,22599-22861
     - name: lighthouse-geth-19
       group: lighthouse-geth
       cloud: digitalocean
       region: tor1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 4070-4296
+      supernode: true
+      validators: 34270-34592
     - name: lighthouse-geth-20
       group: lighthouse-geth
       cloud: digitalocean
       region: tor1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 4296-4522
+      supernode: true
+      validators: 218-248,5312-5574
     - name: lighthouse-geth-21
       group: lighthouse-geth
       cloud: digitalocean
       region: nyc3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 4522-4748
+      supernode: true
+      validators: 2512-2542,15003-15265
     - name: lighthouse-geth-22
       group: lighthouse-geth
       cloud: digitalocean
       region: sgp1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 4748-4974
+      supernode: true
+      validators: 24935-25256
     - name: lighthouse-geth-23
       group: lighthouse-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 4974-5200
+      supernode: true
+      validators: 36846-37168
     - name: lighthouse-geth-24
       group: lighthouse-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 5200-5426
+      supernode: true
+      validators: 714-744,7407-7669
     - name: lighthouse-geth-25
       group: lighthouse-geth
       cloud: digitalocean
       region: ams3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 5426-5652
+      supernode: true
+      validators: 3008-3038,17099-17360
     - name: lighthouse-geth-26
       group: lighthouse-geth
       cloud: digitalocean
       region: syd1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 5652-5879
+      supernode: true
+      validators: 27510-27832
     - name: lighthouse-geth-27
       group: lighthouse-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 5879-6105
+      supernode: true
+      validators: 39421-39743
     - name: lighthouse-geth-28
       group: lighthouse-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 6105-6331
+      supernode: true
+      validators: 1210-1240,9503-9765
     - name: lighthouse-geth-29
       group: lighthouse-geth
       cloud: digitalocean
       region: syd1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 6331-6557
+      supernode: true
+      validators: 3504-3534,19194-19456
     - name: lighthouse-geth-30
       group: lighthouse-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 6557-6783
+      supernode: true
+      validators: 30085-30407
     - name: lighthouse-geth-31
       group: lighthouse-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 6783-7009
+      supernode: true
+      validators: 41997-42319
     - name: lighthouse-geth-32
       group: lighthouse-geth
       cloud: digitalocean
       region: tor1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 7009-7235
+      supernode: true
+      validators: 1706-1736,11598-11860
     - name: lighthouse-geth-33
       group: lighthouse-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 7235-7461
+      supernode: true
+      validators: 4000-4030,21289-21551
     - name: lighthouse-geth-34
       group: lighthouse-geth
       cloud: digitalocean
       region: nyc3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 7461-7687
+      supernode: true
+      validators: 32661-32983
     - name: lighthouse-geth-35
       group: lighthouse-geth
       cloud: digitalocean
       region: sgp1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 7687-7913
+      supernode: true
+      validators: 44572-44894
     - name: lighthouse-geth-36
       group: lighthouse-geth
       cloud: digitalocean
       region: nyc1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 7913-8139
+      supernode: true
+      validators: 2202-2232,13693-13955
     - name: lighthouse-geth-37
       group: lighthouse-geth
       cloud: digitalocean
       region: syd1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 8139-8365
+      supernode: true
+      validators: 4496-4526,23385-23647
     - name: lighthouse-geth-38
       group: lighthouse-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 8365-8592
+      supernode: true
+      validators: 35236-35558
     - name: lighthouse-geth-39
       group: lighthouse-geth
       cloud: digitalocean
       region: nyc1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 8592-8818
+      supernode: true
+      validators: 396-434,6098-6360
     - name: lighthouse-geth-40
       group: lighthouse-geth
       cloud: digitalocean
       region: syd1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 8818-9044
+      supernode: true
+      validators: 2698-2728,15789-16051
     - name: lighthouse-geth-41
       group: lighthouse-geth
       cloud: digitalocean
       region: nyc3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 9044-9270
+      supernode: true
+      validators: 25900-26222
     - name: lighthouse-geth-42
       group: lighthouse-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 9270-9496
+      supernode: true
+      validators: 37812-38134
     - name: lighthouse-geth-43
       group: lighthouse-geth
       cloud: digitalocean
       region: nyc3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 9496-9722
+      supernode: true
+      validators: 900-930,8193-8455
     - name: lighthouse-geth-44
       group: lighthouse-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 9722-9948
+      supernode: true
+      validators: 3194-3224,17884-18146
     - name: lighthouse-geth-45
       group: lighthouse-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: lighthouse
       el: geth
-      supernode: false
-      validators: 9948-10174
+      supernode: true
+      validators: 28476-28798
     - name: lighthouse-geth-46
       group: lighthouse-geth
       cloud: digitalocean
@@ -480,7 +480,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: false
-      validators: 10174-10400
+      validators: 434-466,496-528
     - name: lighthouse-geth-47
       group: lighthouse-geth
       cloud: digitalocean
@@ -490,7 +490,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: false
-      validators: 10400-10626
+      validators: 558-590,620-652
     - name: lighthouse-geth-48
       group: lighthouse-geth
       cloud: digitalocean
@@ -500,7 +500,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: false
-      validators: 10626-10852
+      validators: 682-714,744-776
     - name: lighthouse-geth-49
       group: lighthouse-geth
       cloud: digitalocean
@@ -510,7 +510,7 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: false
-      validators: 10852-11078
+      validators: 806-838,868-900
     - name: lighthouse-geth-50
       group: lighthouse-geth
       cloud: digitalocean
@@ -520,7 +520,137 @@ hosts:
       cl: lighthouse
       el: geth
       supernode: false
-      validators: 11078-11304
+      validators: 930-962,992-1024
+    - name: lighthouse-geth-51
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: sgp1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 1054-1086,1116-1148
+    - name: lighthouse-geth-52
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: lon1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 1178-1210,1240-1272
+    - name: lighthouse-geth-53
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: sfo3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 1302-1334,1364-1396
+    - name: lighthouse-geth-54
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: fra1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 1426-1458,1488-1520
+    - name: lighthouse-geth-55
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: fra1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 1550-1582,1612-1644
+    - name: lighthouse-geth-56
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: ams3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 0-8
+    - name: lighthouse-geth-57
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: nyc1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 8-16
+    - name: lighthouse-geth-58
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: ams3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 16-24
+    - name: lighthouse-geth-59
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: tor1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 24-32
+    - name: lighthouse-geth-60
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: sgp1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 62-70
+    - name: lighthouse-geth-61
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: lon1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 70-78
+    - name: lighthouse-geth-62
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: syd1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 78-86
+    - name: lighthouse-geth-63
+      group: lighthouse-geth
+      cloud: digitalocean
+      region: nyc1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: lighthouse
+      el: geth
+      supernode: false
+      validators: 86-94
     - name: lodestar-geth-1
       group: lodestar-geth
       cloud: digitalocean
@@ -530,7 +660,7 @@ hosts:
       cl: lodestar
       el: geth
       supernode: true
-      validators: 33912-34139
+      validators: 1334-1364,10027-10288
     - name: lodestar-geth-2
       group: lodestar-geth
       cloud: digitalocean
@@ -540,7 +670,7 @@ hosts:
       cl: lodestar
       el: geth
       supernode: true
-      validators: 34139-34365
+      validators: 3628-3658,19718-19980
     - name: lodestar-geth-3
       group: lodestar-geth
       cloud: digitalocean
@@ -550,7 +680,7 @@ hosts:
       cl: lodestar
       el: geth
       supernode: true
-      validators: 34365-34591
+      validators: 30729-31051
     - name: lodestar-geth-4
       group: lodestar-geth
       cloud: digitalocean
@@ -560,7 +690,7 @@ hosts:
       cl: lodestar
       el: geth
       supernode: true
-      validators: 34591-34817
+      validators: 42641-42963
     - name: lodestar-geth-5
       group: lodestar-geth
       cloud: digitalocean
@@ -570,7 +700,7 @@ hosts:
       cl: lodestar
       el: geth
       supernode: true
-      validators: 34817-35043
+      validators: 1830-1860,12122-12384
     - name: lodestar-geth-6
       group: lodestar-geth
       cloud: digitalocean
@@ -580,7 +710,7 @@ hosts:
       cl: lodestar
       el: geth
       supernode: true
-      validators: 35043-35269
+      validators: 4124-4154,21813-22075
     - name: lodestar-geth-7
       group: lodestar-geth
       cloud: digitalocean
@@ -590,437 +720,37 @@ hosts:
       cl: lodestar
       el: geth
       supernode: true
-      validators: 35269-35495
+      validators: 33305-33627
     - name: lodestar-geth-8
       group: lodestar-geth
       cloud: digitalocean
       region: syd1
       arch: amd64
-      size: c-8-intel
+      size: c2-4vcpu-8gb-intel
       cl: lodestar
       el: geth
-      supernode: true
-      validators: 35495-35721
+      supernode: false
+      validators: 4278-4310,4340-4372
     - name: lodestar-geth-9
       group: lodestar-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c-8-intel
+      size: c2-4vcpu-8gb-intel
       cl: lodestar
       el: geth
-      supernode: true
-      validators: 35721-35947
+      supernode: false
+      validators: 4402-4434,4464-4496
     - name: lodestar-geth-10
       group: lodestar-geth
       cloud: digitalocean
       region: sgp1
       arch: amd64
-      size: c-8-intel
-      cl: lodestar
-      el: geth
-      supernode: true
-      validators: 35947-36173
-    - name: lodestar-geth-11
-      group: lodestar-geth
-      cloud: digitalocean
-      region: tor1
-      arch: amd64
       size: c2-4vcpu-8gb-intel
       cl: lodestar
       el: geth
       supernode: false
-      validators: 36173-36399
-    - name: lodestar-geth-12
-      group: lodestar-geth
-      cloud: digitalocean
-      region: nyc1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 36399-36625
-    - name: lodestar-geth-13
-      group: lodestar-geth
-      cloud: digitalocean
-      region: nyc1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 36625-36852
-    - name: lodestar-geth-14
-      group: lodestar-geth
-      cloud: digitalocean
-      region: ams3
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 36852-37078
-    - name: lodestar-geth-15
-      group: lodestar-geth
-      cloud: digitalocean
-      region: tor1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 37078-37304
-    - name: lodestar-geth-16
-      group: lodestar-geth
-      cloud: digitalocean
-      region: blr1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 37304-37530
-    - name: lodestar-geth-17
-      group: lodestar-geth
-      cloud: digitalocean
-      region: syd1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 37530-37756
-    - name: lodestar-geth-18
-      group: lodestar-geth
-      cloud: digitalocean
-      region: fra1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 37756-37982
-    - name: lodestar-geth-19
-      group: lodestar-geth
-      cloud: digitalocean
-      region: nyc1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 37982-38208
-    - name: lodestar-geth-20
-      group: lodestar-geth
-      cloud: digitalocean
-      region: nyc3
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 38208-38434
-    - name: lodestar-geth-21
-      group: lodestar-geth
-      cloud: digitalocean
-      region: syd1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 38434-38660
-    - name: lodestar-geth-22
-      group: lodestar-geth
-      cloud: digitalocean
-      region: ams3
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 38660-38886
-    - name: lodestar-geth-23
-      group: lodestar-geth
-      cloud: digitalocean
-      region: ams3
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 38886-39112
-    - name: lodestar-geth-24
-      group: lodestar-geth
-      cloud: digitalocean
-      region: lon1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 39112-39338
-    - name: lodestar-geth-25
-      group: lodestar-geth
-      cloud: digitalocean
-      region: blr1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 39338-39564
-    - name: lodestar-geth-26
-      group: lodestar-geth
-      cloud: digitalocean
-      region: sgp1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 39564-39791
-    - name: lodestar-geth-27
-      group: lodestar-geth
-      cloud: digitalocean
-      region: tor1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 39791-40017
-    - name: lodestar-geth-28
-      group: lodestar-geth
-      cloud: digitalocean
-      region: sfo3
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 40017-40243
-    - name: lodestar-geth-29
-      group: lodestar-geth
-      cloud: digitalocean
-      region: fra1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 40243-40469
-    - name: lodestar-geth-30
-      group: lodestar-geth
-      cloud: digitalocean
-      region: nyc1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 40469-40695
-    - name: lodestar-geth-31
-      group: lodestar-geth
-      cloud: digitalocean
-      region: fra1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 40695-40921
-    - name: lodestar-geth-32
-      group: lodestar-geth
-      cloud: digitalocean
-      region: blr1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 40921-41147
-    - name: lodestar-geth-33
-      group: lodestar-geth
-      cloud: digitalocean
-      region: sgp1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 41147-41373
-    - name: lodestar-geth-34
-      group: lodestar-geth
-      cloud: digitalocean
-      region: lon1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 41373-41599
-    - name: lodestar-geth-35
-      group: lodestar-geth
-      cloud: digitalocean
-      region: fra1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 41599-41825
-    - name: lodestar-geth-36
-      group: lodestar-geth
-      cloud: digitalocean
-      region: tor1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 41825-42051
-    - name: lodestar-geth-37
-      group: lodestar-geth
-      cloud: digitalocean
-      region: blr1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 42051-42277
-    - name: lodestar-geth-38
-      group: lodestar-geth
-      cloud: digitalocean
-      region: ams3
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 42277-42504
-    - name: lodestar-geth-39
-      group: lodestar-geth
-      cloud: digitalocean
-      region: nyc1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 42504-42730
-    - name: lodestar-geth-40
-      group: lodestar-geth
-      cloud: digitalocean
-      region: fra1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 42730-42956
-    - name: lodestar-geth-41
-      group: lodestar-geth
-      cloud: digitalocean
-      region: ams3
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 42956-43182
-    - name: lodestar-geth-42
-      group: lodestar-geth
-      cloud: digitalocean
-      region: fra1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 43182-43408
-    - name: lodestar-geth-43
-      group: lodestar-geth
-      cloud: digitalocean
-      region: blr1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 43408-43634
-    - name: lodestar-geth-44
-      group: lodestar-geth
-      cloud: digitalocean
-      region: sfo3
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 43634-43860
-    - name: lodestar-geth-45
-      group: lodestar-geth
-      cloud: digitalocean
-      region: syd1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 43860-44086
-    - name: lodestar-geth-46
-      group: lodestar-geth
-      cloud: digitalocean
-      region: lon1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 44086-44312
-    - name: lodestar-geth-47
-      group: lodestar-geth
-      cloud: digitalocean
-      region: sgp1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 44312-44538
-    - name: lodestar-geth-48
-      group: lodestar-geth
-      cloud: digitalocean
-      region: fra1
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 44538-44764
-    - name: lodestar-geth-49
-      group: lodestar-geth
-      cloud: digitalocean
-      region: nyc3
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 44764-44990
-    - name: lodestar-geth-50
-      group: lodestar-geth
-      cloud: digitalocean
-      region: nyc3
-      arch: amd64
-      size: c2-4vcpu-8gb-intel
-      cl: lodestar
-      el: geth
-      supernode: false
-      validators: 44990-45216
+      validators: 388-396
     - name: prysm-geth-1
       group: prysm-geth
       cloud: digitalocean
@@ -1030,7 +760,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: true
-      validators: 11304-11531
+      validators: 40387-40709
     - name: prysm-geth-2
       group: prysm-geth
       cloud: digitalocean
@@ -1040,7 +770,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: true
-      validators: 11531-11757
+      validators: 1396-1426,10288-10550
     - name: prysm-geth-3
       group: prysm-geth
       cloud: digitalocean
@@ -1050,7 +780,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: true
-      validators: 11757-11983
+      validators: 3690-3720,19980-20242
     - name: prysm-geth-4
       group: prysm-geth
       cloud: digitalocean
@@ -1060,7 +790,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: true
-      validators: 11983-12209
+      validators: 31051-31373
     - name: prysm-geth-5
       group: prysm-geth
       cloud: digitalocean
@@ -1070,7 +800,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: true
-      validators: 12209-12435
+      validators: 42963-43284
     - name: prysm-geth-6
       group: prysm-geth
       cloud: digitalocean
@@ -1080,7 +810,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: true
-      validators: 12435-12661
+      validators: 1892-1922,12384-12646
     - name: prysm-geth-7
       group: prysm-geth
       cloud: digitalocean
@@ -1090,7 +820,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: true
-      validators: 12661-12887
+      validators: 4186-4216,22075-22337
     - name: prysm-geth-8
       group: prysm-geth
       cloud: digitalocean
@@ -1100,7 +830,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: true
-      validators: 12887-13113
+      validators: 33627-33949
     - name: prysm-geth-9
       group: prysm-geth
       cloud: digitalocean
@@ -1110,7 +840,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: true
-      validators: 13113-13339
+      validators: 94-124,4788-5050
     - name: prysm-geth-10
       group: prysm-geth
       cloud: digitalocean
@@ -1120,347 +850,347 @@ hosts:
       cl: prysm
       el: geth
       supernode: true
-      validators: 13339-13565
+      validators: 2388-2418,14479-14741
     - name: prysm-geth-11
       group: prysm-geth
       cloud: digitalocean
       region: nyc3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 13565-13791
+      supernode: true
+      validators: 24291-24613
     - name: prysm-geth-12
       group: prysm-geth
       cloud: digitalocean
       region: ams3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 13791-14017
+      supernode: true
+      validators: 36202-36524
     - name: prysm-geth-13
       group: prysm-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 14017-14244
+      supernode: true
+      validators: 590-620,6883-7145
     - name: prysm-geth-14
       group: prysm-geth
       cloud: digitalocean
       region: ams3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 14244-14470
+      supernode: true
+      validators: 2884-2914,16575-16837
     - name: prysm-geth-15
       group: prysm-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 14470-14696
+      supernode: true
+      validators: 26866-27188
     - name: prysm-geth-16
       group: prysm-geth
       cloud: digitalocean
       region: sgp1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 14696-14922
+      supernode: true
+      validators: 38777-39099
     - name: prysm-geth-17
       group: prysm-geth
       cloud: digitalocean
       region: nyc3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 14922-15148
+      supernode: true
+      validators: 1086-1116,8979-9241
     - name: prysm-geth-18
       group: prysm-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 15148-15374
+      supernode: true
+      validators: 3380-3410,18670-18932
     - name: prysm-geth-19
       group: prysm-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 15374-15600
+      supernode: true
+      validators: 29442-29763
     - name: prysm-geth-20
       group: prysm-geth
       cloud: digitalocean
       region: sgp1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 15600-15826
+      supernode: true
+      validators: 41353-41675
     - name: prysm-geth-21
       group: prysm-geth
       cloud: digitalocean
       region: nyc1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 15826-16052
+      supernode: true
+      validators: 1582-1612,11074-11336
     - name: prysm-geth-22
       group: prysm-geth
       cloud: digitalocean
       region: syd1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 16052-16278
+      supernode: true
+      validators: 3876-3906,20766-21027
     - name: prysm-geth-23
       group: prysm-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 16278-16504
+      supernode: true
+      validators: 32017-32339
     - name: prysm-geth-24
       group: prysm-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 16504-16730
+      supernode: true
+      validators: 43928-44250
     - name: prysm-geth-25
       group: prysm-geth
       cloud: digitalocean
       region: syd1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 16730-16956
+      supernode: true
+      validators: 2078-2108,13170-13432
     - name: prysm-geth-26
       group: prysm-geth
       cloud: digitalocean
       region: ams3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 16956-17183
+      supernode: true
+      validators: 4372-4402,22861-23123
     - name: prysm-geth-27
       group: prysm-geth
       cloud: digitalocean
       region: nyc1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 17183-17409
+      supernode: true
+      validators: 34592-34914
     - name: prysm-geth-28
       group: prysm-geth
       cloud: digitalocean
       region: nyc3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 17409-17635
+      supernode: true
+      validators: 280-310,5574-5836
     - name: prysm-geth-29
       group: prysm-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 17635-17861
+      supernode: true
+      validators: 2574-2604,15265-15527
     - name: prysm-geth-30
       group: prysm-geth
       cloud: digitalocean
       region: nyc1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 17861-18087
+      supernode: true
+      validators: 25256-25578
     - name: prysm-geth-31
       group: prysm-geth
       cloud: digitalocean
       region: syd1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 18087-18313
+      supernode: true
+      validators: 37168-37490
     - name: prysm-geth-32
       group: prysm-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 18313-18539
+      supernode: true
+      validators: 776-806,7669-7931
     - name: prysm-geth-33
       group: prysm-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 18539-18765
+      supernode: true
+      validators: 3070-3100,17360-17622
     - name: prysm-geth-34
       group: prysm-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 18765-18991
+      supernode: true
+      validators: 27832-28154
     - name: prysm-geth-35
       group: prysm-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 18991-19217
+      supernode: true
+      validators: 39743-40065
     - name: prysm-geth-36
       group: prysm-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 19217-19443
+      supernode: true
+      validators: 1272-1302,9765-10027
     - name: prysm-geth-37
       group: prysm-geth
       cloud: digitalocean
       region: sgp1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 19443-19669
+      supernode: true
+      validators: 3566-3596,19456-19718
     - name: prysm-geth-38
       group: prysm-geth
       cloud: digitalocean
       region: tor1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 19669-19896
+      supernode: true
+      validators: 30407-30729
     - name: prysm-geth-39
       group: prysm-geth
       cloud: digitalocean
       region: ams3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 19896-20122
+      supernode: true
+      validators: 42319-42641
     - name: prysm-geth-40
       group: prysm-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 20122-20348
+      supernode: true
+      validators: 1768-1798,11860-12122
     - name: prysm-geth-41
       group: prysm-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 20348-20574
+      supernode: true
+      validators: 4062-4092,21551-21813
     - name: prysm-geth-42
       group: prysm-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 20574-20800
+      supernode: true
+      validators: 32983-33305
     - name: prysm-geth-43
       group: prysm-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 20800-21026
+      supernode: true
+      validators: 44894-45216
     - name: prysm-geth-44
       group: prysm-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: prysm
       el: geth
-      supernode: false
-      validators: 21026-21252
+      supernode: true
+      validators: 2264-2294,13955-14217
     - name: prysm-geth-45
       group: prysm-geth
       cloud: digitalocean
@@ -1470,7 +1200,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: false
-      validators: 21252-21478
+      validators: 1674-1706,1736-1768
     - name: prysm-geth-46
       group: prysm-geth
       cloud: digitalocean
@@ -1480,7 +1210,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: false
-      validators: 21478-21704
+      validators: 1798-1830,1860-1892
     - name: prysm-geth-47
       group: prysm-geth
       cloud: digitalocean
@@ -1490,7 +1220,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: false
-      validators: 21704-21930
+      validators: 1922-1954,1984-2016
     - name: prysm-geth-48
       group: prysm-geth
       cloud: digitalocean
@@ -1500,7 +1230,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: false
-      validators: 21930-22156
+      validators: 2046-2078,2108-2140
     - name: prysm-geth-49
       group: prysm-geth
       cloud: digitalocean
@@ -1510,7 +1240,7 @@ hosts:
       cl: prysm
       el: geth
       supernode: false
-      validators: 22156-22382
+      validators: 2170-2202,2232-2264
     - name: prysm-geth-50
       group: prysm-geth
       cloud: digitalocean
@@ -1520,7 +1250,137 @@ hosts:
       cl: prysm
       el: geth
       supernode: false
-      validators: 22382-22608
+      validators: 2294-2326,2356-2388
+    - name: prysm-geth-51
+      group: prysm-geth
+      cloud: digitalocean
+      region: sgp1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 2418-2450,2480-2512
+    - name: prysm-geth-52
+      group: prysm-geth
+      cloud: digitalocean
+      region: blr1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 2542-2574,2604-2636
+    - name: prysm-geth-53
+      group: prysm-geth
+      cloud: digitalocean
+      region: lon1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 2666-2698,2728-2760
+    - name: prysm-geth-54
+      group: prysm-geth
+      cloud: digitalocean
+      region: ams3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 2790-2822,2852-2884
+    - name: prysm-geth-55
+      group: prysm-geth
+      cloud: digitalocean
+      region: sfo3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 124-132
+    - name: prysm-geth-56
+      group: prysm-geth
+      cloud: digitalocean
+      region: fra1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 132-140
+    - name: prysm-geth-57
+      group: prysm-geth
+      cloud: digitalocean
+      region: fra1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 140-148
+    - name: prysm-geth-58
+      group: prysm-geth
+      cloud: digitalocean
+      region: nyc3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 148-156
+    - name: prysm-geth-59
+      group: prysm-geth
+      cloud: digitalocean
+      region: nyc3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 186-194
+    - name: prysm-geth-60
+      group: prysm-geth
+      cloud: digitalocean
+      region: ams3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 194-202
+    - name: prysm-geth-61
+      group: prysm-geth
+      cloud: digitalocean
+      region: nyc1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 202-210
+    - name: prysm-geth-62
+      group: prysm-geth
+      cloud: digitalocean
+      region: ams3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 210-218
+    - name: prysm-geth-63
+      group: prysm-geth
+      cloud: digitalocean
+      region: lon1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: prysm
+      el: geth
+      supernode: false
+      validators: 248-256
     - name: teku-geth-1
       group: teku-geth
       cloud: digitalocean
@@ -1530,7 +1390,7 @@ hosts:
       cl: teku
       el: geth
       supernode: true
-      validators: 22608-22835
+      validators: 23647-23969
     - name: teku-geth-2
       group: teku-geth
       cloud: digitalocean
@@ -1540,7 +1400,7 @@ hosts:
       cl: teku
       el: geth
       supernode: true
-      validators: 22835-23061
+      validators: 35558-35880
     - name: teku-geth-3
       group: teku-geth
       cloud: digitalocean
@@ -1550,7 +1410,7 @@ hosts:
       cl: teku
       el: geth
       supernode: true
-      validators: 23061-23287
+      validators: 466-496,6360-6621
     - name: teku-geth-4
       group: teku-geth
       cloud: digitalocean
@@ -1560,7 +1420,7 @@ hosts:
       cl: teku
       el: geth
       supernode: true
-      validators: 23287-23513
+      validators: 2760-2790,16051-16313
     - name: teku-geth-5
       group: teku-geth
       cloud: digitalocean
@@ -1570,7 +1430,7 @@ hosts:
       cl: teku
       el: geth
       supernode: true
-      validators: 23513-23739
+      validators: 26222-26544
     - name: teku-geth-6
       group: teku-geth
       cloud: digitalocean
@@ -1580,7 +1440,7 @@ hosts:
       cl: teku
       el: geth
       supernode: true
-      validators: 23739-23965
+      validators: 38134-38456
     - name: teku-geth-7
       group: teku-geth
       cloud: digitalocean
@@ -1590,7 +1450,7 @@ hosts:
       cl: teku
       el: geth
       supernode: true
-      validators: 23965-24191
+      validators: 962-992,8455-8717
     - name: teku-geth-8
       group: teku-geth
       cloud: digitalocean
@@ -1600,7 +1460,7 @@ hosts:
       cl: teku
       el: geth
       supernode: true
-      validators: 24191-24417
+      validators: 3256-3286,18146-18408
     - name: teku-geth-9
       group: teku-geth
       cloud: digitalocean
@@ -1610,7 +1470,7 @@ hosts:
       cl: teku
       el: geth
       supernode: true
-      validators: 24417-24643
+      validators: 28798-29120
     - name: teku-geth-10
       group: teku-geth
       cloud: digitalocean
@@ -1620,347 +1480,347 @@ hosts:
       cl: teku
       el: geth
       supernode: true
-      validators: 24643-24869
+      validators: 40709-41031
     - name: teku-geth-11
       group: teku-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 24869-25095
+      supernode: true
+      validators: 1458-1488,10550-10812
     - name: teku-geth-12
       group: teku-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 25095-25321
+      supernode: true
+      validators: 3752-3782,20242-20504
     - name: teku-geth-13
       group: teku-geth
       cloud: digitalocean
       region: sgp1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 25321-25548
+      supernode: true
+      validators: 31373-31695
     - name: teku-geth-14
       group: teku-geth
       cloud: digitalocean
       region: sgp1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 25548-25774
+      supernode: true
+      validators: 43284-43606
     - name: teku-geth-15
       group: teku-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 25774-26000
+      supernode: true
+      validators: 1954-1984,12646-12908
     - name: teku-geth-16
       group: teku-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 26000-26226
+      supernode: true
+      validators: 4248-4278,22337-22599
     - name: teku-geth-17
       group: teku-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 26226-26452
+      supernode: true
+      validators: 33949-34270
     - name: teku-geth-18
       group: teku-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 26452-26678
+      supernode: true
+      validators: 156-186,5050-5312
     - name: teku-geth-19
       group: teku-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 26678-26904
+      supernode: true
+      validators: 2450-2480,14741-15003
     - name: teku-geth-20
       group: teku-geth
       cloud: digitalocean
       region: ams3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 26904-27130
+      supernode: true
+      validators: 24613-24935
     - name: teku-geth-21
       group: teku-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 27130-27356
+      supernode: true
+      validators: 36524-36846
     - name: teku-geth-22
       group: teku-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 27356-27582
+      supernode: true
+      validators: 652-682,7145-7407
     - name: teku-geth-23
       group: teku-geth
       cloud: digitalocean
       region: nyc3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 27582-27808
+      supernode: true
+      validators: 2946-2976,16837-17099
     - name: teku-geth-24
       group: teku-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 27808-28034
+      supernode: true
+      validators: 27188-27510
     - name: teku-geth-25
       group: teku-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 28034-28260
+      supernode: true
+      validators: 39099-39421
     - name: teku-geth-26
       group: teku-geth
       cloud: digitalocean
       region: ams3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 28260-28487
+      supernode: true
+      validators: 1148-1178,9241-9503
     - name: teku-geth-27
       group: teku-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 28487-28713
+      supernode: true
+      validators: 3442-3472,18932-19194
     - name: teku-geth-28
       group: teku-geth
       cloud: digitalocean
       region: ams3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 28713-28939
+      supernode: true
+      validators: 29763-30085
     - name: teku-geth-29
       group: teku-geth
       cloud: digitalocean
       region: sfo3
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 28939-29165
+      supernode: true
+      validators: 41675-41997
     - name: teku-geth-30
       group: teku-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 29165-29391
+      supernode: true
+      validators: 1644-1674,11336-11598
     - name: teku-geth-31
       group: teku-geth
       cloud: digitalocean
       region: lon1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 29391-29617
+      supernode: true
+      validators: 3938-3968,21027-21289
     - name: teku-geth-32
       group: teku-geth
       cloud: digitalocean
       region: tor1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 29617-29843
+      supernode: true
+      validators: 32339-32661
     - name: teku-geth-33
       group: teku-geth
       cloud: digitalocean
       region: blr1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 29843-30069
+      supernode: true
+      validators: 44250-44572
     - name: teku-geth-34
       group: teku-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 30069-30295
+      supernode: true
+      validators: 2140-2170,13432-13693
     - name: teku-geth-35
       group: teku-geth
       cloud: digitalocean
       region: tor1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 30295-30521
+      supernode: true
+      validators: 4434-4464,23123-23385
     - name: teku-geth-36
       group: teku-geth
       cloud: digitalocean
       region: tor1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 30521-30747
+      supernode: true
+      validators: 34914-35236
     - name: teku-geth-37
       group: teku-geth
       cloud: digitalocean
       region: nyc1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 30747-30973
+      supernode: true
+      validators: 342-372,5836-6098
     - name: teku-geth-38
       group: teku-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 30973-31200
+      supernode: true
+      validators: 2636-2666,15527-15789
     - name: teku-geth-39
       group: teku-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 31200-31426
+      supernode: true
+      validators: 25578-25900
     - name: teku-geth-40
       group: teku-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 31426-31652
+      supernode: true
+      validators: 37490-37812
     - name: teku-geth-41
       group: teku-geth
       cloud: digitalocean
       region: nyc1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 31652-31878
+      supernode: true
+      validators: 838-868,7931-8193
     - name: teku-geth-42
       group: teku-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 31878-32104
+      supernode: true
+      validators: 3132-3162,17622-17884
     - name: teku-geth-43
       group: teku-geth
       cloud: digitalocean
       region: fra1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 32104-32330
+      supernode: true
+      validators: 28154-28476
     - name: teku-geth-44
       group: teku-geth
       cloud: digitalocean
       region: sgp1
       arch: amd64
-      size: c2-4vcpu-8gb-intel
+      size: c-8-intel
       cl: teku
       el: geth
-      supernode: false
-      validators: 32330-32556
+      supernode: true
+      validators: 40065-40387
     - name: teku-geth-45
       group: teku-geth
       cloud: digitalocean
@@ -1970,7 +1830,7 @@ hosts:
       cl: teku
       el: geth
       supernode: false
-      validators: 32556-32782
+      validators: 2914-2946,2976-3008
     - name: teku-geth-46
       group: teku-geth
       cloud: digitalocean
@@ -1980,7 +1840,7 @@ hosts:
       cl: teku
       el: geth
       supernode: false
-      validators: 32782-33008
+      validators: 3038-3070,3100-3132
     - name: teku-geth-47
       group: teku-geth
       cloud: digitalocean
@@ -1990,7 +1850,7 @@ hosts:
       cl: teku
       el: geth
       supernode: false
-      validators: 33008-33234
+      validators: 3162-3194,3224-3256
     - name: teku-geth-48
       group: teku-geth
       cloud: digitalocean
@@ -2000,7 +1860,7 @@ hosts:
       cl: teku
       el: geth
       supernode: false
-      validators: 33234-33460
+      validators: 3286-3318,3348-3380
     - name: teku-geth-49
       group: teku-geth
       cloud: digitalocean
@@ -2010,7 +1870,7 @@ hosts:
       cl: teku
       el: geth
       supernode: false
-      validators: 33460-33686
+      validators: 3410-3442,3472-3504
     - name: teku-geth-50
       group: teku-geth
       cloud: digitalocean
@@ -2020,5 +1880,145 @@ hosts:
       cl: teku
       el: geth
       supernode: false
-      validators: 33686-33912
+      validators: 3534-3566,3596-3628
+    - name: teku-geth-51
+      group: teku-geth
+      cloud: digitalocean
+      region: fra1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 3658-3690,3720-3752
+    - name: teku-geth-52
+      group: teku-geth
+      cloud: digitalocean
+      region: lon1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 3782-3814,3844-3876
+    - name: teku-geth-53
+      group: teku-geth
+      cloud: digitalocean
+      region: sfo3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 3906-3938,3968-4000
+    - name: teku-geth-54
+      group: teku-geth
+      cloud: digitalocean
+      region: lon1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 4030-4062,4092-4124
+    - name: teku-geth-55
+      group: teku-geth
+      cloud: digitalocean
+      region: lon1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 4154-4186,4216-4248
+    - name: teku-geth-56
+      group: teku-geth
+      cloud: digitalocean
+      region: tor1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 256-264
+    - name: teku-geth-57
+      group: teku-geth
+      cloud: digitalocean
+      region: syd1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 264-272
+    - name: teku-geth-58
+      group: teku-geth
+      cloud: digitalocean
+      region: sfo3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 272-280
+    - name: teku-geth-59
+      group: teku-geth
+      cloud: digitalocean
+      region: fra1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 310-318
+    - name: teku-geth-60
+      group: teku-geth
+      cloud: digitalocean
+      region: sfo3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 318-326
+    - name: teku-geth-61
+      group: teku-geth
+      cloud: digitalocean
+      region: nyc1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 326-334
+    - name: teku-geth-62
+      group: teku-geth
+      cloud: digitalocean
+      region: tor1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 334-342
+    - name: teku-geth-63
+      group: teku-geth
+      cloud: digitalocean
+      region: ams3
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 372-380
+    - name: teku-geth-64
+      group: teku-geth
+      cloud: digitalocean
+      region: fra1
+      arch: amd64
+      size: c2-4vcpu-8gb-intel
+      cl: teku
+      el: geth
+      supernode: false
+      validators: 380-388
 network: orb-devnet-2

@@ -4,13 +4,7 @@ validator_keys_sync_files:
   - src: "{{ validator_keys_local_dir }}/teku-secrets/"
     dest: "{{ lodestar_validator_datadir }}/pq-secrets/"
 validator_bls_sync_files: []
-lodestar_validator_container_command_extra_args: "{{ lodestar_validator_args + (lodestar_late_block_args if inventory_hostname in lodestar_late_block_nodes else []) }}"
-# These nodes publish their blocks 2 seconds into the slot: 1,667 of 10,000
-# parts of 12 seconds. They hold 5% of the stake. The flag is from the
-# deathstar branch, which every Lodestar node runs.
-lodestar_late_block_args: [--adversarial.delay.blockBps=1667]
-lodestar_late_block_nodes: "{{ range(41, 51) | map('regex_replace', '^', 'lodestar-geth-') | list }}"
-lodestar_validator_args:
+lodestar_validator_container_command_extra_args:
   - --paramsFile=/network-config/config.yaml
   - --graffiti={{ inventory_hostname }}
   - --pq.keystoresDir=/validator-data/pq-keys
@@ -20,6 +14,9 @@ lodestar_validator_args:
   - --pq.initLeafRecords
   # No builders on this devnet: propose local blocks without waiting out the 500ms p2p bid window
   - --builder.selection=executiononly
+  # Publish blocks 2 seconds into the slot: 1,667 of 10,000 parts of 12
+  # seconds. The flag is from Lodestar's deathstar branch.
+  - --adversarial.delay.blockBps=1667
 lodestar_container_env:
   VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
   VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
