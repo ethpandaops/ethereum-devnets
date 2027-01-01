@@ -87,6 +87,9 @@ type Genesis struct {
 	// validators with those withdrawal credentials; every other one has 0x02.
 	Credentials0x00 []string `yaml:"credentials_0x00"`
 	Credentials0x01 []string `yaml:"credentials_0x01"`
+	// WithdrawalAccount is the mnemonic account that the 0x01 and 0x02
+	// validators withdraw to; nil means the generator's shared address.
+	WithdrawalAccount *uint32 `yaml:"withdrawal_account"`
 	// AttesterSlashingsDisabledEpoch is EIP-8560's
 	// ATTESTER_SLASHINGS_DISABLED_EPOCH; nil means the generator's default.
 	AttesterSlashingsDisabledEpoch *int `yaml:"attester_slashings_disabled_epoch"`

@@ -205,6 +205,17 @@ func Env(n *spec.Network, p Params, mnemonic string, timestamp int64, premine ma
 	w("GENESIS_TIMESTAMP", strconv.FormatInt(timestamp, 10))
 	w("GENESIS_DELAY", "60")
 	w("WITHDRAWAL_TYPE", "0x02")
+	if a := n.Genesis.WithdrawalAccount; a != nil {
+		key, err := MnemonicKey(mnemonic, *a)
+		if err != nil {
+			return "", err
+		}
+		addr, err := Address(key)
+		if err != nil {
+			return "", err
+		}
+		w("WITHDRAWAL_ADDRESS", addr)
+	}
 	if pq := n.Genesis.PQ; pq != nil {
 		w("XMSS_LEAVES", pq.XMSSLeaves)
 		w("VRF_SLOTS", pq.VRFSlots)
