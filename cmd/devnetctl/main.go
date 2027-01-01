@@ -475,7 +475,14 @@ func repoRoot(path string) string {
 	return filepath.Join(filepath.Dir(path), "..", "..", "..")
 }
 
+// minGenesisDelay is the least time from generating genesis to its time: the
+// nodes get it only once it is merged and deployed.
+const minGenesisDelay = 30 * time.Minute
+
 func runGenesis(n *spec.Network, d *spec.Defaults, path, dir string, delay time.Duration) error {
+	if delay < minGenesisDelay && !exists(filepath.Join(dir, "network-config")) {
+		return fmt.Errorf("%s: -delay %s puts genesis in the past or too soon; it must be at least %s", path, delay, minGenesisDelay)
+	}
 	secretsPath := filepath.Join(filepath.Dir(path), "secrets.sops.yaml")
 	all, err := secrets.Load(secretsPath)
 	if err != nil {
