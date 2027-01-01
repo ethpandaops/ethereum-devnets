@@ -17,6 +17,16 @@ lodestar_validator_container_command_extra_args:
   # Publish blocks 2 seconds into the slot: 1,667 of 10,000 parts of 12
   # seconds. The flag is from Lodestar's deathstar branch.
   - --adversarial.delay.blockBps=1667
+  # Its validator client, not its beacon node, reports when a proposal was
+  # published. Telemetry needs --metrics.
+  - --metrics
+  - --metrics.address=0.0.0.0
+  - --metrics.port=5054
+  - --telemetryEvents=orbit
+lodestar_validator_container_env:
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://xatu-sentry:4317
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: grpc
+  OTEL_RESOURCE_ATTRIBUTES: eth.node.id={{ inventory_hostname }}
 lodestar_container_env:
   VIRTUAL_HOST: "{{ ethereum_node_beacon_hostname }}"
   VIRTUAL_PORT: "{{ ethereum_node_cl_ports_http_beacon | string }}"
