@@ -260,7 +260,7 @@ images:
   prysm: ethpandaops/prysm-beacon-chain:orb-devnet-2
   prysm_validator: ethpandaops/prysm-validator:orb-devnet-2
   teku: ethpandaops/teku:orb-devnet-2
-  lodestar: ethpandaops/lodestar:deathstar
-  geth: ethpandaops/geth:hegota-devnet-1
+  lodestar: ethpandaops/lodestar:deathstar-a4e098e
+  geth: ethpandaops/geth:hegota-devnet-1-137e737
   ethereum_genesis_generator: ghcr.io/ethpandaops/ethereum-genesis-generator:orb-devnet-2
   xatu_sentry: ethpandaops/xatu:orb-devnet-2-debian
