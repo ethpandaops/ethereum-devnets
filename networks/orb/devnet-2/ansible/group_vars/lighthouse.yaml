@@ -24,27 +24,29 @@ lighthouse_validator_container_volumes:
 # that has no signing history, so list the node's keystores and import a
 # history that only marks leaf 0 as used. Importing it again on a restart
 # keeps what Lighthouse recorded since.
+# upgradoor refuses a command argument with a newline in it, so the script
+# folds into one line: keep every line at the same indentation.
 lighthouse_validator_container_command:
   - sh
   - -c
-  - |
-    set -e
-    dir=/validator-data/validators
-    mkdir -p $dir
-    cd /validator-data/keys
+  - >-
+    set -e;
+    dir=/validator-data/validators;
+    mkdir -p $dir;
+    cd /validator-data/keys;
     for key in 0x*; do
-      printf -- '- {enabled: true, voting_public_key: "%s", type: local_keystore, voting_keystore_path: /validator-data/keys/%s/voting-keystore.json, voting_keystore_password_path: /validator-data/secrets/%s}\n' "$key" "$key" "$key"
-    done > $dir/validator_definitions.yml
+    printf -- '- {enabled: true, voting_public_key: "%s", type: local_keystore, voting_keystore_path: /validator-data/keys/%s/voting-keystore.json, voting_keystore_password_path: /validator-data/secrets/%s}\n' "$key" "$key" "$key";
+    done > $dir/validator_definitions.yml;
     {
-      printf '{"metadata":{"interchange_format_version":"6","genesis_validators_root":"%s"},"data":[' "$(cat /network-config/genesis_validators_root.txt)"
-      separator=
-      for key in 0x*; do
-        printf '%s{"pubkey":"%s","used_leaf_ranges":[{"first":"0","last":"0"}],"signed_blocks":[],"signed_attestations":[]}' "$separator" "$key"
-        separator=,
-      done
-      printf ']}'
-    } > /tmp/history.json
-    lighthouse account validator --testnet-dir=/network-config --validators-dir=$dir slashing-protection import /tmp/history.json
+    printf '{"metadata":{"interchange_format_version":"6","genesis_validators_root":"%s"},"data":[' "$(cat /network-config/genesis_validators_root.txt)";
+    separator=;
+    for key in 0x*; do
+    printf '%s{"pubkey":"%s","used_leaf_ranges":[{"first":"0","last":"0"}],"signed_blocks":[],"signed_attestations":[]}' "$separator" "$key";
+    separator=,;
+    done;
+    printf ']}';
+    } > /tmp/history.json;
+    lighthouse account validator --testnet-dir=/network-config --validators-dir=$dir slashing-protection import /tmp/history.json;
     exec lighthouse validator_client "$@"
   - lighthouse
   - --validators-dir=/validator-data/validators
