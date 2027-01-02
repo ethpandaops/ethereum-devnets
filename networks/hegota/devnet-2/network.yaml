@@ -37,7 +37,7 @@ node_defaults: {cloud: digitalocean}
 # EIP-8483 tests, with 1,600 validators each, so every node is a supernode.
 # 46,400 validators can register, which fills 45 payloads of 1,024 at the fork.
 #
-# A node that sets regions would land in lon1 by default, which doesn't offer
+# Nodes with regions set are pinned because their default, lon1, doesn't offer
 # the supernode size.
 nodes:
   # The builder: no validators. The geth node of every consensus client but
