@@ -10,4 +10,4 @@ assertoor:
     limits: {cpu: "4", memory: 6Gi}
   assertoorMaxConcurrentTests: 4
   assertoorTests:
-    - file: PLAYBOOK_URL
+    - file: https://panda-uploads-production.devops-539.workers.dev/panda/uploads/3845e945f4c82fe8db150ba75efaa7d8ec3d4e8f3246624bcf79d0db9c9ac4ec/pq-registrations-before-heze.yaml
