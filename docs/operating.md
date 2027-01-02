@@ -78,7 +78,11 @@ Beacon nodes keep blobs for 256 epochs, unless `network.yaml` sets
 `genesis.blob_retention_epochs` before genesis is generated.
 
 Every genesis validator has `0x02` withdrawal credentials, except the ranges
-in `genesis.credentials_0x00` and `genesis.credentials_0x01`.
+in `genesis.credentials_0x00` and `genesis.credentials_0x01`. They withdraw to
+the genesis generator's shared address, unless `genesis.withdrawal_account`
+names one of the network's own [premined accounts](genesis.md). Set it when a
+tool has to send requests for the validators: with account 11, assertoor can
+exit, consolidate and register them.
 
 `genesis` stops if the generator's `config.yaml` lacks a fork or setting that
 `network.yaml` has, because a generator image too old for one ignores it. Set

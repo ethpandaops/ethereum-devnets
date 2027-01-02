@@ -1,0 +1,5 @@
+# master reads PQ registrations in their old 140-byte format and fails on every
+# Heze state that has some. This build is on consensus-specs v1.7.5.
+dora:
+  image:
+    tag: izar-v1.7.5-latest

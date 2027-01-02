@@ -74,6 +74,34 @@ func TestPremine(t *testing.T) {
 	}
 }
 
+// Account 1 of the published test mnemonic is Hardhat's and Anvil's second
+// account. A network that names no account keeps the generator's address.
+func TestWithdrawalAccount(t *testing.T) {
+	account := uint32(1)
+	for _, tc := range []struct {
+		account *uint32
+		want    string
+	}{
+		{&account, `export WITHDRAWAL_ADDRESS="0x70997970c51812dc3a010c7d01b50e0d17dc79c8"`},
+		{nil, ""},
+	} {
+		n := &spec.Network{Name: "pilot-devnet-0", Genesis: spec.Genesis{Validators: 64, WithdrawalAccount: tc.account}}
+		env, err := Env(n, Derive(n), "test test test test test test test test test test test junk", 1, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		for line := range strings.Lines(env) {
+			if strings.Contains(line, "WITHDRAWAL_ADDRESS") {
+				got = strings.TrimSpace(line)
+			}
+		}
+		if got != tc.want {
+			t.Errorf("got %q, want %q", got, tc.want)
+		}
+	}
+}
+
 // The generator sources the env file in a shell, so the schedule must come
 // out as the JSON it parses. The genesis gas limit and the schedule are set
 // apart: a network with Gloas always has a schedule, whatever its gas_limit.

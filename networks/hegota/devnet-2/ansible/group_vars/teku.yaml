@@ -1,0 +1,3 @@
+# Teku's validators run in the beacon node. The list replaces
+# ansible/group_vars/teku.yaml's, so it repeats its entries.
+teku_container_command_extra_args: "{{ teku_container_command_extra_simple_args + devnet_builder_urls_args }}"

@@ -1,0 +1,13 @@
+# Registers every validator at the EIP-8483 contract once the network runs, then
+# waits for Heze and checks the registrations on every client. It starts by
+# itself the first time. If assertoor restarts before the test is done, start
+# it again in the UI: it goes on where the contract's queue ends. It runs until
+# the day after genesis, so other tests need room next to it, and making the
+# keys takes CPU.
+assertoor:
+  resources:
+    requests: {cpu: "1", memory: 2Gi}
+    limits: {cpu: "4", memory: 6Gi}
+  assertoorMaxConcurrentTests: 4
+  assertoorTests:
+    - file: https://panda-uploads-production.devops-539.workers.dev/panda/uploads/3845e945f4c82fe8db150ba75efaa7d8ec3d4e8f3246624bcf79d0db9c9ac4ec/pq-registrations-before-heze.yaml

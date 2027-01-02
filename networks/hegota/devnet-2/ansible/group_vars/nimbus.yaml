@@ -1,0 +1,6 @@
+# Nimbus ignores the config's GAS_LIMIT_SCHEDULE and votes for its own 60M
+# default. The list replaces ansible/group_vars/nimbus.yaml's, so it repeats
+# its entries.
+nimbus_container_command_extra_args: >-
+  {{ nimbus_container_command_extra_simple_args + nimbus_container_command_extra_bootnode_args
+     + ['--suggested-gas-limit=200000000'] }}

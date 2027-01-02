@@ -116,6 +116,12 @@
           "minItems": 1,
           "items": { "$ref": "#/$defs/range" }
         },
+        "withdrawal_account": {
+          "description": "The premined mnemonic account, at m/44'/60'/0'/0/<index>, that every 0x01 and 0x02 genesis validator withdraws to. Only that account can send the validators' execution layer requests: withdrawals, consolidations and EIP-8483 PQ registrations. docs/genesis.md lists which tool holds which account's key. Read only when genesis is generated. Left out, it is the genesis generator's default address, which every network shares.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
         "balance_tiers": {
           "description": "Genesis balances by tier, the generator's VALIDATOR_BALANCE_TIERS: <min>-<max>[:<weight>],... in ETH. Validators are dealt to the tiers in chunks of balance_tier_chunk in mnemonic order. Needs a generator image that supports it, such as ethpandaops/ethereum-genesis-generator:pq-orb. Left out, every validator gets 32 ETH.",
           "type": "string",

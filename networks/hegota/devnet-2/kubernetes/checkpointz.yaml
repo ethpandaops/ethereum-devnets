@@ -1,0 +1,5 @@
+# The default gloas-latest can't decode Heze states. This build is on
+# consensus-specs v1.7.5.
+checkpointz:
+  image:
+    tag: orb-devnet-2-latest

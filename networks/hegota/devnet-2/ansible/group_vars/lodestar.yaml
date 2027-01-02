@@ -1,0 +1,8 @@
+# The node with a direct connection asks the builder for payloads. The others
+# build their own: after Gloas their validators would otherwise wait 500ms for a
+# p2p bid before each proposal, and the builder doesn't bid there. The list
+# replaces ansible/group_vars/lodestar.yaml's, so it repeats its entries.
+lodestar_validator_container_command_extra_args: >-
+  {{ ['--paramsFile=/network-config/config.yaml', '--graffiti=' ~ inventory_hostname]
+     + (['--builder.urls=' ~ ethereum_node_external_builder_endpoint] if ethereum_node_external_builder_enabled | bool
+        else ['--builder.selection=executiononly']) }}

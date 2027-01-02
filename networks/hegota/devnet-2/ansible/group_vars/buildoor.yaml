@@ -1,0 +1,11 @@
+# Serves payloads only to the proposers that connect to it, over the Builder API,
+# and doesn't bid on the p2p network. The URL is the one those nodes are
+# configured with: clients refuse a bid that names another. The list replaces
+# ansible/group_vars/buildoor.yaml's, so it repeats its entries.
+buildoor_container_command_extra_args:
+  - --validator-ranges-url=https://config.{{ network_subdomain }}/api/v1/nodes/validator-ranges
+  - --lifecycle
+  - --slot-result-retention-epochs=1600
+  - --slot-artifact-retention-epochs=1600
+  - --builder-api-enabled
+  - --builder-api-url={{ ethereum_node_external_builder_endpoint }}
