@@ -36,6 +36,9 @@ node_defaults: {cloud: digitalocean}
 # Every pair of the six consensus and five execution clients that passed the
 # EIP-8483 tests, with 1,600 validators each, so every node is a supernode.
 # 46,400 validators can register, which fills 45 payloads of 1,024 at the fork.
+#
+# A node that sets regions would land in lon1 by default, which doesn't offer
+# the supernode size.
 nodes:
   # The builder: no validators. The geth node of every consensus client but
   # ethlambda asks it for payloads directly, see
@@ -53,7 +56,7 @@ nodes:
   prysm-nimbusel-1: {validators: [14400-16000]}
   teku-geth-1: {validators: [16000-17600]}
   teku-nethermind-1: {validators: [17600-19200]}
-  teku-reth-1: {validators: [19200-20800]}
+  teku-reth-1: {regions: [tor1], validators: [19200-20800]}
   teku-ethrex-1: {validators: [20800-22400]}
   teku-nimbusel-1: {validators: [22400-24000]}
   lodestar-geth-1: {validators: [24000-25600]}
@@ -66,7 +69,7 @@ nodes:
   nimbus-reth-1: {validators: [35200-36800]}
   nimbus-ethrex-1: {validators: [36800-38400]}
   nimbus-nimbusel-1: {validators: [38400-40000]}
-  ethlambda-geth-1: {validators: [40000-41600]}
+  ethlambda-geth-1: {regions: [ams3], validators: [40000-41600]}
   ethlambda-nethermind-1: {validators: [41600-43200]}
   ethlambda-reth-1: {validators: [43200-44800]}
   ethlambda-ethrex-1: {validators: [44800-46400]}

@@ -36,7 +36,7 @@ hosts:
     - name: ethlambda-geth-1
       group: ethlambda-geth
       cloud: digitalocean
-      region: lon1
+      region: ams3
       arch: amd64
       cl: ethlambda
       el: geth
@@ -288,7 +288,7 @@ hosts:
     - name: teku-reth-1
       group: teku-reth
       cloud: digitalocean
-      region: lon1
+      region: tor1
       arch: amd64
       cl: teku
       el: reth
