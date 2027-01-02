@@ -37,8 +37,9 @@ node_defaults: {cloud: digitalocean}
 # EIP-8483 tests, with 1,600 validators each, so every node is a supernode.
 # 46,400 validators can register, which fills 45 payloads of 1,024 at the fork.
 nodes:
-  # The builder: no validators. The geth node of every consensus client asks it
-  # for payloads directly, see ansible/group_vars/ethereum_node.yaml.
+  # The builder: no validators. The geth node of every consensus client but
+  # ethlambda asks it for payloads directly, see
+  # ansible/group_vars/ethereum_node.yaml.
   buildoor-lighthouse-geth-1: {builder_index: 0}
   lighthouse-geth-1: {validators: [0-1600]}
   lighthouse-nethermind-1: {validators: [1600-3200]}

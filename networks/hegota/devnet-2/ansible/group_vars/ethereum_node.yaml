@@ -1,8 +1,13 @@
 # One node per consensus client gets its payloads from the builder over a direct
 # connection, the Builder API at the builder's URL. The others build locally, so
-# that every execution client keeps building blocks.
+# that every execution client keeps building blocks. ethlambda is left out: from
+# Gloas on it takes only p2p bids, which this builder doesn't send.
 ethereum_node_external_builder_enabled: >-
-  {{ inventory_hostname in ['lighthouse-geth-1', 'prysm-geth-1', 'teku-geth-1', 'lodestar-geth-1', 'nimbus-geth-1', 'ethlambda-geth-1'] }}
+  {{ inventory_hostname in ['lighthouse-geth-1', 'prysm-geth-1', 'teku-geth-1', 'lodestar-geth-1', 'nimbus-geth-1'] }}
 # custom: no relay or mev-boost container next to the node.
 ethereum_node_external_builder_type: custom
 ethereum_node_external_builder_endpoint: "https://api-buildoor-lighthouse-geth-1.{{ network_server_subdomain }}"
+# From Gloas on, the validator client names the builders. The roles set only
+# the beacon nodes' flags, so the client files here add this one.
+devnet_builder_urls_args: >-
+  {{ ['--builder-urls=' ~ ethereum_node_external_builder_endpoint] if ethereum_node_external_builder_enabled | bool else [] }}
