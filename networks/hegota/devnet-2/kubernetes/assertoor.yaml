@@ -1,8 +1,9 @@
 # Registers every validator at the EIP-8483 contract once the network runs, then
 # waits for Heze and checks the registrations on every client. It starts by
-# itself, and again with every restart of assertoor, which sends only what is
-# missing. It runs until the day after genesis, so other tests need room next to
-# it, and making the keys takes CPU.
+# itself the first time. If assertoor restarts before the test is done, start
+# it again in the UI: it goes on where the contract's queue ends. It runs until
+# the day after genesis, so other tests need room next to it, and making the
+# keys takes CPU.
 assertoor:
   resources:
     requests: {cpu: "1", memory: 2Gi}
